@@ -19,10 +19,16 @@
 -- packages of the project that have a library, read from the plan that cabal
 -- writes. See "ProjectPlan".
 --
--- The public API is what can be imported: the exposed modules of each
--- library, read from its @.cabal@ file. That includes an exposed module that
--- hides itself from the documentation with @OPTIONS_HADDOCK hide@. It doesn't
--- yet include public sublibraries or reexported modules.
+-- The public API is what can be imported: the exposed and the reexported
+-- modules of each library, read from its @.cabal@ file. That includes an
+-- exposed module that hides itself from the documentation with
+-- @OPTIONS_HADDOCK hide@. It doesn't yet include public sublibraries.
+--
+-- A reexported module is listed under the name it is reexported as. Its
+-- declarations are known when it comes from the same package or from another
+-- local package. When it comes from a package outside the project only the
+-- reexport itself is listed, so adding, removing or redirecting it shows up
+-- but changes within it don't.
 module Main (main) where
 
 import Control.Exception (IOException, finally, try)
@@ -39,6 +45,8 @@ import Distribution.PackageDescription.Parsec (parseGenericPackageDescriptionMay
 import Distribution.Pretty (prettyShow)
 import Distribution.Types.GenericPackageDescription (condLibrary)
 import Distribution.Types.Library qualified as Library
+import Distribution.Types.ModuleReexport (ModuleReexport (..))
+import Distribution.Types.PackageName (unPackageName)
 import Options.Applicative qualified as O
 import ProjectPlan (LocalLibrary (..), Plan (..), readPlan)
 import System.Directory
@@ -188,36 +196,69 @@ cabalOptions opts builddir =
     ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
     ++ ["--project-file=" ++ file | Just file <- [optProjectFile opts]]
 
--- | Write the Hoogle listings of the libraries of a source tree. Returns the
--- path of the listing of each package.
+-- | Write a listing of the public API of each library of a source tree.
+-- Returns the path of the listing of each package.
 haddock :: Options -> FilePath -> FilePath -> IO (Map String FilePath)
 haddock opts tree builddir = do
   hPutStrLn stderr $ "api-diff: cabal haddock in " ++ tree
   -- Have cabal plan the build, to find out what packages there are.
   cabal tree $ ["build", "--dry-run"] ++ cabalOptions opts builddir ++ ["all"]
   libraries <- either (die . ("api-diff: can't read the plan: " ++)) (pure . planLibraries) =<< readPlan builddir
-  packages <- case filter (`Map.notMember` libraries) $ optPackages opts of
-    [] -> pure $ if null (optPackages opts) then libraries else Map.restrictKeys libraries (Set.fromList $ optPackages opts)
+  chosen <- case filter (`Map.notMember` libraries) $ optPackages opts of
+    [] -> pure $ if null (optPackages opts) then Map.keys libraries else optPackages opts
     missing -> die $ "api-diff: not a local package with a library: " ++ unwords missing
-  exposed <- concat <$> Map.traverseWithKey exposedModules packages
+  modules <- Map.traverseWithKey libraryModules libraries
+
+  let origins = [(package, r, origin modules package r) | package <- chosen, r <- libReexports $ modules Map.! package]
+      -- A local package that a module is reexported from has to be listed
+      -- too, to know what is in the module.
+      needed = Set.toList . Set.fromList $ chosen ++ [from | (_, _, Local from) <- origins]
+      -- Without this an exposed module that hides itself from the
+      -- documentation is left out of the listing.
+      shown = Set.toList . Set.fromList $ concatMap (libExposed . (modules Map.!)) needed
   cabal tree . concat $
     [ ["haddock", "--haddock-hoogle"]
     , cabalOptions opts builddir
-    , -- Without this an exposed module that hides itself from the
-      -- documentation is left out of the listing.
-      ["--haddock-option=--show=" ++ modul | modul <- exposed]
-    , Map.keys packages
+    , ["--haddock-option=--show=" ++ modul | modul <- shown]
+    , needed
     ]
-  flip Map.traverseWithKey packages $ \package library -> do
-    let listing = libDist library </> "doc" </> "html" </> package </> package <.> "txt"
-    made <- doesFileExist listing
-    unless made . die $ "api-diff: no Hoogle listing at " ++ listing
-    pure listing
 
--- | The exposed modules of a library, from every branch of the conditionals
--- in the @.cabal@ file of its package.
-exposedModules :: String -> LocalLibrary -> IO [String]
-exposedModules package library = do
+  hoogle <- fmap Map.fromList . forM needed $ \package -> do
+    let file = libDist (libraries Map.! package) </> "doc" </> "html" </> package </> package <.> "txt"
+    exists <- doesFileExist file
+    unless exists . die $ "api-diff: no Hoogle listing at " ++ file
+    (,) package . splitModules <$> readUtf8 file
+
+  createDirectoryIfMissing True made
+  fmap Map.fromList . forM chosen $ \package -> do
+    let file = made </> package <.> "txt"
+        reexported = [(r, from) | (reexporter, r, from) <- origins, reexporter == package]
+    writeUtf8 file . unlines $ publicModules hoogle package (modules Map.! package) reexported
+    pure (package, file)
+  where
+    made = builddir </> "listings-made"
+
+-- | The modules that can be imported from a library, from every branch of
+-- the conditionals in the @.cabal@ file of its package.
+data LibraryModules = LibraryModules
+  { libExposed :: [String]
+  , libReexports :: [Reexport]
+  }
+
+-- | A module reexported under a name, maybe the same one, from a package
+-- when that is given.
+data Reexport = Reexport
+  { reexportFrom :: Maybe String
+  , reexportOriginal :: String
+  , reexportAs :: String
+  }
+
+-- | Where a reexported module is from: the package that reexports it,
+-- another local package, or a package outside the project.
+data Origin = Own | Local String | Elsewhere
+
+libraryModules :: String -> LocalLibrary -> IO LibraryModules
+libraryModules package library = do
   named <- doesFileExist $ dir </> package <.> "cabal"
   others <- filter ((== ".cabal") . takeExtension) <$> listDirectory dir
   file <- case (named, others) of
@@ -227,10 +268,83 @@ exposedModules package library = do
   description <- parseGenericPackageDescriptionMaybe <$> BS.readFile file
   case description of
     Nothing -> die $ "api-diff: can't parse " ++ file
-    Just gpd ->
-      pure . map prettyShow . foldMap (foldMap Library.exposedModules) $ condLibrary gpd
+    Just gpd -> do
+      -- The library as it is in each branch of the conditionals.
+      let branches = foldMap (foldMap (: [])) $ condLibrary gpd
+          exposed = List.nub $ concatMap (map prettyShow . Library.exposedModules) branches
+      pure
+        LibraryModules
+          { libExposed = exposed
+          , libReexports =
+              [ Reexport
+                { reexportFrom = unPackageName <$> moduleReexportOriginalPackage r
+                , reexportOriginal = prettyShow $ moduleReexportOriginalName r
+                , reexportAs = prettyShow $ moduleReexportName r
+                }
+              | r <- concatMap Library.reexportedModules branches
+              ]
+          }
   where
     dir = libSource library
+
+-- | Where a module that a package reexports is from. Without a package
+-- given, it is the package's own exposed module if it has one of that name,
+-- and otherwise an exposed module of another local package if there is one.
+-- Cabal doesn't allow a module that isn't exposed to be reexported.
+origin :: Map String LibraryModules -> String -> Reexport -> Origin
+origin modules package r = case reexportFrom r of
+  Just from
+    | from == package -> Own
+    | from `Map.member` modules -> Local from
+    | otherwise -> Elsewhere
+  Nothing
+    | original `elem` libExposed (modules Map.! package) -> Own
+    | from : _ <- [q | (q, m) <- Map.toList modules, q /= package, original `elem` libExposed m] -> Local from
+    | otherwise -> Elsewhere
+  where
+    original = reexportOriginal r
+
+-- | The lines of each module of a Hoogle listing, by module, without the line
+-- that names the module.
+splitModules :: String -> Map String [String]
+splitModules = Map.fromList . go . dropWhile (not . isModule) . lines
+  where
+    isModule = ("module " `isPrefixOf`)
+    go [] = []
+    go (line : rest) = (concat . take 1 . drop 1 $ words line, body) : go next
+      where
+        (body, next) = break isModule rest
+
+-- | A listing of the modules that can be imported from a library: its
+-- exposed modules, then its reexported modules under the names they are
+-- reexported as. Each reexported module ends with a line that says where it
+-- is from.
+publicModules :: Map String (Map String [String]) -> String -> LibraryModules -> [(Reexport, Origin)] -> [String]
+publicModules hoogle package library reexported =
+  concat $
+    [ ("module " ++ modul) : body
+    | modul <- libExposed library
+    , Just body <- [Map.lookup modul own]
+    ]
+      ++ [ ("module " ++ reexportAs r) : fromMaybe [] (original r from) ++ [reexportOf ++ written r]
+         | (r, from) <- reexported
+         ]
+  where
+    own = Map.findWithDefault Map.empty package hoogle
+    original r Own = Map.lookup (reexportOriginal r) own
+    original r (Local from) = Map.lookup (reexportOriginal r) =<< Map.lookup from hoogle
+    original _ Elsewhere = Nothing
+    written r = maybe "" (++ ":") (reexportFrom r) ++ reexportOriginal r
+
+readUtf8 :: FilePath -> IO String
+readUtf8 path = withFile path ReadMode $ \h -> do
+  hSetEncoding h utf8
+  contents <- hGetContents h
+  -- Read all of it before the file is closed.
+  contents <$ (length contents `seq` pure ())
+
+writeUtf8 :: FilePath -> String -> IO ()
+writeUtf8 path contents = withFile path WriteMode $ \h -> hSetEncoding h utf8 >> hPutStr h contents
 
 -- | Listings for a commit, made in a worktree and kept for later runs.
 -- Returns the commit and the path of the listing of each package.
@@ -242,7 +356,7 @@ commitListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map S
 commitListings opts root builddir name = do
   commit <- git root ["rev-parse", name ++ "^{commit}"]
   compiler <- compilerVersion opts
-  let kept = builddir </> "listings" </> compiler </> commit
+  let kept = builddir </> "listings" </> listingVersion </> compiler </> commit
       keptPath package = kept </> package <.> "txt"
       record = kept </> "packages"
   recorded <- doesFileExist record
@@ -266,6 +380,11 @@ commitListings opts root builddir name = do
     worktree = builddir </> "worktree"
     removeWorktree = void $ git root ["worktree", "remove", "--force", worktree]
 
+-- | Changed when what is kept in a listing changes, so that listings kept by
+-- an earlier version of this program aren't used.
+listingVersion :: String
+listingVersion = "2"
+
 -- | The version of the compiler, to keep listings by.
 compilerVersion :: Options -> IO String
 compilerVersion opts = do
@@ -283,11 +402,7 @@ compilerVersion opts = do
 type Listing = Map String (Map String [String])
 
 readListing :: FilePath -> IO Listing
-readListing path = withFile path ReadMode $ \h -> do
-  hSetEncoding h utf8
-  listing <- parseListing <$> hGetContents h
-  -- Force the whole listing before the file is closed.
-  listing <$ (sum (Map.size <$> listing) `seq` pure ())
+readListing = fmap parseListing . readUtf8
 
 parseListing :: String -> Listing
 parseListing = snd . List.foldl' step (Nothing, Map.empty) . lines
@@ -335,6 +450,7 @@ data Change = Change
   , chOld :: [String]
   , chNew :: [String]
   }
+  deriving (Eq)
 
 data Diff = Diff
   { changed :: [Change]
@@ -404,7 +520,7 @@ byModules changes =
   Map.toList . fmap reverse $
     Map.fromListWith
       (++)
-      [ (List.sort $ chModule <$> same, [first])
+      [ (Set.toList . Set.fromList $ chModule <$> same, [first])
       | same@(first : _) <- Map.elems sameDeclaration
       ]
   where
@@ -429,6 +545,29 @@ source :: String -> String -> String
 source name ty
   | null ty = name -- data, class, instance and so on
   | otherwise = bare name ++ " :: " ++ ty
+
+-- | The reexported modules, each with the packages that reexport it and
+-- what they reexport it from.
+type Reexports = Map String [(String, String)]
+
+-- | The reexports of a listing: its modules that say where they are from.
+reexportsIn :: Listing -> Map String String
+reexportsIn = Map.mapMaybe $ listToMaybe . catMaybes . map (stripPrefix reexportOf) . Map.keys
+
+-- | How a listing says where a reexported module is from.
+reexportOf :: String
+reexportOf = "reexport of "
+
+-- | A note for after the name of a module, that says who reexports it. The
+-- names in it are quoted with the function given.
+reexportedBy :: (String -> String) -> Reexports -> String -> String
+reexportedBy quote reexports modul = case Map.lookup modul reexports of
+  Nothing -> ""
+  Just by -> " (reexported by " ++ intercalate ", " (map reexporter by) ++ ")"
+  where
+    reexporter (package, original)
+      | original == modul = quote package
+      | otherwise = quote package ++ " from " ++ quote original
 
 blank :: Doc
 blank = text ""
@@ -473,8 +612,8 @@ ticked :: String -> String
 ticked s = "`" ++ s ++ "`"
 
 -- | The full comparison, module by module.
-report :: Detail -> String -> String -> [Result] -> Doc
-report detail base headName results =
+report :: Detail -> Reexports -> String -> String -> [Result] -> Doc
+report detail reexports base headName results =
   vcat $
     [text $ "API change from " ++ base ++ " to " ++ headName, blank]
       ++ map summary results
@@ -495,26 +634,31 @@ report detail base headName results =
 
     -- Each module that has changes, with what changed type, was removed and
     -- was added in it.
+    -- A module that one package reexports from another has the same
+    -- changes in both, and is shown once.
     touched =
-      [ (modul, within changed, within removed, within added)
-      | (_, _, diff) <- results
-      , modul <- Set.toList . Set.fromList . map chModule $ changed diff ++ removed diff ++ added diff
-      , let within side = [c | c <- side diff, chModule c == modul]
-      ]
+      List.nub
+        [ (modul, within changed, within removed, within added)
+        | (_, _, diff) <- results
+        , modul <- Set.toList . Set.fromList . map chModule $ changed diff ++ removed diff ++ added diff
+        , let within side = [c | c <- side diff, chModule c == modul]
+        ]
 
     names (modul, changes, removals, additions) =
-      text ("* " ++ ticked modul)
+      text ("* " ++ ticked modul ++ reexportedBy ticked reexports modul)
         $+$ nest 2 (vcat $ kind "changed" changes ++ kind "removed" removals ++ kind "added" additions)
 
     kind _ [] = []
     kind label cs = [text $ "* " ++ label ++ ": " ++ intercalate ", " (map (ticked . display) cs)]
 
     blocks (modul, changes, removals, additions) =
-      text modul $+$ blank $+$ diffBlock (concatMap diffLines $ changes ++ removals ++ additions)
+      text (modul ++ reexportedBy id reexports modul)
+        $+$ blank
+        $+$ diffBlock (concatMap diffLines $ changes ++ removals ++ additions)
 
 -- | The API changes as markdown, for a changelog entry.
-changelog :: Detail -> [Result] -> Doc
-changelog detail results
+changelog :: Detail -> Reexports -> [Result] -> Doc
+changelog detail reexports results
   | null changes && null removals && null additions = text "No change to the public API."
   | otherwise = vcat $ case detail of
       Names -> sections names ++ [blank, foldedTypes $ sections blocks]
@@ -545,7 +689,8 @@ changelog detail results
     block (modules, cs) =
       text (heading modules) $+$ blank $+$ nest 2 (diffBlock $ concatMap diffLines cs)
 
-    heading modules = "* In " ++ intercalate ", " (map ticked modules) ++ ":"
+    heading modules = "* In " ++ intercalate ", " (map noted modules) ++ ":"
+    noted modul = ticked modul ++ reexportedBy ticked reexports modul
 
 -------------------------------------------------------------------------------
 -- Main
@@ -573,20 +718,24 @@ main = do
       found = Map.keysSet beforePaths <> Map.keysSet afterPaths
       -- Chosen packages keep the order they were given in.
       packages = if null (optPackages opts) then Set.toList found else optPackages opts
-  results <- forM packages $ \package -> do
+  compared <- forM packages $ \package -> do
     before <- listing $ Map.lookup package beforePaths
     after <- listing $ Map.lookup package afterPaths
     let counts = (Map.size before, sum $ Map.size <$> before)
-    pure (package, counts, compareListings before after)
+        -- A module reexported on either side, as it is now if it still is.
+        reexported = (,) package <$> reexportsIn after <> reexportsIn before
+    pure ((package, counts, compareListings before after), pure <$> reexported)
 
-  let doc
-        | optChangelog opts = changelog (fromMaybe Names $ optDetail opts) results
-        | otherwise = report (fromMaybe DiffBlocks $ optDetail opts) (take 9 fromCommit) toName results
+  let results = map fst compared
+      reexports = Map.unionsWith (++) $ map snd compared
+      doc
+        | optChangelog opts = changelog (fromMaybe Names $ optDetail opts) reexports results
+        | otherwise = report (fromMaybe DiffBlocks $ optDetail opts) reexports (take 9 fromCommit) toName results
       output = unlines . List.dropWhileEnd null . map (List.dropWhileEnd isSpace) . lines $ render doc
   case optWrite opts of
     Nothing -> hSetEncoding stdout utf8 >> putStr output
     Just file -> do
-      withFile file WriteMode $ \h -> hSetEncoding h utf8 >> hPutStr h output
+      writeUtf8 file output
       hPutStrLn stderr $ "api-diff: wrote " ++ file
   where
     description =
