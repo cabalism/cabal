@@ -410,7 +410,7 @@ folded summary body =
     ]
 
 foldedTypes :: [Doc] -> Doc
-foldedTypes = folded "Old and new types" . vcat
+foldedTypes = folded "Details" . vcat
 
 ticked :: String -> String
 ticked s = "`" ++ s ++ "`"
