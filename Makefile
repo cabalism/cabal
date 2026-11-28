@@ -333,7 +333,8 @@ bootstrap-jsons-nix-helper:
 # The public API of the libraries, from one commit to another. By default that
 # is from where the branch forked from master to the working tree. Set
 # API_DIFF_FROM to compare from another commit and API_DIFF_TO to compare to a
-# commit and not the working tree. Set API_DIFF_GHC to choose the compiler.
+# commit and not the working tree. Set API_DIFF_GHC to choose the compiler and
+# API_DIFF_DETAIL to names or diff for how much to show of each change.
 # API_DIFF_ARGS is passed on as it is, so `make api-diff API_DIFF_ARGS=--help`
 # lists the other options.
 ifdef API_DIFF_TO
@@ -343,6 +344,7 @@ endif
 endif
 API_DIFF_CMD := cabal run -v0 --builddir=dist-newstyle-meta --project-file=cabal.meta.project api-diff -- \
 	$(if $(API_DIFF_GHC),--with-compiler $(API_DIFF_GHC)) \
+	$(if $(API_DIFF_DETAIL),--detail $(API_DIFF_DETAIL)) \
 	$(API_DIFF_ARGS) \
 	$(API_DIFF_FROM) $(API_DIFF_TO)
 

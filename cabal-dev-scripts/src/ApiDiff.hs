@@ -53,15 +53,25 @@ data Options = Options
   , optCompiler :: Maybe FilePath
   , optBuildDir :: FilePath
   , optChangelog :: Bool
+  , optDetail :: Detail
   , optWrite :: Maybe FilePath
   }
 
+-- | How much to say about each change.
+data Detail
+  = -- | Only the names.
+    Names
+  | -- | The old and new types as diff blocks.
+    DiffBlocks
+  deriving (Eq)
+
+readDetail :: String -> Either String Detail
+readDetail "names" = Right Names
+readDetail "diff" = Right DiffBlocks
+readDetail other = Left $ "unknown level of detail: " ++ other
+
 defaultPackages :: [String]
 defaultPackages = ["Cabal-syntax", "Cabal"]
-
--- | Types longer than this are left out of the markdown for a changelog.
-longType :: Int
-longType = 100
 
 options :: O.Parser Options
 options =
@@ -100,6 +110,14 @@ options =
     <*> O.switch
       ( O.long "changelog"
           <> O.help "Print the changes as markdown, for a changelog entry"
+      )
+    <*> O.option
+      (O.eitherReader readDetail)
+      ( O.long "detail"
+          <> O.metavar "names|diff"
+          <> O.value DiffBlocks
+          <> O.showDefaultWith (const "diff")
+          <> O.help "Show only names, or the old and new types as diff blocks"
       )
     <*> O.optional
       ( O.strOption $
@@ -351,10 +369,10 @@ bare name = fromMaybe name $ stripPrefix "[" name >>= stripSuffix "]"
     stripSuffix suffix = fmap reverse . stripPrefix (reverse suffix) . reverse
 
 -- | A declaration as it would be written in source.
-source :: String -> [String] -> String
-source name types
-  | types == [""] = name -- data, class, instance and so on
-  | otherwise = intercalate " | " [bare name ++ " :: " ++ ty | ty <- types]
+source :: String -> String -> String
+source name ty
+  | null ty = name -- data, class, instance and so on
+  | otherwise = bare name ++ " :: " ++ ty
 
 blank :: Doc
 blank = text ""
@@ -364,9 +382,25 @@ blank = text ""
 vcat :: [Doc] -> Doc
 vcat = foldr ($+$) empty
 
--- | The full comparison, with the old and new type of each declaration.
-report :: String -> String -> [Result] -> Doc
-report base headName results =
+-- | The name of a declaration, as it would be written in source.
+display :: Change -> String
+display c
+  | chOld c == [""] || chNew c == [""] = chName c -- data, class, instance and so on
+  | otherwise = bare $ chName c
+
+-- | The lines of a diff for a change: what it was, then what it is now.
+diffLines :: Change -> [String]
+diffLines c = map ("- " ++) (declared $ chOld c) ++ map ("+ " ++) (declared $ chNew c)
+  where
+    declared = map (source $ chName c)
+
+-- | Lines as a block of markdown that is highlighted as a diff.
+diffBlock :: [String] -> Doc
+diffBlock ls = vcat $ [text "```diff"] ++ map text ls ++ [text "```"]
+
+-- | The full comparison, module by module.
+report :: Detail -> String -> String -> [Result] -> Doc
+report detail base headName results =
   vcat $
     [text $ "API change from " ++ base ++ " to " ++ headName, blank]
       ++ map summary results
@@ -380,28 +414,30 @@ report base headName results =
         , show (length $ removed diff) ++ " removed, "
         , show (length $ added diff) ++ " added"
         ]
+
     perModule (_, _, diff) =
-      [ blank $+$ text modul $+$ nest 2 (vcat entries)
+      [ blank $+$ text modul $+$ entries (within changed) (within removed) (within added)
       | modul <- Set.toList . Set.fromList . map chModule $ changed diff ++ removed diff ++ added diff
-      , let entries =
-              concat
-                [ [ text ("~ " ++ bare (chName c))
-                    $+$ nest 4 (text ("- " ++ source (chName c) (chOld c)) $+$ text ("+ " ++ source (chName c) (chNew c)))
-                  | c <- changed diff
-                  , chModule c == modul
-                  ]
-                , [text $ "- " ++ source (chName c) (chOld c) | c <- removed diff, chModule c == modul]
-                , [text $ "+ " ++ source (chName c) (chNew c) | c <- added diff, chModule c == modul]
-                ]
+      , let within side = [c | c <- side diff, chModule c == modul]
       ]
 
+    entries changes removals additions = case detail of
+      Names ->
+        nest 2 . vcat . map text . concat $
+          [ map (("~ " ++) . display) changes
+          , map (("- " ++) . display) removals
+          , map (("+ " ++) . display) additions
+          ]
+      DiffBlocks ->
+        blank $+$ diffBlock (concatMap diffLines $ changes ++ removals ++ additions)
+
 -- | The API changes as markdown, for a changelog entry.
-changelog :: [Result] -> Doc
-changelog results =
+changelog :: Detail -> [Result] -> Doc
+changelog detail results =
   vcat $
-    section "These exported declarations change type:" describeChanged changes
-      ++ section "These are removed:" (describeOther chOld) removals
-      ++ section "These are added:" (describeOther chNew) additions
+    section "These exported declarations change type:" changes
+      ++ section "These are removed:" removals
+      ++ section "These are added:" additions
       ++ [text "No change to the public API." | null changes && null removals && null additions]
   where
     diffs = mconcat [diff | (_, _, diff) <- results]
@@ -409,30 +445,21 @@ changelog results =
     removals = removed diffs
     additions = added diffs
 
-    section _ _ [] = []
-    section title describe cs = [text title, blank, bullets describe cs, blank]
+    section _ [] = []
+    section title cs = [text title, blank] ++ separated (map group $ byModules cs) ++ [blank]
 
-    bullets describe cs =
-      vcat
-        [ text ("* In " ++ intercalate ", " (map code modules) ++ ":")
-          $+$ nest 2 (vcat [text $ "* " ++ describe c | c <- group])
-        | (modules, group) <- byModules cs
-        ]
+    -- Diff blocks need a blank line between them to stay apart in markdown.
+    separated
+      | detail == DiffBlocks = List.intersperse blank
+      | otherwise = id
+
+    group (modules, cs) = case detail of
+      Names -> text $ heading ++ " " ++ intercalate ", " (map (code . display) cs)
+      DiffBlocks -> text heading $+$ blank $+$ nest 2 (diffBlock $ concatMap diffLines cs)
+      where
+        heading = "* In " ++ intercalate ", " (map code modules) ++ ":"
 
     code s = "`" ++ s ++ "`"
-
-    describeChanged c
-      | any ((> longType) . length) [now, was] = code . bare $ chName c
-      | otherwise = code now ++ " (was " ++ code was ++ ")"
-      where
-        now = source (chName c) (chNew c)
-        was = intercalate " | " $ chOld c
-
-    describeOther types c
-      | length declared > longType = code . bare $ chName c
-      | otherwise = code declared
-      where
-        declared = source (chName c) (types c)
 
 -------------------------------------------------------------------------------
 -- Main
@@ -462,9 +489,9 @@ main = do
     pure (package, counts, compareListings before after)
 
   let doc
-        | optChangelog opts = changelog results
-        | otherwise = report (take 9 fromCommit) toName results
-      output = unlines . List.dropWhileEnd null . lines $ render doc
+        | optChangelog opts = changelog (optDetail opts) results
+        | otherwise = report (optDetail opts) (take 9 fromCommit) toName results
+      output = unlines . List.dropWhileEnd null . map (List.dropWhileEnd isSpace) . lines $ render doc
   case optWrite opts of
     Nothing -> hSetEncoding stdout utf8 >> putStr output
     Just file -> do
