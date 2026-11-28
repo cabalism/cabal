@@ -53,13 +53,14 @@ data Options = Options
   , optCompiler :: Maybe FilePath
   , optBuildDir :: FilePath
   , optChangelog :: Bool
-  , optDetail :: Detail
+  , optDetail :: Maybe Detail
   , optWrite :: Maybe FilePath
   }
 
--- | How much to say about each change.
+-- | How much to show of each change.
 data Detail
-  = -- | Only the names.
+  = -- | The names, as markdown, with the diff blocks folded away below them
+    -- in a @details@ element.
     Names
   | -- | The old and new types as diff blocks.
     DiffBlocks
@@ -111,13 +112,11 @@ options =
       ( O.long "changelog"
           <> O.help "Print the changes as markdown, for a changelog entry"
       )
-    <*> O.option
-      (O.eitherReader readDetail)
-      ( O.long "detail"
-          <> O.metavar "names|diff"
-          <> O.value DiffBlocks
-          <> O.showDefaultWith (const "diff")
-          <> O.help "Show only names, or the old and new types as diff blocks"
+    <*> O.optional
+      ( O.option (O.eitherReader readDetail) $
+          O.long "detail"
+            <> O.metavar "names|diff"
+            <> O.help "Show the old and new types as diff blocks, or show names as markdown with the diff blocks folded away below them (default: diff, or names with --changelog)"
       )
     <*> O.optional
       ( O.strOption $
@@ -398,68 +397,98 @@ diffLines c = map ("- " ++) (declared $ chOld c) ++ map ("+ " ++) (declared $ ch
 diffBlock :: [String] -> Doc
 diffBlock ls = vcat $ [text "```diff"] ++ map text ls ++ [text "```"]
 
+-- | A document folded away in markdown, to be opened by the reader.
+folded :: String -> Doc -> Doc
+folded summary body =
+  vcat
+    [ text "<details>"
+    , text $ "<summary>" ++ summary ++ "</summary>"
+    , blank
+    , body
+    , blank
+    , text "</details>"
+    ]
+
+foldedTypes :: [Doc] -> Doc
+foldedTypes = folded "Old and new types" . vcat
+
+ticked :: String -> String
+ticked s = "`" ++ s ++ "`"
+
 -- | The full comparison, module by module.
 report :: Detail -> String -> String -> [Result] -> Doc
 report detail base headName results =
   vcat $
     [text $ "API change from " ++ base ++ " to " ++ headName, blank]
       ++ map summary results
-      ++ concatMap perModule results
+      ++ concat [[blank, body] | not (null touched), body <- bodies]
   where
-    summary (package, (modules, declarations), diff) =
+    bodies = case detail of
+      Names -> [vcat $ map names touched, foldedTypes . List.intersperse blank $ map blocks touched]
+      DiffBlocks -> [vcat . List.intersperse blank $ map blocks touched]
+
+    summary (package, (count, declarations), diff) =
       text . concat $
-        [ package ++ ": " ++ show modules ++ " modules, "
+        [ "* " ++ package ++ ": " ++ show count ++ " modules, "
         , show declarations ++ " exported declarations; "
         , show (length $ changed diff) ++ " changed type, "
         , show (length $ removed diff) ++ " removed, "
         , show (length $ added diff) ++ " added"
         ]
 
-    perModule (_, _, diff) =
-      [ blank $+$ text modul $+$ entries (within changed) (within removed) (within added)
-      | modul <- Set.toList . Set.fromList . map chModule $ changed diff ++ removed diff ++ added diff
+    -- Each module that has changes, with what changed type, was removed and
+    -- was added in it.
+    touched =
+      [ (modul, within changed, within removed, within added)
+      | (_, _, diff) <- results
+      , modul <- Set.toList . Set.fromList . map chModule $ changed diff ++ removed diff ++ added diff
       , let within side = [c | c <- side diff, chModule c == modul]
       ]
 
-    entries changes removals additions = case detail of
-      Names ->
-        nest 2 . vcat . map text . concat $
-          [ map (("~ " ++) . display) changes
-          , map (("- " ++) . display) removals
-          , map (("+ " ++) . display) additions
-          ]
-      DiffBlocks ->
-        blank $+$ diffBlock (concatMap diffLines $ changes ++ removals ++ additions)
+    names (modul, changes, removals, additions) =
+      text ("* " ++ ticked modul)
+        $+$ nest 2 (vcat $ kind "changed" changes ++ kind "removed" removals ++ kind "added" additions)
+
+    kind _ [] = []
+    kind label cs = [text $ "* " ++ label ++ ": " ++ intercalate ", " (map (ticked . display) cs)]
+
+    blocks (modul, changes, removals, additions) =
+      text modul $+$ blank $+$ diffBlock (concatMap diffLines $ changes ++ removals ++ additions)
 
 -- | The API changes as markdown, for a changelog entry.
 changelog :: Detail -> [Result] -> Doc
-changelog detail results =
-  vcat $
-    section "These exported declarations change type:" changes
-      ++ section "These are removed:" removals
-      ++ section "These are added:" additions
-      ++ [text "No change to the public API." | null changes && null removals && null additions]
+changelog detail results
+  | null changes && null removals && null additions = text "No change to the public API."
+  | otherwise = vcat $ case detail of
+      Names -> sections names ++ [blank, foldedTypes $ sections blocks]
+      DiffBlocks -> sections blocks
   where
     diffs = mconcat [diff | (_, _, diff) <- results]
     changes = withoutRecordConstructors $ changed diffs
     removals = removed diffs
     additions = added diffs
 
-    section _ [] = []
-    section title cs = [text title, blank] ++ separated (map group $ byModules cs) ++ [blank]
+    -- The sections that have something in them, with a blank line between
+    -- them.
+    sections groups =
+      List.intercalate [blank] . filter (not . null) $
+        [ section groups "These exported declarations change type:" changes
+        , section groups "These are removed:" removals
+        , section groups "These are added:" additions
+        ]
+
+    section _ _ [] = []
+    section groups title cs = [text title, blank] ++ groups (byModules cs)
+
+    names = map $ \(modules, cs) ->
+      text $ heading modules ++ " " ++ intercalate ", " (map (ticked . display) cs)
 
     -- Diff blocks need a blank line between them to stay apart in markdown.
-    separated
-      | detail == DiffBlocks = List.intersperse blank
-      | otherwise = id
+    blocks = List.intersperse blank . map block
+    block (modules, cs) =
+      text (heading modules) $+$ blank $+$ nest 2 (diffBlock $ concatMap diffLines cs)
 
-    group (modules, cs) = case detail of
-      Names -> text $ heading ++ " " ++ intercalate ", " (map (code . display) cs)
-      DiffBlocks -> text heading $+$ blank $+$ nest 2 (diffBlock $ concatMap diffLines cs)
-      where
-        heading = "* In " ++ intercalate ", " (map code modules) ++ ":"
-
-    code s = "`" ++ s ++ "`"
+    heading modules = "* In " ++ intercalate ", " (map ticked modules) ++ ":"
 
 -------------------------------------------------------------------------------
 -- Main
@@ -489,8 +518,8 @@ main = do
     pure (package, counts, compareListings before after)
 
   let doc
-        | optChangelog opts = changelog (optDetail opts) results
-        | otherwise = report (optDetail opts) (take 9 fromCommit) toName results
+        | optChangelog opts = changelog (fromMaybe Names $ optDetail opts) results
+        | otherwise = report (fromMaybe DiffBlocks $ optDetail opts) (take 9 fromCommit) toName results
       output = unlines . List.dropWhileEnd null . map (List.dropWhileEnd isSpace) . lines $ render doc
   case optWrite opts of
     Nothing -> hSetEncoding stdout utf8 >> putStr output
