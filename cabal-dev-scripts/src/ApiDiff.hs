@@ -14,10 +14,15 @@
 -- A commit is checked out into a git worktree under the build directory, so
 -- the working tree is left alone. Listings of commits are kept, so a commit
 -- is only processed once.
+--
+-- The public API is what can be imported: the exposed modules of each
+-- package, read from its @.cabal@ file. That includes an exposed module that
+-- hides itself from the documentation with @OPTIONS_HADDOCK hide@.
 module Main (main) where
 
 import Control.Exception (finally)
 import Control.Monad (forM, unless, void, when)
+import Data.ByteString qualified as BS
 import Data.Char (isSpace, isUpper)
 import Data.List (intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
 import Data.List qualified as List
@@ -26,6 +31,10 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Ord (Down (..))
 import Data.Set qualified as Set
+import Distribution.PackageDescription.Parsec (parseGenericPackageDescriptionMaybe)
+import Distribution.Pretty (prettyShow)
+import Distribution.Types.GenericPackageDescription (condLibrary)
+import Distribution.Types.Library qualified as Library
 import Options.Applicative qualified as O
 import System.Directory
   ( copyFile
@@ -159,6 +168,14 @@ defaultBase root = do
 -- path of the listing of each package.
 haddock :: Options -> FilePath -> FilePath -> IO (Map String FilePath)
 haddock opts tree builddir = do
+  exposed <- concat <$> traverse (exposedModules tree) (optPackages opts)
+  let args =
+        ["haddock", "-v0", "-O0", "--haddock-hoogle", "--builddir=" ++ builddir]
+          ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
+          -- Without this an exposed module that hides itself from the
+          -- documentation is left out of the listing.
+          ++ ["--haddock-option=--show=" ++ modul | modul <- exposed]
+          ++ optPackages opts
   hPutStrLn stderr $ "api-diff: cabal haddock in " ++ tree
   -- What cabal prints goes to our stderr, to keep stdout for the result.
   (_, _, _, process) <-
@@ -167,11 +184,24 @@ haddock opts tree builddir = do
   unless (code == ExitSuccess) $ die "api-diff: cabal haddock failed"
   fmap Map.fromList . forM (optPackages opts) $ \package ->
     (,) package <$> findListing builddir package
+
+-- | The exposed modules of the library of a package in a source tree, from
+-- every branch of the conditionals in its @.cabal@ file.
+exposedModules :: FilePath -> String -> IO [String]
+exposedModules tree package = do
+  tracked <- lines <$> git tree ["ls-files", "--", "*" ++ cabalFile]
+  -- Take the one nearest the root, as a test may have a package of the same
+  -- name.
+  file <- case sortOn (length . splitDirectories) $ filter ((== cabalFile) . takeFileName) tracked of
+    file : _ -> pure $ tree </> file
+    [] -> die $ "api-diff: can't find " ++ cabalFile
+  description <- parseGenericPackageDescriptionMaybe <$> BS.readFile file
+  case description of
+    Nothing -> die $ "api-diff: can't parse " ++ file
+    Just gpd ->
+      pure . map prettyShow . foldMap (foldMap Library.exposedModules) $ condLibrary gpd
   where
-    args =
-      ["haddock", "-v0", "-O0", "--haddock-hoogle", "--builddir=" ++ builddir]
-        ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
-        ++ optPackages opts
+    cabalFile = package <.> "cabal"
 
 -- | The newest listing of a package under a build directory. There can be
 -- more than one when listings of other versions are lying around.
@@ -200,7 +230,7 @@ filesUnder dir = do
 commitListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map String FilePath)
 commitListings opts root builddir name = do
   commit <- git root ["rev-parse", name ++ "^{commit}"]
-  let kept = builddir </> "listings" </> commit
+  let kept = builddir </> "listings-exposed" </> commit
       paths = Map.fromList [(p, kept </> p <.> "txt") | p <- optPackages opts]
   haveAll <- and <$> traverse doesFileExist (Map.elems paths)
   unless haveAll $ do

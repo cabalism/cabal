@@ -102,6 +102,8 @@ executable api-diff
   ghc-options:      -Wall
   build-depends:
     , base
+    , bytestring
+    , Cabal-syntax
     , containers
     , directory
     , filepath
