@@ -31,6 +31,9 @@ import System.FilePath ((</>))
 data Plan = Plan
   { planCompiler :: String
   -- ^ The compiler the plan is for, such as @ghc-9.14.1@.
+  , planCompilerAbi :: Maybe String
+  -- ^ What tells apart compilers of the same version that can't share what
+  -- they build.
   , planLibraries :: Map String LocalLibrary
   -- ^ The libraries of the local packages, by 'libraryName'. That is the
   -- main library of each package that has one, and its sublibraries.
@@ -61,9 +64,10 @@ readPlan builddir = (parseEither plan =<<) <$> eitherDecodeFileStrict file
 plan :: Value -> Parser Plan
 plan = withObject "plan" $ \o -> do
   compiler <- o .: "compiler-id"
+  abi <- o .:? "compiler-abi"
   units <- o .: "install-plan"
   libraries <- concat <$> traverse localLibraries (units :: [Value])
-  pure . Plan compiler $ Map.fromList [(libraryName (libPackage l) (libSublibrary l), l) | l <- libraries]
+  pure . Plan compiler abi $ Map.fromList [(libraryName (libPackage l) (libSublibrary l), l) | l <- libraries]
 
 -- | The libraries of a unit of the plan, if it is of a local package.
 --
