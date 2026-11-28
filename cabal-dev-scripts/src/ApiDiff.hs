@@ -20,9 +20,10 @@
 -- writes. See "ProjectPlan".
 --
 -- The public API is what can be imported: the exposed and the reexported
--- modules of each library, read from its @.cabal@ file. That includes an
--- exposed module that hides itself from the documentation with
--- @OPTIONS_HADDOCK hide@. It doesn't yet include public sublibraries.
+-- modules of the main library and of each public sublibrary, read from the
+-- @.cabal@ file of the package. That includes an exposed module that hides
+-- itself from the documentation with @OPTIONS_HADDOCK hide@. A sublibrary is
+-- named as cabal names it, @package:sublibrary@.
 --
 -- A reexported module is listed under the name it is reexported as. Its
 -- declarations are known when it comes from the same package or from another
@@ -43,12 +44,14 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Set qualified as Set
 import Distribution.PackageDescription.Parsec (parseGenericPackageDescriptionMaybe)
 import Distribution.Pretty (prettyShow)
-import Distribution.Types.GenericPackageDescription (condLibrary)
+import Distribution.Types.GenericPackageDescription (condLibrary, condSubLibraries)
 import Distribution.Types.Library qualified as Library
+import Distribution.Types.LibraryVisibility (LibraryVisibility (..))
 import Distribution.Types.ModuleReexport (ModuleReexport (..))
 import Distribution.Types.PackageName (unPackageName)
+import Distribution.Types.UnqualComponentName (unUnqualComponentName)
 import Options.Applicative qualified as O
-import ProjectPlan (LocalLibrary (..), Plan (..), readPlan)
+import ProjectPlan (LocalLibrary (..), Plan (..), libraryName, readPlan)
 import System.Directory
   ( copyFile
   , createDirectoryIfMissing
@@ -197,46 +200,65 @@ cabalOptions opts builddir =
     ++ ["--project-file=" ++ file | Just file <- [optProjectFile opts]]
 
 -- | Write a listing of the public API of each library of a source tree.
--- Returns the path of the listing of each package.
+-- Returns the path of the listing of each library, by its name.
 haddock :: Options -> FilePath -> FilePath -> IO (Map String FilePath)
 haddock opts tree builddir = do
   hPutStrLn stderr $ "api-diff: cabal haddock in " ++ tree
   -- Have cabal plan the build, to find out what packages there are.
   cabal tree $ ["build", "--dry-run"] ++ cabalOptions opts builddir ++ ["all"]
-  libraries <- either (die . ("api-diff: can't read the plan: " ++)) (pure . planLibraries) =<< readPlan builddir
-  chosen <- case filter (`Map.notMember` libraries) $ optPackages opts of
-    [] -> pure $ if null (optPackages opts) then Map.keys libraries else optPackages opts
+  planned <- either (die . ("api-diff: can't read the plan: " ++)) (pure . planLibraries) =<< readPlan builddir
+  let sources = Map.fromList [(libPackage l, libSource l) | l <- Map.elems planned]
+  case filter (`Map.notMember` sources) $ optPackages opts of
+    [] -> pure ()
     missing -> die $ "api-diff: not a local package with a library: " ++ unwords missing
-  modules <- Map.traverseWithKey libraryModules libraries
+  -- The public libraries, as far as cabal plans to build them.
+  modules <- (`Map.restrictKeys` Map.keysSet planned) . Map.unions <$> traverse (uncurry libraryModules) (Map.toList sources)
 
-  let origins = [(package, r, origin modules package r) | package <- chosen, r <- libReexports $ modules Map.! package]
-      -- A local package that a module is reexported from has to be listed
+  let wanted library = null (optPackages opts) || libPackage (planned Map.! library) `elem` optPackages opts
+      chosen = filter wanted $ Map.keys modules
+      origins = [(library, r, origin planned modules library r) | library <- chosen, r <- libReexports $ modules Map.! library]
+      -- A local library that a module is reexported from has to be listed
       -- too, to know what is in the module.
       needed = Set.toList . Set.fromList $ chosen ++ [from | (_, _, Local from) <- origins]
       -- Without this an exposed module that hides itself from the
       -- documentation is left out of the listing.
       shown = Set.toList . Set.fromList $ concatMap (libExposed . (modules Map.!)) needed
+      targets = Set.toList $ Set.fromList [libPackage (planned Map.! library) ++ ":libs" | library <- needed]
   cabal tree . concat $
     [ ["haddock", "--haddock-hoogle"]
     , cabalOptions opts builddir
     , ["--haddock-option=--show=" ++ modul | modul <- shown]
-    , needed
+    , targets
     ]
 
-  hoogle <- fmap Map.fromList . forM needed $ \package -> do
-    let file = libDist (libraries Map.! package) </> "doc" </> "html" </> package </> package <.> "txt"
+  hoogle <- fmap Map.fromList . forM needed $ \library -> do
+    let file = hoogleListing $ planned Map.! library
     exists <- doesFileExist file
     unless exists . die $ "api-diff: no Hoogle listing at " ++ file
-    (,) package . splitModules <$> readUtf8 file
+    (,) library . splitModules <$> readUtf8 file
 
   createDirectoryIfMissing True made
-  fmap Map.fromList . forM chosen $ \package -> do
-    let file = made </> package <.> "txt"
-        reexported = [(r, from) | (reexporter, r, from) <- origins, reexporter == package]
-    writeUtf8 file . unlines $ publicModules hoogle package (modules Map.! package) reexported
-    pure (package, file)
+  fmap Map.fromList . forM chosen $ \library -> do
+    let file = made </> listingFile library
+        reexported = [(r, from) | (reexporter, r, from) <- origins, reexporter == library]
+    writeUtf8 file . unlines $ publicModules hoogle library (modules Map.! library) reexported
+    pure (library, file)
   where
     made = builddir </> "listings-made"
+
+-- | Where cabal writes the Hoogle listing of a library.
+hoogleListing :: LocalLibrary -> FilePath
+hoogleListing library = case libSublibrary library of
+  Nothing -> html </> package <.> "txt"
+  Just sublibrary -> html </> sublibrary </> (package ++ ":" ++ sublibrary) <.> "txt"
+  where
+    package = libPackage library
+    html = libDist library </> "doc" </> "html" </> package
+
+-- | The name of the file that the listing of a library is kept in. The colon
+-- in the name of a sublibrary can't be in the name of a file on Windows.
+listingFile :: String -> FilePath
+listingFile library = map (\c -> if c == ':' then '@' else c) library <.> "txt"
 
 -- | The modules that can be imported from a library, from every branch of
 -- the conditionals in the @.cabal@ file of its package.
@@ -253,12 +275,14 @@ data Reexport = Reexport
   , reexportAs :: String
   }
 
--- | Where a reexported module is from: the package that reexports it,
--- another local package, or a package outside the project.
+-- | Where a reexported module is from: the library that reexports it,
+-- another local library, or a package outside the project.
 data Origin = Own | Local String | Elsewhere
 
-libraryModules :: String -> LocalLibrary -> IO LibraryModules
-libraryModules package library = do
+-- | The modules of the public libraries of a package, by the name of the
+-- library: its main library and its sublibraries that are public.
+libraryModules :: String -> FilePath -> IO (Map String LibraryModules)
+libraryModules package dir = do
   named <- doesFileExist $ dir </> package <.> "cabal"
   others <- filter ((== ".cabal") . takeExtension) <$> listDirectory dir
   file <- case (named, others) of
@@ -268,41 +292,42 @@ libraryModules package library = do
   description <- parseGenericPackageDescriptionMaybe <$> BS.readFile file
   case description of
     Nothing -> die $ "api-diff: can't parse " ++ file
-    Just gpd -> do
-      -- The library as it is in each branch of the conditionals.
-      let branches = foldMap (foldMap (: [])) $ condLibrary gpd
-          exposed = List.nub $ concatMap (map prettyShow . Library.exposedModules) branches
-      pure
-        LibraryModules
-          { libExposed = exposed
-          , libReexports =
-              [ Reexport
-                { reexportFrom = unPackageName <$> moduleReexportOriginalPackage r
-                , reexportOriginal = prettyShow $ moduleReexportOriginalName r
-                , reexportAs = prettyShow $ moduleReexportName r
-                }
-              | r <- concatMap Library.reexportedModules branches
-              ]
-          }
+    Just gpd ->
+      pure . Map.fromList $
+        [(libraryName package Nothing, modulesOf branches) | Just branches <- [branchesOf <$> condLibrary gpd]]
+          ++ [ (libraryName package . Just $ unUnqualComponentName name, modulesOf branches)
+             | (name, tree) <- condSubLibraries gpd
+             , let branches = branchesOf tree
+             , any ((== LibraryVisibilityPublic) . Library.libVisibility) branches
+             ]
   where
-    dir = libSource library
+    -- A library as it is in each branch of the conditionals.
+    branchesOf = foldMap (: [])
+    modulesOf branches =
+      LibraryModules
+        { libExposed = List.nub $ concatMap (map prettyShow . Library.exposedModules) branches
+        , libReexports =
+            [ Reexport
+              { reexportFrom = unPackageName <$> moduleReexportOriginalPackage r
+              , reexportOriginal = prettyShow $ moduleReexportOriginalName r
+              , reexportAs = prettyShow $ moduleReexportName r
+              }
+            | r <- concatMap Library.reexportedModules branches
+            ]
+        }
 
--- | Where a module that a package reexports is from. Without a package
--- given, it is the package's own exposed module if it has one of that name,
--- and otherwise an exposed module of another local package if there is one.
--- Cabal doesn't allow a module that isn't exposed to be reexported.
-origin :: Map String LibraryModules -> String -> Reexport -> Origin
-origin modules package r = case reexportFrom r of
-  Just from
-    | from == package -> Own
-    | from `Map.member` modules -> Local from
-    | otherwise -> Elsewhere
-  Nothing
-    | original `elem` libExposed (modules Map.! package) -> Own
-    | from : _ <- [q | (q, m) <- Map.toList modules, q /= package, original `elem` libExposed m] -> Local from
-    | otherwise -> Elsewhere
+-- | Where a module that a library reexports is from. It is the library's own
+-- exposed module if it has one of that name, and otherwise an exposed module
+-- of another local library if there is one, of the package when one is
+-- given. Cabal doesn't allow a module that isn't exposed to be reexported.
+origin :: Map String LocalLibrary -> Map String LibraryModules -> String -> Reexport -> Origin
+origin planned modules library r
+  | within library && exposes (modules Map.! library) = Own
+  | from : _ <- [other | (other, m) <- Map.toList modules, other /= library, within other, exposes m] = Local from
+  | otherwise = Elsewhere
   where
-    original = reexportOriginal r
+    exposes = (reexportOriginal r `elem`) . libExposed
+    within other = maybe True (== libPackage (planned Map.! other)) $ reexportFrom r
 
 -- | The lines of each module of a Hoogle listing, by module, without the line
 -- that names the module.
@@ -320,7 +345,7 @@ splitModules = Map.fromList . go . dropWhile (not . isModule) . lines
 -- reexported as. Each reexported module ends with a line that says where it
 -- is from.
 publicModules :: Map String (Map String [String]) -> String -> LibraryModules -> [(Reexport, Origin)] -> [String]
-publicModules hoogle package library reexported =
+publicModules hoogle name library reexported =
   concat $
     [ ("module " ++ modul) : body
     | modul <- libExposed library
@@ -330,7 +355,7 @@ publicModules hoogle package library reexported =
          | (r, from) <- reexported
          ]
   where
-    own = Map.findWithDefault Map.empty package hoogle
+    own = Map.findWithDefault Map.empty name hoogle
     original r Own = Map.lookup (reexportOriginal r) own
     original r (Local from) = Map.lookup (reexportOriginal r) =<< Map.lookup from hoogle
     original _ Elsewhere = Nothing
@@ -347,43 +372,49 @@ writeUtf8 :: FilePath -> String -> IO ()
 writeUtf8 path contents = withFile path WriteMode $ \h -> hSetEncoding h utf8 >> hPutStr h contents
 
 -- | Listings for a commit, made in a worktree and kept for later runs.
--- Returns the commit and the path of the listing of each package.
+-- Returns the commit and the path of the listing of each library.
 --
 -- They are kept by compiler, as the API can differ from one to another, and
--- by commit. When the packages weren't chosen, a record is kept of which
--- ones the project had.
+-- by commit. A record is kept of which libraries each package had, and of
+-- which the whole project had, as that isn't known without making them.
 commitListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map String FilePath)
 commitListings opts root builddir name = do
   commit <- git root ["rev-parse", name ++ "^{commit}"]
   compiler <- compilerVersion opts
   let kept = builddir </> "listings" </> listingVersion </> compiler </> commit
-      keptPath package = kept </> package <.> "txt"
-      record = kept </> "packages"
-  recorded <- doesFileExist record
-  wanted <- case optPackages opts of
-    [] | recorded -> Just . lines <$> readFile record
-    [] -> pure Nothing
-    packages -> pure $ Just packages
-  haveAll <- maybe (pure False) (fmap and . traverse (doesFileExist . keptPath)) wanted
-  if haveAll
-    then pure (commit, Map.fromList [(p, keptPath p) | p <- fromMaybe [] wanted])
+      keptPath library = kept </> listingFile library
+      record package = kept </> package <.> "libraries"
+      -- A record for every package is named so that no package can have it.
+      records = if null (optPackages opts) then [kept </> "libraries"] else map record $ optPackages opts
+  recorded <- and <$> traverse doesFileExist records
+  wanted <- if recorded then concatMap lines <$> traverse readFile records else pure []
+  haveAll <- and <$> traverse (doesFileExist . keptPath) wanted
+  if recorded && haveAll
+    then pure (commit, Map.fromList [(library, keptPath library) | library <- wanted])
     else do
       stale <- doesDirectoryExist worktree
       when stale removeWorktree
       void $ git root ["worktree", "add", "--detach", worktree, commit]
       made <- haddock opts worktree (builddir </> "build-commit") `finally` removeWorktree
       createDirectoryIfMissing True kept
-      sequence_ [copyFile from (keptPath p) | (p, from) <- Map.toList made]
-      when (null $ optPackages opts) . writeFile record . unlines $ Map.keys made
+      sequence_ [copyFile from (keptPath library) | (library, from) <- Map.toList made]
+      let libraries = Map.keys made
+      if null (optPackages opts)
+        then writeFile (kept </> "libraries") $ unlines libraries
+        else sequence_ [writeFile (record package) . unlines $ filter ((== package) . packageOf) libraries | package <- optPackages opts]
       pure (commit, Map.mapWithKey (const . keptPath) made)
   where
     worktree = builddir </> "worktree"
     removeWorktree = void $ git root ["worktree", "remove", "--force", worktree]
 
+-- | The package of a library, from its name.
+packageOf :: String -> String
+packageOf = takeWhile (/= ':')
+
 -- | Changed when what is kept in a listing changes, so that listings kept by
 -- an earlier version of this program aren't used.
 listingVersion :: String
-listingVersion = "2"
+listingVersion = "3"
 
 -- | The version of the compiler, to keep listings by.
 compilerVersion :: Options -> IO String
@@ -716,8 +747,9 @@ main = do
   -- A package that is only on one side has an empty listing on the other.
   let listing = maybe (pure Map.empty) readListing
       found = Map.keysSet beforePaths <> Map.keysSet afterPaths
-      -- Chosen packages keep the order they were given in.
-      packages = if null (optPackages opts) then Set.toList found else optPackages opts
+      -- The libraries of chosen packages keep the order the packages were
+      -- given in.
+      packages = List.sortOn (\library -> (List.elemIndex (packageOf library) (optPackages opts), library)) $ Set.toList found
   compared <- forM packages $ \package -> do
     before <- listing $ Map.lookup package beforePaths
     after <- listing $ Map.lookup package afterPaths

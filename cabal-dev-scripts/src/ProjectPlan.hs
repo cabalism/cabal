@@ -13,31 +13,43 @@
 module ProjectPlan
   ( Plan (..)
   , LocalLibrary (..)
+  , libraryName
   , readPlan
   ) where
 
 import Control.Monad (join)
 import Data.Aeson (Value, eitherDecodeFileStrict)
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Types (Object, Parser, parseEither, withObject, (.:), (.:?))
+import Data.List (stripPrefix)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes)
+import Data.Maybe (mapMaybe)
 import System.FilePath ((</>))
 
 data Plan = Plan
   { planCompiler :: String
   -- ^ The compiler the plan is for, such as @ghc-9.14.1@.
   , planLibraries :: Map String LocalLibrary
-  -- ^ The main library of each local package that has one, by package name.
+  -- ^ The libraries of the local packages, by 'libraryName'. That is the
+  -- main library of each package that has one, and its sublibraries.
   }
 
 data LocalLibrary = LocalLibrary
-  { libSource :: FilePath
+  { libPackage :: String
+  , libSublibrary :: Maybe String
+  -- ^ The name of a sublibrary, or nothing for the main library.
+  , libSource :: FilePath
   -- ^ The directory of the package.
   , libDist :: FilePath
   -- ^ The directory the library is built in.
   }
+
+-- | The name of a library as cabal writes it: @package@ for a main library
+-- and @package:sublibrary@ for a sublibrary.
+libraryName :: String -> Maybe String -> String
+libraryName package = maybe package ((package ++ ":") ++)
 
 -- | Read the plan from a build directory, after cabal has planned a build
 -- there.
@@ -50,28 +62,31 @@ plan :: Value -> Parser Plan
 plan = withObject "plan" $ \o -> do
   compiler <- o .: "compiler-id"
   units <- o .: "install-plan"
-  libraries <- catMaybes <$> traverse localLibrary units
-  pure $ Plan compiler (Map.fromList libraries)
+  libraries <- concat <$> traverse localLibraries (units :: [Value])
+  pure . Plan compiler $ Map.fromList [(libraryName (libPackage l) (libSublibrary l), l) | l <- libraries]
 
--- | A unit of the plan, if it is the main library of a local package.
+-- | The libraries of a unit of the plan, if it is of a local package.
 --
 -- A package is built either one component to a unit, each with a
--- @component-name@, or as a whole, with its @components@ in one unit.
-localLibrary :: Value -> Parser (Maybe (String, LocalLibrary))
-localLibrary = withObject "unit" $ \o -> do
+-- @component-name@, or as a whole, with its @components@ in one unit. A
+-- library component is named @lib@ when it is the main library and
+-- @lib:name@ when it is a sublibrary.
+localLibraries :: Value -> Parser [LocalLibrary]
+localLibraries = withObject "unit" $ \o -> do
   name <- o .: "pkg-name"
   style <- o .:? "style"
   source <- fmap join . traverse localSource =<< o .:? "pkg-src"
   dist <- o .:? "dist-dir"
   component <- o .:? "component-name"
   components <- o .:? "components"
-  let isLibrary =
-        component == Just ("lib" :: String)
-          || maybe False (KeyMap.member "lib") (components :: Maybe Object)
+  let names = maybe [] pure component ++ maybe [] (map Key.toString . KeyMap.keys) (components :: Maybe Object)
   pure $ case (style, source, dist) of
-    (Just ("local" :: String), Just dir, Just built)
-      | isLibrary -> Just (name, LocalLibrary dir built)
-    _ -> Nothing
+    (Just ("local" :: String), Just dir, Just built) ->
+      [LocalLibrary name sublibrary dir built | sublibrary <- mapMaybe library names]
+    _ -> []
+  where
+    library "lib" = Just Nothing
+    library component = Just <$> stripPrefix "lib:" component
 
 -- | The directory of a package whose source is local, and not from a
 -- repository or an archive.
