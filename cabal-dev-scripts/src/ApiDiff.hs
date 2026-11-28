@@ -1,0 +1,461 @@
+-- | Show how the public API of the Cabal libraries differs between two
+-- commits.
+--
+-- The API of a commit is taken from the Hoogle listing that
+-- @cabal haddock --haddock-hoogle@ writes: a text file with every exported
+-- declaration of every exposed module, with its type. This program makes that
+-- listing for a base commit and for the working tree, then compares the two.
+--
+-- The base commit is checked out into a git worktree under the build
+-- directory, so the working tree is left alone. Listings of commits are kept,
+-- so only the working tree is processed again on a second run.
+module Main (main) where
+
+import Control.Exception (finally)
+import Control.Monad (forM, unless, void, when)
+import Data.Char (isSpace, isUpper)
+import Data.List (intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
+import Data.List qualified as List
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
+import Data.Ord (Down (..))
+import Data.Set qualified as Set
+import Options.Applicative qualified as O
+import System.Directory
+  ( copyFile
+  , createDirectoryIfMissing
+  , doesDirectoryExist
+  , doesFileExist
+  , getModificationTime
+  , listDirectory
+  , pathIsSymbolicLink
+  )
+import System.Exit (ExitCode (..), die)
+import System.FilePath (splitDirectories, takeFileName, (<.>), (</>))
+import System.IO
+import System.Process
+import Text.PrettyPrint (Doc, empty, nest, render, text, ($+$))
+
+-------------------------------------------------------------------------------
+-- Options
+-------------------------------------------------------------------------------
+
+data Options = Options
+  { optBase :: Maybe String
+  , optPackages :: [String]
+  , optCompiler :: Maybe FilePath
+  , optBuildDir :: FilePath
+  , optChangelog :: Bool
+  , optWrite :: Maybe FilePath
+  }
+
+defaultPackages :: [String]
+defaultPackages = ["Cabal-syntax", "Cabal"]
+
+-- | Types longer than this are left out of the markdown for a changelog.
+longType :: Int
+longType = 100
+
+options :: O.Parser Options
+options =
+  Options
+    <$> O.optional
+      ( O.strOption $
+          O.long "base"
+            <> O.metavar "COMMIT"
+            <> O.help "Commit to compare with (default: where the branch forked from master)"
+      )
+    <*> fmap
+      orDefaultPackages
+      ( O.many . O.strOption $
+          O.long "package"
+            <> O.metavar "PKG"
+            <> O.help "Package to compare, can be repeated (default: Cabal-syntax and Cabal)"
+      )
+    <*> O.optional
+      ( O.strOption $
+          O.long "with-compiler"
+            <> O.short 'w'
+            <> O.metavar "GHC"
+            <> O.help "Compiler to make the listings with"
+      )
+    <*> O.strOption
+      ( O.long "builddir"
+          <> O.metavar "DIR"
+          <> O.value "dist-newstyle-api-diff"
+          <> O.showDefault
+          <> O.help "Where to build and to keep listings"
+      )
+    <*> O.switch
+      ( O.long "changelog"
+          <> O.help "Print the changes as markdown, for a changelog entry"
+      )
+    <*> O.optional
+      ( O.strOption $
+          O.long "write"
+            <> O.metavar "FILE"
+            <> O.help "Write to FILE, not to standard output"
+      )
+  where
+    orDefaultPackages [] = defaultPackages
+    orDefaultPackages ps = ps
+
+-------------------------------------------------------------------------------
+-- Running git and cabal
+-------------------------------------------------------------------------------
+
+trim :: String -> String
+trim = List.dropWhileEnd isSpace . dropWhile isSpace
+
+-- | Run git in a directory and return what it printed, or nothing if it
+-- failed.
+tryGit :: FilePath -> [String] -> IO (Maybe String)
+tryGit dir args = do
+  (code, out, _) <- readCreateProcessWithExitCode (proc "git" args){cwd = Just dir} ""
+  pure $ if code == ExitSuccess then Just (trim out) else Nothing
+
+git :: FilePath -> [String] -> IO String
+git dir args =
+  maybe (die $ "api-diff: git " ++ unwords args ++ " failed") pure =<< tryGit dir args
+
+-- | The commit this branch forked from master at.
+defaultBase :: FilePath -> IO String
+defaultBase root = do
+  bases <- traverse mergeBase ["upstream/master", "origin/master", "master"]
+  maybe (die noMaster) pure . listToMaybe . catMaybes $ bases
+  where
+    mergeBase branch = tryGit root ["merge-base", "HEAD", branch]
+    noMaster = "api-diff: can't find a master branch, give a commit with --base"
+
+-- | Write the Hoogle listings of the packages of a source tree. Returns the
+-- path of the listing of each package.
+haddock :: Options -> FilePath -> FilePath -> IO (Map String FilePath)
+haddock opts tree builddir = do
+  hPutStrLn stderr $ "api-diff: cabal haddock in " ++ tree
+  -- What cabal prints goes to our stderr, to keep stdout for the result.
+  (_, _, _, process) <-
+    createProcess (proc "cabal" args){cwd = Just tree, std_out = UseHandle stderr}
+  code <- waitForProcess process
+  unless (code == ExitSuccess) $ die "api-diff: cabal haddock failed"
+  fmap Map.fromList . forM (optPackages opts) $ \package ->
+    (,) package <$> findListing builddir package
+  where
+    args =
+      ["haddock", "-v0", "-O0", "--haddock-hoogle", "--builddir=" ++ builddir]
+        ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
+        ++ optPackages opts
+
+-- | The newest listing of a package under a build directory. There can be
+-- more than one when listings of other versions are lying around.
+findListing :: FilePath -> String -> IO FilePath
+findListing builddir package = do
+  files <- filter isListing <$> filesUnder (builddir </> "build")
+  stamped <- forM files $ \file -> (,) file <$> getModificationTime file
+  case sortOn (Down . snd) stamped of
+    (file, _) : _ -> pure file
+    [] -> die $ "api-diff: no Hoogle listing for " ++ package
+  where
+    isListing file =
+      takeFileName file == package <.> "txt"
+        && any ((package ++ "-") `isPrefixOf`) (splitDirectories file)
+
+filesUnder :: FilePath -> IO [FilePath]
+filesUnder dir = do
+  entries <- map (dir </>) <$> listDirectory dir
+  fmap concat . forM entries $ \entry -> do
+    isLink <- pathIsSymbolicLink entry
+    isDir <- doesDirectoryExist entry
+    if isDir && not isLink then filesUnder entry else pure [entry]
+
+-- | Listings for a commit, made in a worktree and kept for later runs.
+-- Returns the commit and the path of the listing of each package.
+baseListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map String FilePath)
+baseListings opts root builddir base = do
+  commit <- git root ["rev-parse", base ++ "^{commit}"]
+  let kept = builddir </> "listings" </> commit
+      paths = Map.fromList [(p, kept </> p <.> "txt") | p <- optPackages opts]
+  haveAll <- and <$> traverse doesFileExist (Map.elems paths)
+  unless haveAll $ do
+    stale <- doesDirectoryExist worktree
+    when stale removeWorktree
+    void $ git root ["worktree", "add", "--detach", worktree, commit]
+    made <- haddock opts worktree (builddir </> "build-base") `finally` removeWorktree
+    createDirectoryIfMissing True kept
+    sequence_ [copyFile from (paths Map.! p) | (p, from) <- Map.toList made]
+  pure (commit, paths)
+  where
+    worktree = builddir </> "worktree"
+    removeWorktree = void $ git root ["worktree", "remove", "--force", worktree]
+
+-------------------------------------------------------------------------------
+-- Reading a listing
+-------------------------------------------------------------------------------
+
+-- | The declarations of each module, by name. Declarations that aren't
+-- values (data, class, instance and so on) are stored under their whole
+-- line, with an empty type. A name can be listed more than once in a module,
+-- as a field of several constructors is, so the types are a list.
+type Listing = Map String (Map String [String])
+
+readListing :: FilePath -> IO Listing
+readListing path = withFile path ReadMode $ \h -> do
+  hSetEncoding h utf8
+  listing <- parseListing <$> hGetContents h
+  -- Force the whole listing before the file is closed.
+  listing <$ (sum (Map.size <$> listing) `seq` pure ())
+
+parseListing :: String -> Listing
+parseListing = snd . List.foldl' step (Nothing, Map.empty) . lines
+  where
+    step (current, listing) line
+      -- Blank, a doc comment, or @package and @version.
+      | all isSpace line || "--" `isPrefixOf` line || "@" `isPrefixOf` line =
+          (current, listing)
+      | Just rest <- stripPrefix "module " line
+      , found : _ <- words rest =
+          (Just found, Map.insertWith (\_ old -> old) found Map.empty listing)
+      | Just modul <- current =
+          (current, Map.adjust (Map.insertWith (flip (++)) name [ty]) modul listing)
+      | otherwise = (current, listing)
+      where
+        (name, ty) = declaration line
+
+-- | Split a line into a name and a type. A value, field or constructor is
+-- written @name :: type@, a field as @[name]@ and an operator as @(+++)@.
+declaration :: String -> (String, String)
+declaration line = case breakOn " :: " line of
+  Just (name, ty) | isName name -> (name, trim ty)
+  _ -> (line, "")
+  where
+    isName name =
+      not (any isSpace name) || ("(" `isPrefixOf` name && ")" `isSuffixOf` name)
+
+breakOn :: String -> String -> Maybe (String, String)
+breakOn separator = go []
+  where
+    go _ [] = Nothing
+    go before rest@(c : cs)
+      | Just after <- stripPrefix separator rest = Just (reverse before, after)
+      | otherwise = go (c : before) cs
+
+-------------------------------------------------------------------------------
+-- Comparing two listings
+-------------------------------------------------------------------------------
+
+-- | A declaration that differs. The old types are empty when it was added
+-- and the new types are empty when it was removed.
+data Change = Change
+  { chModule :: String
+  , chName :: String
+  , chOld :: [String]
+  , chNew :: [String]
+  }
+
+data Diff = Diff
+  { changed :: [Change]
+  , removed :: [Change]
+  , added :: [Change]
+  }
+
+instance Semigroup Diff where
+  Diff c r a <> Diff c' r' a' = Diff (c <> c') (r <> r') (a <> a')
+
+instance Monoid Diff where
+  mempty = Diff [] [] []
+
+compareListings :: Listing -> Listing -> Diff
+compareListings before after =
+  mconcat
+    [ compareModule modul (declarations modul before) (declarations modul after)
+    | modul <- Set.toList $ Map.keysSet before <> Map.keysSet after
+    ]
+  where
+    declarations = Map.findWithDefault Map.empty
+
+compareModule :: String -> Map String [String] -> Map String [String] -> Diff
+compareModule modul old new =
+  Diff
+    { changed =
+        [ Change modul name was now
+        | (name, (was, now)) <- Map.toList $ Map.intersectionWith (,) old new
+        , was /= now
+        ]
+    , removed = [Change modul name was [] | (name, was) <- Map.toList $ old Map.\\ new]
+    , added = [Change modul name [] now | (name, now) <- Map.toList $ new Map.\\ old]
+    }
+
+-- | Drop a changed constructor when one of its fields is reported too.
+--
+-- A change to a field's type also changes the type of the constructor, and
+-- the field says what happened more clearly. A field is listed as
+-- @[field] :: Record -> type@ and a constructor as @Con :: ... -> Record@.
+withoutRecordConstructors :: [Change] -> [Change]
+withoutRecordConstructors changes = filter (not . isRecordConstructor) changes
+  where
+    records =
+      Set.fromList
+        [ (chModule c, argument)
+        | c <- changes
+        , "[" `isPrefixOf` chName c
+        , argument : _ <- [arrows =<< take 1 (chNew c)]
+        ]
+    isRecordConstructor c =
+      any isUpper (take 1 $ chName c)
+        && or [(chModule c, last parts) `Set.member` records | ty <- take 1 (chNew c), let parts = arrows ty, not (null parts)]
+
+-- | The parts of a type between its arrows, ignoring nesting. That is good
+-- enough to find the first argument and the result of a record's field or
+-- constructor.
+arrows :: String -> [String]
+arrows ty = case breakOn " -> " ty of
+  Just (before, after) -> before : arrows after
+  Nothing -> [ty]
+
+-- | Group changes that are the same declaration seen from several modules,
+-- as a re-exported declaration is listed once for each module. Returns one
+-- change for each declaration, by the modules it is in.
+byModules :: [Change] -> [([String], [Change])]
+byModules changes =
+  Map.toList . fmap reverse $
+    Map.fromListWith
+      (++)
+      [ (List.sort $ chModule <$> same, [first])
+      | same@(first : _) <- Map.elems sameDeclaration
+      ]
+  where
+    sameDeclaration =
+      Map.fromListWith (flip (++)) [((chName c, chOld c, chNew c), [c]) | c <- changes]
+
+-------------------------------------------------------------------------------
+-- Output
+-------------------------------------------------------------------------------
+
+-- | A package, its number of modules and of exported declarations, and how
+-- it differs.
+type Result = (String, (Int, Int), Diff)
+
+bare :: String -> String
+bare name = fromMaybe name $ stripPrefix "[" name >>= stripSuffix "]"
+  where
+    stripSuffix suffix = fmap reverse . stripPrefix (reverse suffix) . reverse
+
+-- | A declaration as it would be written in source.
+source :: String -> [String] -> String
+source name types
+  | types == [""] = name -- data, class, instance and so on
+  | otherwise = intercalate " | " [bare name ++ " :: " ++ ty | ty <- types]
+
+blank :: Doc
+blank = text ""
+
+-- | Documents one above the other. Unlike 'Text.PrettyPrint.vcat' this never
+-- puts an indented document on the end of a short line above it.
+vcat :: [Doc] -> Doc
+vcat = foldr ($+$) empty
+
+-- | The full comparison, with the old and new type of each declaration.
+report :: String -> String -> [Result] -> Doc
+report base headName results =
+  vcat $
+    [text $ "API change from " ++ base ++ " to " ++ headName, blank]
+      ++ map summary results
+      ++ concatMap perModule results
+  where
+    summary (package, (modules, declarations), diff) =
+      text . concat $
+        [ package ++ ": " ++ show modules ++ " modules, "
+        , show declarations ++ " exported declarations; "
+        , show (length $ changed diff) ++ " changed type, "
+        , show (length $ removed diff) ++ " removed, "
+        , show (length $ added diff) ++ " added"
+        ]
+    perModule (_, _, diff) =
+      [ blank $+$ text modul $+$ nest 2 (vcat entries)
+      | modul <- Set.toList . Set.fromList . map chModule $ changed diff ++ removed diff ++ added diff
+      , let entries =
+              concat
+                [ [ text ("~ " ++ bare (chName c))
+                    $+$ nest 4 (text ("- " ++ source (chName c) (chOld c)) $+$ text ("+ " ++ source (chName c) (chNew c)))
+                  | c <- changed diff
+                  , chModule c == modul
+                  ]
+                , [text $ "- " ++ source (chName c) (chOld c) | c <- removed diff, chModule c == modul]
+                , [text $ "+ " ++ source (chName c) (chNew c) | c <- added diff, chModule c == modul]
+                ]
+      ]
+
+-- | The API changes as markdown, for a changelog entry.
+changelog :: [Result] -> Doc
+changelog results =
+  vcat $
+    section "These exported declarations change type:" describeChanged changes
+      ++ section "These are removed:" (describeOther chOld) removals
+      ++ section "These are added:" (describeOther chNew) additions
+      ++ [text "No change to the public API." | null changes && null removals && null additions]
+  where
+    diffs = mconcat [diff | (_, _, diff) <- results]
+    changes = withoutRecordConstructors $ changed diffs
+    removals = removed diffs
+    additions = added diffs
+
+    section _ _ [] = []
+    section title describe cs = [text title, blank, bullets describe cs, blank]
+
+    bullets describe cs =
+      vcat
+        [ text ("* In " ++ intercalate ", " (map code modules) ++ ":")
+          $+$ nest 2 (vcat [text $ "* " ++ describe c | c <- group])
+        | (modules, group) <- byModules cs
+        ]
+
+    code s = "`" ++ s ++ "`"
+
+    describeChanged c
+      | any ((> longType) . length) [now, was] = code . bare $ chName c
+      | otherwise = code now ++ " (was " ++ code was ++ ")"
+      where
+        now = source (chName c) (chNew c)
+        was = intercalate " | " $ chOld c
+
+    describeOther types c
+      | length declared > longType = code . bare $ chName c
+      | otherwise = code declared
+      where
+        declared = source (chName c) (types c)
+
+-------------------------------------------------------------------------------
+-- Main
+-------------------------------------------------------------------------------
+
+main :: IO ()
+main = do
+  opts <- O.execParser $ O.info (options O.<**> O.helper) description
+  root <- git "." ["rev-parse", "--show-toplevel"]
+  let builddir = root </> optBuildDir opts
+  base <- maybe (defaultBase root) pure $ optBase opts
+
+  (commit, beforePaths) <- baseListings opts root builddir base
+  afterPaths <- haddock opts root $ builddir </> "build-head"
+  results <- forM (optPackages opts) $ \package -> do
+    before <- readListing $ beforePaths Map.! package
+    after <- readListing $ afterPaths Map.! package
+    let counts = (Map.size before, sum $ Map.size <$> before)
+    pure (package, counts, compareListings before after)
+
+  headCommit <- git root ["rev-parse", "--short", "HEAD"]
+  dirty <- git root ["status", "--porcelain", "--untracked-files=no"]
+  let headName = headCommit ++ if null dirty then "" else " with uncommitted changes"
+      doc
+        | optChangelog opts = changelog results
+        | otherwise = report (take 9 commit) headName results
+      output = unlines . List.dropWhileEnd null . lines $ render doc
+  case optWrite opts of
+    Nothing -> hSetEncoding stdout utf8 >> putStr output
+    Just file -> do
+      withFile file WriteMode $ \h -> hSetEncoding h utf8 >> hPutStr h output
+      hPutStrLn stderr $ "api-diff: wrote " ++ file
+  where
+    description =
+      O.fullDesc
+        <> O.progDesc "Show how the public API of the Cabal libraries differs between two commits"

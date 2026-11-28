@@ -330,6 +330,20 @@ bootstrap-jsons-nix-helper:
 # documentation
 ##############################################################################
 
+# The public API of the libraries, compared with API_BASE (a commit, by default
+# where the branch forked from master). Set API_GHC to choose the compiler.
+API_DIFF := cabal run -v0 --builddir=dist-newstyle-meta --project-file=cabal.meta.project api-diff -- \
+	$(if $(API_BASE),--base $(API_BASE)) \
+	$(if $(API_GHC),--with-compiler $(API_GHC))
+
+.PHONY: api-diff
+api-diff: ## Show the changes to the public API of the Cabal libraries.
+	@$(API_DIFF)
+
+.PHONY: api-changelog
+api-changelog: ## Print the changes to the public API as markdown for a changelog entry.
+	@$(API_DIFF) --changelog
+
 .PHONY: users-guide
 users-guide: ## Build the users guide.
 	$(MAKE) -C doc users-guide
