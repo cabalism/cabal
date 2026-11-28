@@ -330,14 +330,21 @@ bootstrap-jsons-nix-helper:
 # documentation
 ##############################################################################
 
-# The public API of the libraries, compared with API_DIFF_BASE (a commit, by
-# default where the branch forked from master). Set API_DIFF_GHC to choose the
-# compiler. API_DIFF_ARGS is passed on as it is, so
-# `make api-diff API_DIFF_ARGS=--help` lists the other options.
+# The public API of the libraries, from one commit to another. By default that
+# is from where the branch forked from master to the working tree. Set
+# API_DIFF_FROM to compare from another commit and API_DIFF_TO to compare to a
+# commit and not the working tree. Set API_DIFF_GHC to choose the compiler.
+# API_DIFF_ARGS is passed on as it is, so `make api-diff API_DIFF_ARGS=--help`
+# lists the other options.
+ifdef API_DIFF_TO
+ifndef API_DIFF_FROM
+$(error API_DIFF_TO needs API_DIFF_FROM to be set as well)
+endif
+endif
 API_DIFF_CMD := cabal run -v0 --builddir=dist-newstyle-meta --project-file=cabal.meta.project api-diff -- \
-	$(if $(API_DIFF_BASE),--base $(API_DIFF_BASE)) \
 	$(if $(API_DIFF_GHC),--with-compiler $(API_DIFF_GHC)) \
-	$(API_DIFF_ARGS)
+	$(API_DIFF_ARGS) \
+	$(API_DIFF_FROM) $(API_DIFF_TO)
 
 .PHONY: api-diff
 api-diff: ## Show the changes to the public API of the Cabal libraries.

@@ -4,11 +4,16 @@
 -- The API of a commit is taken from the Hoogle listing that
 -- @cabal haddock --haddock-hoogle@ writes: a text file with every exported
 -- declaration of every exposed module, with its type. This program makes that
--- listing for a base commit and for the working tree, then compares the two.
+-- listing for two versions of the source and compares them. Like @git diff@,
+-- it takes up to two commits:
 --
--- The base commit is checked out into a git worktree under the build
--- directory, so the working tree is left alone. Listings of commits are kept,
--- so only the working tree is processed again on a second run.
+-- > api-diff            -- from where the branch forked from master, to the working tree
+-- > api-diff FROM       -- from a commit, to the working tree
+-- > api-diff FROM TO    -- from one commit to another
+--
+-- A commit is checked out into a git worktree under the build directory, so
+-- the working tree is left alone. Listings of commits are kept, so a commit
+-- is only processed once.
 module Main (main) where
 
 import Control.Exception (finally)
@@ -42,7 +47,8 @@ import Text.PrettyPrint (Doc, empty, nest, render, text, ($+$))
 -------------------------------------------------------------------------------
 
 data Options = Options
-  { optBase :: Maybe String
+  { optFrom :: Maybe String
+  , optTo :: Maybe String
   , optPackages :: [String]
   , optCompiler :: Maybe FilePath
   , optBuildDir :: FilePath
@@ -61,10 +67,14 @@ options :: O.Parser Options
 options =
   Options
     <$> O.optional
-      ( O.strOption $
-          O.long "base"
-            <> O.metavar "COMMIT"
-            <> O.help "Commit to compare with (default: where the branch forked from master)"
+      ( O.strArgument $
+          O.metavar "FROM"
+            <> O.help "Commit to compare from (default: where the branch forked from master)"
+      )
+    <*> O.optional
+      ( O.strArgument $
+          O.metavar "TO"
+            <> O.help "Commit to compare to (default: the working tree)"
       )
     <*> fmap
       orDefaultPackages
@@ -126,7 +136,7 @@ defaultBase root = do
   maybe (die noMaster) pure . listToMaybe . catMaybes $ bases
   where
     mergeBase branch = tryGit root ["merge-base", "HEAD", branch]
-    noMaster = "api-diff: can't find a master branch, give a commit with --base"
+    noMaster = "api-diff: can't find a master branch, give a commit to compare from"
 
 -- | Write the Hoogle listings of the packages of a source tree. Returns the
 -- path of the listing of each package.
@@ -170,9 +180,9 @@ filesUnder dir = do
 
 -- | Listings for a commit, made in a worktree and kept for later runs.
 -- Returns the commit and the path of the listing of each package.
-baseListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map String FilePath)
-baseListings opts root builddir base = do
-  commit <- git root ["rev-parse", base ++ "^{commit}"]
+commitListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map String FilePath)
+commitListings opts root builddir name = do
+  commit <- git root ["rev-parse", name ++ "^{commit}"]
   let kept = builddir </> "listings" </> commit
       paths = Map.fromList [(p, kept </> p <.> "txt") | p <- optPackages opts]
   haveAll <- and <$> traverse doesFileExist (Map.elems paths)
@@ -180,7 +190,7 @@ baseListings opts root builddir base = do
     stale <- doesDirectoryExist worktree
     when stale removeWorktree
     void $ git root ["worktree", "add", "--detach", worktree, commit]
-    made <- haddock opts worktree (builddir </> "build-base") `finally` removeWorktree
+    made <- haddock opts worktree (builddir </> "build-commit") `finally` removeWorktree
     createDirectoryIfMissing True kept
     sequence_ [copyFile from (paths Map.! p) | (p, from) <- Map.toList made]
   pure (commit, paths)
@@ -433,22 +443,27 @@ main = do
   opts <- O.execParser $ O.info (options O.<**> O.helper) description
   root <- git "." ["rev-parse", "--show-toplevel"]
   let builddir = root </> optBuildDir opts
-  base <- maybe (defaultBase root) pure $ optBase opts
+  from <- maybe (defaultBase root) pure $ optFrom opts
 
-  (commit, beforePaths) <- baseListings opts root builddir base
-  afterPaths <- haddock opts root $ builddir </> "build-head"
+  (fromCommit, beforePaths) <- commitListings opts root builddir from
+  (toName, afterPaths) <- case optTo opts of
+    Just to -> do
+      (toCommit, paths) <- commitListings opts root builddir to
+      pure (take 9 toCommit, paths)
+    Nothing -> do
+      paths <- haddock opts root $ builddir </> "build-tree"
+      headCommit <- git root ["rev-parse", "--short", "HEAD"]
+      dirty <- git root ["status", "--porcelain", "--untracked-files=no"]
+      pure (headCommit ++ if null dirty then "" else " with uncommitted changes", paths)
   results <- forM (optPackages opts) $ \package -> do
     before <- readListing $ beforePaths Map.! package
     after <- readListing $ afterPaths Map.! package
     let counts = (Map.size before, sum $ Map.size <$> before)
     pure (package, counts, compareListings before after)
 
-  headCommit <- git root ["rev-parse", "--short", "HEAD"]
-  dirty <- git root ["status", "--porcelain", "--untracked-files=no"]
-  let headName = headCommit ++ if null dirty then "" else " with uncommitted changes"
-      doc
+  let doc
         | optChangelog opts = changelog results
-        | otherwise = report (take 9 commit) headName results
+        | otherwise = report (take 9 fromCommit) toName results
       output = unlines . List.dropWhileEnd null . lines $ render doc
   case optWrite opts of
     Nothing -> hSetEncoding stdout utf8 >> putStr output
@@ -458,4 +473,4 @@ main = do
   where
     description =
       O.fullDesc
-        <> O.progDesc "Show how the public API of the Cabal libraries differs between two commits"
+        <> O.progDesc "Show how the public API of the Cabal libraries differs between two commits, or between a commit and the working tree"
