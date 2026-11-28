@@ -1,5 +1,5 @@
--- | Show how the public API of the Cabal libraries differs between two
--- commits.
+-- | Show how the public API of the libraries of a cabal project differs
+-- between two commits.
 --
 -- The API of a commit is taken from the Hoogle listing that
 -- @cabal haddock --haddock-hoogle@ writes: a text file with every exported
@@ -15,38 +15,42 @@
 -- the working tree is left alone. Listings of commits are kept, so a commit
 -- is only processed once.
 --
+-- Which packages there are and where they are is left to cabal: the local
+-- packages of the project that have a library, read from the plan that cabal
+-- writes. See "ProjectPlan".
+--
 -- The public API is what can be imported: the exposed modules of each
--- package, read from its @.cabal@ file. That includes an exposed module that
--- hides itself from the documentation with @OPTIONS_HADDOCK hide@.
+-- library, read from its @.cabal@ file. That includes an exposed module that
+-- hides itself from the documentation with @OPTIONS_HADDOCK hide@. It doesn't
+-- yet include public sublibraries or reexported modules.
 module Main (main) where
 
-import Control.Exception (finally)
+import Control.Exception (IOException, finally, try)
 import Control.Monad (forM, unless, void, when)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace, isUpper)
-import Data.List (intercalate, isPrefixOf, isSuffixOf, sortOn, stripPrefix)
+import Data.List (intercalate, isPrefixOf, isSuffixOf, stripPrefix)
 import Data.List qualified as List
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
-import Data.Ord (Down (..))
 import Data.Set qualified as Set
 import Distribution.PackageDescription.Parsec (parseGenericPackageDescriptionMaybe)
 import Distribution.Pretty (prettyShow)
 import Distribution.Types.GenericPackageDescription (condLibrary)
 import Distribution.Types.Library qualified as Library
 import Options.Applicative qualified as O
+import ProjectPlan (LocalLibrary (..), Plan (..), readPlan)
 import System.Directory
   ( copyFile
   , createDirectoryIfMissing
   , doesDirectoryExist
   , doesFileExist
-  , getModificationTime
   , listDirectory
-  , pathIsSymbolicLink
   )
+import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..), die)
-import System.FilePath (splitDirectories, takeFileName, (<.>), (</>))
+import System.FilePath (takeExtension, (<.>), (</>))
 import System.IO
 import System.Process
 import Text.PrettyPrint (Doc, empty, nest, render, text, ($+$))
@@ -60,6 +64,7 @@ data Options = Options
   , optTo :: Maybe String
   , optPackages :: [String]
   , optCompiler :: Maybe FilePath
+  , optProjectFile :: Maybe FilePath
   , optBuildDir :: FilePath
   , optChangelog :: Bool
   , optDetail :: Maybe Detail
@@ -80,9 +85,6 @@ readDetail "names" = Right Names
 readDetail "diff" = Right DiffBlocks
 readDetail other = Left $ "unknown level of detail: " ++ other
 
-defaultPackages :: [String]
-defaultPackages = ["Cabal-syntax", "Cabal"]
-
 options :: O.Parser Options
 options =
   Options
@@ -96,19 +98,23 @@ options =
           O.metavar "TO"
             <> O.help "Commit to compare to (default: the working tree)"
       )
-    <*> fmap
-      orDefaultPackages
-      ( O.many . O.strOption $
-          O.long "package"
-            <> O.metavar "PKG"
-            <> O.help "Package to compare, can be repeated (default: Cabal-syntax and Cabal)"
-      )
+    <*> ( O.many . O.strOption $
+            O.long "package"
+              <> O.metavar "PKG"
+              <> O.help "Package to compare, can be repeated (default: every local package of the project that has a library)"
+        )
     <*> O.optional
       ( O.strOption $
           O.long "with-compiler"
             <> O.short 'w'
             <> O.metavar "GHC"
             <> O.help "Compiler to make the listings with"
+      )
+    <*> O.optional
+      ( O.strOption $
+          O.long "project-file"
+            <> O.metavar "FILE"
+            <> O.help "Project file to use, as for cabal"
       )
     <*> O.strOption
       ( O.long "builddir"
@@ -133,9 +139,6 @@ options =
             <> O.metavar "FILE"
             <> O.help "Write to FILE, not to standard output"
       )
-  where
-    orDefaultPackages [] = defaultPackages
-    orDefaultPackages ps = ps
 
 -------------------------------------------------------------------------------
 -- Running git and cabal
@@ -155,95 +158,119 @@ git :: FilePath -> [String] -> IO String
 git dir args =
   maybe (die $ "api-diff: git " ++ unwords args ++ " failed") pure =<< tryGit dir args
 
--- | The commit this branch forked from master at.
+-- | The commit this branch forked from the main branch at.
 defaultBase :: FilePath -> IO String
 defaultBase root = do
-  bases <- traverse mergeBase ["upstream/master", "origin/master", "master"]
-  maybe (die noMaster) pure . listToMaybe . catMaybes $ bases
+  bases <- traverse mergeBase [remote ++ branch | remote <- ["upstream/", "origin/", ""], branch <- ["master", "main"]]
+  maybe (die noMain) pure . listToMaybe . catMaybes $ bases
   where
     mergeBase branch = tryGit root ["merge-base", "HEAD", branch]
-    noMaster = "api-diff: can't find a master branch, give a commit to compare from"
+    noMain = "api-diff: can't find a master or main branch, give a commit to compare from"
 
--- | Write the Hoogle listings of the packages of a source tree. Returns the
+-- | Run cabal in a source tree. What it prints goes to our stderr, to keep
+-- stdout for the result.
+--
+-- When this program is run as an external command of cabal, the cabal to
+-- run is the one that ran it.
+cabal :: FilePath -> [String] -> IO ()
+cabal tree args = do
+  exe <- fromMaybe "cabal" <$> lookupEnv "CABAL_EXTERNAL_CABAL_PATH"
+  (_, _, _, process) <-
+    createProcess (proc exe args){cwd = Just tree, std_out = UseHandle stderr}
+  code <- waitForProcess process
+  unless (code == ExitSuccess) . die $ "api-diff: cabal " ++ unwords (take 1 args) ++ " failed in " ++ tree
+
+-- | The options that every run of cabal is given, so that each run plans the
+-- same build.
+cabalOptions :: Options -> FilePath -> [String]
+cabalOptions opts builddir =
+  ["-v0", "-O0", "--builddir=" ++ builddir]
+    ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
+    ++ ["--project-file=" ++ file | Just file <- [optProjectFile opts]]
+
+-- | Write the Hoogle listings of the libraries of a source tree. Returns the
 -- path of the listing of each package.
 haddock :: Options -> FilePath -> FilePath -> IO (Map String FilePath)
 haddock opts tree builddir = do
-  exposed <- concat <$> traverse (exposedModules tree) (optPackages opts)
-  let args =
-        ["haddock", "-v0", "-O0", "--haddock-hoogle", "--builddir=" ++ builddir]
-          ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
-          -- Without this an exposed module that hides itself from the
-          -- documentation is left out of the listing.
-          ++ ["--haddock-option=--show=" ++ modul | modul <- exposed]
-          ++ optPackages opts
   hPutStrLn stderr $ "api-diff: cabal haddock in " ++ tree
-  -- What cabal prints goes to our stderr, to keep stdout for the result.
-  (_, _, _, process) <-
-    createProcess (proc "cabal" args){cwd = Just tree, std_out = UseHandle stderr}
-  code <- waitForProcess process
-  unless (code == ExitSuccess) $ die "api-diff: cabal haddock failed"
-  fmap Map.fromList . forM (optPackages opts) $ \package ->
-    (,) package <$> findListing builddir package
+  -- Have cabal plan the build, to find out what packages there are.
+  cabal tree $ ["build", "--dry-run"] ++ cabalOptions opts builddir ++ ["all"]
+  libraries <- either (die . ("api-diff: can't read the plan: " ++)) (pure . planLibraries) =<< readPlan builddir
+  packages <- case filter (`Map.notMember` libraries) $ optPackages opts of
+    [] -> pure $ if null (optPackages opts) then libraries else Map.restrictKeys libraries (Set.fromList $ optPackages opts)
+    missing -> die $ "api-diff: not a local package with a library: " ++ unwords missing
+  exposed <- concat <$> Map.traverseWithKey exposedModules packages
+  cabal tree . concat $
+    [ ["haddock", "--haddock-hoogle"]
+    , cabalOptions opts builddir
+    , -- Without this an exposed module that hides itself from the
+      -- documentation is left out of the listing.
+      ["--haddock-option=--show=" ++ modul | modul <- exposed]
+    , Map.keys packages
+    ]
+  flip Map.traverseWithKey packages $ \package library -> do
+    let listing = libDist library </> "doc" </> "html" </> package </> package <.> "txt"
+    made <- doesFileExist listing
+    unless made . die $ "api-diff: no Hoogle listing at " ++ listing
+    pure listing
 
--- | The exposed modules of the library of a package in a source tree, from
--- every branch of the conditionals in its @.cabal@ file.
-exposedModules :: FilePath -> String -> IO [String]
-exposedModules tree package = do
-  tracked <- lines <$> git tree ["ls-files", "--", "*" ++ cabalFile]
-  -- Take the one nearest the root, as a test may have a package of the same
-  -- name.
-  file <- case sortOn (length . splitDirectories) $ filter ((== cabalFile) . takeFileName) tracked of
-    file : _ -> pure $ tree </> file
-    [] -> die $ "api-diff: can't find " ++ cabalFile
+-- | The exposed modules of a library, from every branch of the conditionals
+-- in the @.cabal@ file of its package.
+exposedModules :: String -> LocalLibrary -> IO [String]
+exposedModules package library = do
+  named <- doesFileExist $ dir </> package <.> "cabal"
+  others <- filter ((== ".cabal") . takeExtension) <$> listDirectory dir
+  file <- case (named, others) of
+    (True, _) -> pure $ dir </> package <.> "cabal"
+    (False, [other]) -> pure $ dir </> other
+    _ -> die $ "api-diff: can't tell which is the .cabal file of " ++ package ++ " in " ++ dir
   description <- parseGenericPackageDescriptionMaybe <$> BS.readFile file
   case description of
     Nothing -> die $ "api-diff: can't parse " ++ file
     Just gpd ->
       pure . map prettyShow . foldMap (foldMap Library.exposedModules) $ condLibrary gpd
   where
-    cabalFile = package <.> "cabal"
-
--- | The newest listing of a package under a build directory. There can be
--- more than one when listings of other versions are lying around.
-findListing :: FilePath -> String -> IO FilePath
-findListing builddir package = do
-  files <- filter isListing <$> filesUnder (builddir </> "build")
-  stamped <- forM files $ \file -> (,) file <$> getModificationTime file
-  case sortOn (Down . snd) stamped of
-    (file, _) : _ -> pure file
-    [] -> die $ "api-diff: no Hoogle listing for " ++ package
-  where
-    isListing file =
-      takeFileName file == package <.> "txt"
-        && any ((package ++ "-") `isPrefixOf`) (splitDirectories file)
-
-filesUnder :: FilePath -> IO [FilePath]
-filesUnder dir = do
-  entries <- map (dir </>) <$> listDirectory dir
-  fmap concat . forM entries $ \entry -> do
-    isLink <- pathIsSymbolicLink entry
-    isDir <- doesDirectoryExist entry
-    if isDir && not isLink then filesUnder entry else pure [entry]
+    dir = libSource library
 
 -- | Listings for a commit, made in a worktree and kept for later runs.
 -- Returns the commit and the path of the listing of each package.
+--
+-- They are kept by compiler, as the API can differ from one to another, and
+-- by commit. When the packages weren't chosen, a record is kept of which
+-- ones the project had.
 commitListings :: Options -> FilePath -> FilePath -> String -> IO (String, Map String FilePath)
 commitListings opts root builddir name = do
   commit <- git root ["rev-parse", name ++ "^{commit}"]
-  let kept = builddir </> "listings-exposed" </> commit
-      paths = Map.fromList [(p, kept </> p <.> "txt") | p <- optPackages opts]
-  haveAll <- and <$> traverse doesFileExist (Map.elems paths)
-  unless haveAll $ do
-    stale <- doesDirectoryExist worktree
-    when stale removeWorktree
-    void $ git root ["worktree", "add", "--detach", worktree, commit]
-    made <- haddock opts worktree (builddir </> "build-commit") `finally` removeWorktree
-    createDirectoryIfMissing True kept
-    sequence_ [copyFile from (paths Map.! p) | (p, from) <- Map.toList made]
-  pure (commit, paths)
+  compiler <- compilerVersion opts
+  let kept = builddir </> "listings" </> compiler </> commit
+      keptPath package = kept </> package <.> "txt"
+      record = kept </> "packages"
+  recorded <- doesFileExist record
+  wanted <- case optPackages opts of
+    [] | recorded -> Just . lines <$> readFile record
+    [] -> pure Nothing
+    packages -> pure $ Just packages
+  haveAll <- maybe (pure False) (fmap and . traverse (doesFileExist . keptPath)) wanted
+  if haveAll
+    then pure (commit, Map.fromList [(p, keptPath p) | p <- fromMaybe [] wanted])
+    else do
+      stale <- doesDirectoryExist worktree
+      when stale removeWorktree
+      void $ git root ["worktree", "add", "--detach", worktree, commit]
+      made <- haddock opts worktree (builddir </> "build-commit") `finally` removeWorktree
+      createDirectoryIfMissing True kept
+      sequence_ [copyFile from (keptPath p) | (p, from) <- Map.toList made]
+      when (null $ optPackages opts) . writeFile record . unlines $ Map.keys made
+      pure (commit, Map.mapWithKey (const . keptPath) made)
   where
     worktree = builddir </> "worktree"
     removeWorktree = void $ git root ["worktree", "remove", "--force", worktree]
+
+-- | The version of the compiler, to keep listings by.
+compilerVersion :: Options -> IO String
+compilerVersion opts = do
+  version <- try $ readProcess (fromMaybe "ghc" $ optCompiler opts) ["--numeric-version"] ""
+  pure $ either (\e -> const "ghc" (e :: IOException)) (("ghc-" ++) . trim) version
 
 -------------------------------------------------------------------------------
 -- Reading a listing
@@ -541,9 +568,14 @@ main = do
       headCommit <- git root ["rev-parse", "--short", "HEAD"]
       dirty <- git root ["status", "--porcelain", "--untracked-files=no"]
       pure (headCommit ++ if null dirty then "" else " with uncommitted changes", paths)
-  results <- forM (optPackages opts) $ \package -> do
-    before <- readListing $ beforePaths Map.! package
-    after <- readListing $ afterPaths Map.! package
+  -- A package that is only on one side has an empty listing on the other.
+  let listing = maybe (pure Map.empty) readListing
+      found = Map.keysSet beforePaths <> Map.keysSet afterPaths
+      -- Chosen packages keep the order they were given in.
+      packages = if null (optPackages opts) then Set.toList found else optPackages opts
+  results <- forM packages $ \package -> do
+    before <- listing $ Map.lookup package beforePaths
+    after <- listing $ Map.lookup package afterPaths
     let counts = (Map.size before, sum $ Map.size <$> before)
     pure (package, counts, compareListings before after)
 
@@ -559,4 +591,4 @@ main = do
   where
     description =
       O.fullDesc
-        <> O.progDesc "Show how the public API of the Cabal libraries differs between two commits, or between a commit and the working tree"
+        <> O.progDesc "Show how the public API of the libraries of a cabal project differs between two commits, or between a commit and the working tree"

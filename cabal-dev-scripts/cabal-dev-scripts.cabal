@@ -98,9 +98,11 @@ executable gen-cabal-install-cabal
 executable api-diff
   default-language: GHC2021
   main-is:          ApiDiff.hs
+  other-modules:    ProjectPlan
   hs-source-dirs:   src
   ghc-options:      -Wall
   build-depends:
+    , aeson                 ^>=2.2.3.0
     , base
     , bytestring
     , Cabal-syntax
