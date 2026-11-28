@@ -95,7 +95,9 @@ executable gen-cabal-install-cabal
     , Cabal
     , zinza             ^>=0.2
 
-executable api-diff
+-- External commands of cabal: with these on the path, `cabal api-diff` and
+-- `cabal metadata` run them. The first uses the second.
+executable cabal-api-diff
   default-language: GHC2021
   main-is:          ApiDiff.hs
   hs-source-dirs:   src

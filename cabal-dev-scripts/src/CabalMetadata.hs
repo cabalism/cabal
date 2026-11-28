@@ -225,7 +225,7 @@ main :: IO ()
 main = do
   -- Older versions of cabal give an external command its own name as its
   -- first argument.
-  args <- dropWhile (== "metadata") <$> getArgs
+  args <- withoutOwnName <$> getArgs
   opts <- O.handleParseResult $ O.execParserPure O.defaultPrefs (O.info (options O.<**> O.helper) description) args
   cabal <- fromMaybe "cabal" <$> lookupEnv "CABAL_EXTERNAL_CABAL_PATH"
 
@@ -250,6 +250,9 @@ main = do
   -- The libraries that cabal plans to build and that are described.
   BL.putStrLn . encode . metadata plan cabalFiles $ Map.intersectionWith (,) planned described
   where
+    withoutOwnName ("metadata" : rest) = rest
+    withoutOwnName args = args
+
     description =
       O.fullDesc
         <> O.progDesc "Print the local packages of a cabal project and their libraries, as JSON"

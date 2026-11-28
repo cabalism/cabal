@@ -343,12 +343,13 @@ ifndef API_DIFF_FROM
 $(error API_DIFF_TO needs API_DIFF_FROM to be set as well)
 endif
 endif
-# api-diff asks `cabal metadata` about the project. That is an external
-# command, so the cabal-metadata executable is put on the path.
+# These are external commands of cabal: cabal runs cabal-api-diff for
+# `cabal api-diff`, and that asks `cabal metadata` about the project. So both
+# executables are put on the path.
 API_DIFF_META := --builddir=dist-newstyle-meta --project-file=cabal.meta.project
-API_DIFF_CMD := cabal build -v0 $(API_DIFF_META) api-diff cabal-metadata \
-	&& PATH="$$(dirname "$$(cabal list-bin -v0 $(API_DIFF_META) cabal-metadata)"):$$PATH" \
-	"$$(cabal list-bin -v0 $(API_DIFF_META) api-diff)" \
+API_DIFF_CMD := cabal build -v0 $(API_DIFF_META) cabal-api-diff cabal-metadata \
+	&& PATH="$$(dirname "$$(cabal list-bin -v0 $(API_DIFF_META) cabal-api-diff)"):$$(dirname "$$(cabal list-bin -v0 $(API_DIFF_META) cabal-metadata)"):$$PATH" \
+	cabal api-diff \
 	$(foreach package,$(API_DIFF_PACKAGES),--package $(package)) \
 	$(if $(API_DIFF_GHC),--with-compiler $(API_DIFF_GHC)) \
 	$(if $(API_DIFF_DETAIL),--detail $(API_DIFF_DETAIL)) \

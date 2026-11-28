@@ -1,15 +1,18 @@
 -- | Show how the public API of the libraries of a cabal project differs
 -- between two commits.
 --
+-- This is an external command of cabal: with the @cabal-api-diff@ executable
+-- on the path, @cabal api-diff@ runs it.
+--
 -- The API of a commit is taken from the Hoogle listing that
 -- @cabal haddock --haddock-hoogle@ writes: a text file with every exported
 -- declaration of every exposed module, with its type. This program makes that
 -- listing for two versions of the source and compares them. Like @git diff@,
 -- it takes up to two commits:
 --
--- > api-diff            -- from where the branch forked from master, to the working tree
--- > api-diff FROM       -- from a commit, to the working tree
--- > api-diff FROM TO    -- from one commit to another
+-- > cabal api-diff            -- from where the branch forked from master, to the working tree
+-- > cabal api-diff FROM       -- from a commit, to the working tree
+-- > cabal api-diff FROM TO    -- from one commit to another
 --
 -- A commit is checked out into a git worktree under the build directory, so
 -- the working tree is left alone. Listings of commits are kept, so a commit
@@ -52,7 +55,7 @@ import System.Directory
   , doesDirectoryExist
   , doesFileExist
   )
-import System.Environment (lookupEnv)
+import System.Environment (getArgs, lookupEnv)
 import System.Exit (ExitCode (..), die)
 import System.FilePath ((<.>), (</>))
 import System.IO
@@ -69,6 +72,7 @@ data Options = Options
   , optPackages :: [String]
   , optCompiler :: Maybe FilePath
   , optProjectFile :: Maybe FilePath
+  , optCabalOptions :: [String]
   , optBuildDir :: FilePath
   , optChangelog :: Bool
   , optDetail :: Maybe Detail
@@ -120,6 +124,11 @@ options =
             <> O.metavar "FILE"
             <> O.help "Project file to use, as for cabal"
       )
+    <*> ( O.many . O.strOption $
+            O.long "cabal-option"
+              <> O.metavar "OPTION"
+              <> O.help "Another option to build with, such as a constraint, can be repeated"
+        )
     <*> O.strOption
       ( O.long "builddir"
           <> O.metavar "DIR"
@@ -204,6 +213,7 @@ cabalOptions opts builddir =
   ["-v0", "-O0", "--builddir=" ++ builddir]
     ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
     ++ ["--project-file=" ++ file | Just file <- [optProjectFile opts]]
+    ++ optCabalOptions opts
 
 -- | A library of a local package, as @cabal metadata@ describes it.
 data Library = Library
@@ -241,6 +251,7 @@ metadata opts tree builddir = do
       ["metadata", "--builddir=" ++ builddir, "--cabal-option=-O0"]
         ++ ["--with-compiler=" ++ ghc | Just ghc <- [optCompiler opts]]
         ++ ["--project-file=" ++ file | Just file <- [optProjectFile opts]]
+        ++ map ("--cabal-option=" ++) (optCabalOptions opts)
 
     libraries :: Value -> Parser (Map String Library)
     libraries = withObject "metadata" $ \o -> do
@@ -723,7 +734,10 @@ changelog detail reexports results
 
 main :: IO ()
 main = do
-  opts <- O.execParser $ O.info (options O.<**> O.helper) description
+  -- Older versions of cabal give an external command its own name as its
+  -- first argument.
+  args <- withoutOwnName <$> getArgs
+  opts <- O.handleParseResult $ O.execParserPure O.defaultPrefs (O.info (options O.<**> O.helper) description) args
   root <- git "." ["rev-parse", "--show-toplevel"]
   let builddir = root </> optBuildDir opts
   from <- maybe (defaultBase root) pure $ optFrom opts
@@ -764,6 +778,9 @@ main = do
       writeUtf8 file output
       hPutStrLn stderr $ "api-diff: wrote " ++ file
   where
+    withoutOwnName ("api-diff" : rest) = rest
+    withoutOwnName args = args
+
     description =
       O.fullDesc
         <> O.progDesc "Show how the public API of the libraries of a cabal project differs between two commits, or between a commit and the working tree"
