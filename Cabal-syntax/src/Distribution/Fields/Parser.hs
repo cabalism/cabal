@@ -29,13 +29,13 @@ module Distribution.Fields.Parser
   , parseStr
   , parseBS
 #endif
-  , formatError
   ) where
 {- FOURMOLU_ENABLE -}
 
 #if !MIN_VERSION_base(4,18,0)
 import Control.Applicative (liftA2)
 #endif
+import qualified Data.Bifunctor as Bi
 import qualified Data.ByteString.Char8 as B8
 import Data.Either (fromRight)
 import Data.Functor.Identity
@@ -58,10 +58,11 @@ import Text.Parsec.Pos
 import Text.Parsec.Prim hiding (many, (<|>))
 import Prelude ()
 
-import qualified Data.Bifunctor as Bi
+#ifdef CABAL_PARSEC_DEBUG
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as T
 import qualified Data.Text.Encoding.Error as T
+#endif
 
 -- $setup
 -- >>> import Data.Either (isLeft)
@@ -619,40 +620,33 @@ parseStr p = parseBS p . B8.pack
 
 parseBS  :: Show a => Parser a -> B8.ByteString -> IO ()
 parseBS p = parseTest' p "<input string>"
-#endif
 
 formatError :: B8.ByteString -> ParseError -> String
 formatError input perr =
-  unlines
-    [ "Parse error " ++ show (errorPos perr) ++ ":"
-    , errLine
-    , indicator ++ errmsg
-    ]
+    unlines
+      [ "Parse error "++ show (errorPos perr) ++ ":"
+      , errLine
+      , indicator ++ errmsg ]
   where
-    pos = errorPos perr
-    ls = lines' (T.decodeUtf8With T.lenientDecode input)
-    errLine = T.unpack (ls !! (sourceLine pos - 1))
+    pos       = errorPos perr
+    ls        = lines' (T.decodeUtf8With T.lenientDecode input)
+    errLine   = T.unpack (ls !! (sourceLine pos - 1))
     indicator = replicate (sourceColumn pos) ' ' ++ "^"
-    errmsg =
-      showErrorMessages
-        "or"
-        "unknown parse error"
-        "expecting"
-        "unexpected"
-        "end of file"
-        (errorMessages perr)
+    errmsg    = showErrorMessages "or" "unknown parse error"
+                                  "expecting" "unexpected" "end of file"
+                                  (errorMessages perr)
 
 -- | Handles windows/osx/unix line breaks uniformly
 lines' :: T.Text -> [T.Text]
 lines' s1
   | T.null s1 = []
   | otherwise = case T.break (\c -> c == '\r' || c == '\n') s1 of
-      (l, s2)
-        | Just (c, s3) <- T.uncons s2 ->
-            case T.uncons s3 of
-              Just ('\n', s4) | c == '\r' -> l : lines' s4
-              _ -> l : lines' s3
-        | otherwise -> [l]
+                  (l, s2) | Just (c,s3) <- T.uncons s2
+                         -> case T.uncons s3 of
+                              Just ('\n', s4) | c == '\r' -> l : lines' s4
+                              _               -> l : lines' s3
+                          | otherwise -> [l]
+#endif
 
 eof :: Parser ()
 eof = notFollowedBy anyToken <?> "end of file"

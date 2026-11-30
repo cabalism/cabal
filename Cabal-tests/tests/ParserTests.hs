@@ -12,7 +12,7 @@ import Control.Arrow                               ((&&&))
 import Data.Algorithm.Diff                         (PolyDiff (..), getGroupedDiff)
 import Data.Maybe                                  (isNothing)
 import Distribution.Fields                         (pwarning)
-import Distribution.Fields.Parser                  (readFieldsConcrete', formatError)
+import Distribution.Fields.Parser                  (readFieldsConcrete')
 import Distribution.PackageDescription
   ( GenericPackageDescription
   , packageDescription
@@ -135,7 +135,7 @@ commentTest :: Bool -> FilePath -> TestTree
 commentTest extract fname = ediffGolden goldenTest fname exprFile $ do
   contents <- BS.readFile input
   case readFieldsConcrete' contents of
-    Left perr -> fail $ formatError contents perr
+    Left perr -> fail (show perr)
     Right (res, warns) -> do
       unless (null warns) (fail $ unlines (map show warns))
       pure $ if extract then toExpr (extractComments res) else toExpr res
