@@ -576,6 +576,10 @@ readFieldsConcrete' s = do
 
     lexSt = mkLexState' (mkLexState s)
 
+#if __GLASGOW_HASKELL__ >= 908
+{-# WARNING in "x-experimental" readFieldsConcrete, readFieldsConcrete' "This API is unstable and subject to change until Cabal Exactprint is fully implemented." #-}
+#endif
+
 -- | Check (recursively) that all fields inside a block are indented the same.
 --
 -- We have to do this as a post-processing check.
