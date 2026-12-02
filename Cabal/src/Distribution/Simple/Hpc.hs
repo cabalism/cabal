@@ -161,7 +161,7 @@ markupPackage verbosity HPCMarkupInfo{pathsToLibsArtifacts, libsModulesToInclude
       -- We call 'markupPackage' once for each testsuite to run individually,
       -- to get the coverage report of just the one testsuite
       [oneTest] -> do
-        let testName' = unUnqualComponentName $ testName oneTest
+        let testName' = Text.unpack . unUnqualComponentName $ testName oneTest
         return $
           tixFilePath testDistPref way testName'
       -- And call 'markupPackage' once per `test` invocation with all the
@@ -181,5 +181,5 @@ markupPackage verbosity HPCMarkupInfo{pathsToLibsArtifacts, libsModulesToInclude
         </> "hpc_index.html"
   where
     way = guessWay lbi
-    testNames = fmap (unUnqualComponentNameST . testName) suites
+    testNames = fmap (unUnqualComponentName . testName) suites
     mixDirs = map ((`mixDir` way) . coerceSymbolicPath) pathsToLibsArtifacts

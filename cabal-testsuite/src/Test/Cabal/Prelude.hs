@@ -52,6 +52,7 @@ module Test.Cabal.Prelude
   , module Distribution.Simple.Program
   ) where
 
+import qualified Data.Text as Text
 import Test.Cabal.Monad
 import Test.Cabal.NeedleHaystack
 import Test.Cabal.Plan
@@ -480,7 +481,7 @@ planExePath pkg_name cname = do
   let distDirOrBinFile =
         planDistDir
           plan
-          (mkPackageName pkg_name)
+          (mkPackageName (Text.pack pkg_name))
           (CExeName (mkUnqualComponentName cname))
       exePath = case distDirOrBinFile of
         DistDir dist_dir -> dist_dir </> "build" </> cname </> cname

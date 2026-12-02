@@ -122,7 +122,6 @@ import Distribution.Types.UnitId
 import Distribution.Types.UnqualComponentName
   ( UnqualComponentName
   , unUnqualComponentName
-  , unUnqualComponentNameST
   )
 import Distribution.Utils.NubList
   ( fromNubList
@@ -271,7 +270,7 @@ runAction flags targetAndArgs globalFlags = do
             selectedUnitId
             elaboratedPlan
 
-    let exeName = unUnqualComponentNameST selectedComponent
+    let exeName = unUnqualComponentName selectedComponent
 
     -- In the common case, we expect @matchingElaboratedConfiguredPackages@
     -- to consist of a single element that provides a single way of building
@@ -320,11 +319,11 @@ runAction flags targetAndArgs globalFlags = do
       internalToolDepsOfThisExe
         | ElabPackage{} <- elabPkgOrComp pkg
         , let pkg_descr = elabPkgDescription pkg
-        , thisExe : _ <- filter ((== exeName) . unUnqualComponentNameST . PD.exeName) $ PD.executables pkg_descr
+        , thisExe : _ <- filter ((== exeName) . unUnqualComponentName . PD.exeName) $ PD.executables pkg_descr
         , let thisExeBI = PD.buildInfo thisExe =
             [ binDirectoryFor (distDirLayout baseCtx) (elaboratedShared buildCtx) pkg depExeNm
             | depExe <- getAllInternalToolDependencies pkg_descr thisExeBI
-            , let depExeNm = unUnqualComponentName depExe
+            , let depExeNm = Text.unpack (unUnqualComponentName depExe)
             ]
         | otherwise =
             []

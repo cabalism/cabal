@@ -31,6 +31,7 @@ module UnitTests.Distribution.Solver.Modular.DSL.TestCaseUtils
   , runTest
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Solver.Compat.Prelude
 import Prelude ()
 
@@ -119,8 +120,8 @@ wiredInUnitIds test =
   test
     { testWiredInUnitIds =
         Just
-          [ (C.mkPackageName "ghc-internal", mkUnitId "ghc-internal-1")
-          , (C.mkPackageName "ghc", mkUnitId "ghc-1")
+          [ (C.mkPackageName (Text.pack "ghc-internal"), mkUnitId "ghc-internal-1")
+          , (C.mkPackageName (Text.pack "ghc"), mkUnitId "ghc-1")
           ]
     }
 
@@ -325,23 +326,23 @@ runTest SolverTest{..} = withFrozenCallStack $ askOption $ \(OptionShowSolverLog
     toVariable (S q pn stanza) = StanzaVar (toQPN q pn) stanza
 
     toQPN :: ExampleQualifier -> ExamplePkgName -> P.QPN
-    toQPN q pn = P.Q pp (C.mkPackageNameST pn)
+    toQPN q pn = P.Q pp (C.mkPackageName pn)
       where
         pp = case q of
           QualNone -> P.PackagePath P.DefaultNamespace P.QualToplevel
           QualIndep p ->
             P.PackagePath
-              (P.Independent $ C.mkPackageNameST p)
+              (P.Independent $ C.mkPackageName p)
               P.QualToplevel
           QualSetup s ->
             P.PackagePath
               P.DefaultNamespace
-              (P.QualSetup (C.mkPackageNameST s))
+              (P.QualSetup (C.mkPackageName s))
           QualIndepSetup p s ->
             P.PackagePath
-              (P.Independent $ C.mkPackageNameST p)
-              (P.QualSetup (C.mkPackageNameST s))
+              (P.Independent $ C.mkPackageName p)
+              (P.QualSetup (C.mkPackageName s))
           QualExe p1 p2 ->
             P.PackagePath
               P.DefaultNamespace
-              (P.QualExe (C.mkPackageNameST p1) (C.mkPackageNameST p2))
+              (P.QualExe (C.mkPackageName p1) (C.mkPackageName p2))

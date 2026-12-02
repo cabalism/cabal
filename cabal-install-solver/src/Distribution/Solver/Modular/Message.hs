@@ -4,6 +4,7 @@ module Distribution.Solver.Modular.Message (
     renderSummarizedMessage,
   ) where
 
+import qualified Data.Text as Text
 import qualified Data.List as L
 import Data.Map (Map)
 import qualified Data.Map as M
@@ -334,8 +335,8 @@ showFR _ EmptyGoalChoice                  = " (INTERNAL ERROR: EMPTY GOAL CHOICE
 
 showExposedComponent :: ExposedComponent -> String
 showExposedComponent (ExposedLib LMainLibName)       = "library"
-showExposedComponent (ExposedLib (LSubLibName name)) = "library '" ++ unUnqualComponentName name ++ "'"
-showExposedComponent (ExposedExe name)               = "executable '" ++ unUnqualComponentName name ++ "'"
+showExposedComponent (ExposedLib (LSubLibName name)) = "library '" ++ Text.unpack (unUnqualComponentName name) ++ "'"
+showExposedComponent (ExposedExe name)               = "executable '" ++ Text.unpack (unUnqualComponentName name) ++ "'"
 
 constraintSource :: ConstraintSource -> String
 constraintSource src = "constraint from " ++ showConstraintSource src
@@ -344,9 +345,9 @@ showConflictingDep :: ConflictingDep -> String
 showConflictingDep (ConflictingDep dr (PkgComponent qpn comp) ci) =
   let DependencyReason qpn' _ _ = dr
       componentStr = case comp of
-                       ExposedExe exe               -> " (exe " ++ unUnqualComponentName exe ++ ")"
+                       ExposedExe exe               -> " (exe " ++ Text.unpack (unUnqualComponentName exe) ++ ")"
                        ExposedLib LMainLibName      -> ""
-                       ExposedLib (LSubLibName lib) -> " (lib " ++ unUnqualComponentName lib ++ ")"
+                       ExposedLib (LSubLibName lib) -> " (lib " ++ Text.unpack (unUnqualComponentName lib) ++ ")"
   in case ci of
        Fixed i        -> (if qpn /= qpn' then showDependencyReason dr ++ " => " else "") ++
                          showQPN qpn ++ componentStr ++ "==" ++ showI i

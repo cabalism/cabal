@@ -345,13 +345,13 @@ writePersistBuildConfig mbWorkDir distPref lbi = do
 
 -- | Identifier of the current Cabal package.
 currentCabalId :: PackageIdentifier
-currentCabalId = PackageIdentifier (mkPackageName "Cabal") cabalVersion
+currentCabalId = PackageIdentifier (mkPackageName (Text.pack "Cabal")) cabalVersion
 
 -- | Identifier of the current compiler package.
 currentCompilerId :: PackageIdentifier
 currentCompilerId =
   PackageIdentifier
-    (mkPackageName System.Info.compilerName)
+    (mkPackageName (Text.pack System.Info.compilerName))
     (mkVersion' System.Info.compilerVersion)
 
 -- | Parse the @setup-config@ file header, returning the package identifiers
@@ -1104,7 +1104,7 @@ configurePackage verbHandles cfg lbc0 pkg_descr00 flags enabled comp platform pa
             --
             -- 2. `build-tool-depends` that aren't from the current package.
             let externBuildToolDeps =
-                  [ LegacyExeDependency (unUnqualComponentNameST eName) versionRange
+                  [ LegacyExeDependency (unUnqualComponentName eName) versionRange
                   | buildTool@(ExeDependency _ eName versionRange) <-
                       getAllToolDependencies pkg_descr0 bi
                   , not $ isInternal pkg_descr0 buildTool

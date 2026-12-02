@@ -2129,7 +2129,7 @@ elaborateInstallPlan
               case elabPkgOrComp elab of
                 -- Monolithic mode: all exes of the package
                 ElabPackage _ ->
-                  unUnqualComponentName . PD.exeName
+                  Text.unpack . unUnqualComponentName . PD.exeName
                     <$> PD.executables (elabPkgDescription elab)
                 -- Per-component mode: just the selected exe
                 ElabComponent comp ->

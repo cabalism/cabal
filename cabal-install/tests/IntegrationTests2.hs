@@ -2125,7 +2125,7 @@ filterConfiguredPackages (InstallPlan.Configured elab : pkgs) = elab : filterCon
 getProgArgs :: [ElaboratedConfiguredPackage] -> String -> Maybe [String]
 getProgArgs [] _ = Nothing
 getProgArgs (elab : pkgs) name
-  | pkgName (elabPkgSourceId elab) == mkPackageName name =
+  | pkgName (elabPkgSourceId elab) == fromString name =
       removeHideAllPackages $ Map.lookup "ghc" (elabProgramArgs elab)
   | otherwise =
       getProgArgs pkgs name

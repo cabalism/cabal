@@ -575,11 +575,11 @@ matchingDependencies versionRange versions =
 searchByName :: PackageIndex a -> Text -> SearchResult [a]
 searchByName index name =
   -- Don't match internal packages
-  case [ pkgs | pkgs@((pname, LMainLibName), _) <- Map.toList (packageIdIndex index), Text.toLower (unPackageNameST pname) == lname
+  case [ pkgs | pkgs@((pname, LMainLibName), _) <- Map.toList (packageIdIndex index), Text.toLower (unPackageName pname) == lname
        ] of
     [] -> None
     [(_, pvers)] -> Unambiguous (concat (Map.elems pvers))
-    pkgss -> case find ((mkPackageNameST name ==) . fst . fst) pkgss of
+    pkgss -> case find ((mkPackageName name ==) . fst . fst) pkgss of
       Just (_, pvers) -> Unambiguous (concat (Map.elems pvers))
       Nothing -> Ambiguous (map (concat . Map.elems . snd) pkgss)
   where
@@ -602,7 +602,7 @@ searchWithPredicate index predicate =
   [ pkg
   | -- Don't match internal packages
   ((pname, LMainLibName), pvers) <- Map.toList (packageIdIndex index)
-  , predicate (unPackageNameST pname)
+  , predicate (unPackageName pname)
   , pkgs <- Map.elems pvers
   , pkg <- pkgs
   ]

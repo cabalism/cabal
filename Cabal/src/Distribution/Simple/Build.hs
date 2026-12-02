@@ -621,7 +621,7 @@ generateCode codeGens nm pdesc bi lbi clbi verbosity = do
     allLibs = (maybe id (:) $ library pdesc) (subLibraries pdesc)
     dependencyLibs = filter (const True) allLibs -- intersect with componentPackageDeps of clbi
     srcDirs = concatMap (hsSourceDirs . libBuildInfo) dependencyLibs
-    nm' = unUnqualComponentName nm
+    nm' = Text.unpack (unUnqualComponentName nm)
     mbWorkDir = mbWorkDirLBI lbi
     i = interpretSymbolicPath mbWorkDir -- See Note [Symbolic paths] in Distribution.Utils.Path
     tgtDir = buildDir lbi </> makeRelativePathEx (nm' </> nm' ++ "-gen")
@@ -847,7 +847,7 @@ testSuiteLibV09AsLibAndExe
           , componentCompatPackageKey = compat_key
           , componentExposedModules = [IPI.ExposedModule m Nothing]
           }
-      pkgName' = mkPackageName $ prettyShow compat_name
+      pkgName' = mkPackageName . Text.pack $ prettyShow compat_name
       pkg =
         pkg_descr
           { package = (package pkg_descr){pkgName = pkgName'}
@@ -949,7 +949,7 @@ addInternalBuildTools pwd pkg lbi bi progs =
         { programOverrideEnv = [pkgDataDirVar]
         }
       | toolName <- getAllInternalToolDependencies pkg bi
-      , let toolName' = unUnqualComponentName toolName
+      , let toolName' = Text.unpack (unUnqualComponentName toolName)
       , let toolLocation =
               interpretSymbolicPathLBI lbi $
                 buildDir lbi

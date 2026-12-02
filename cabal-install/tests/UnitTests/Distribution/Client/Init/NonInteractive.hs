@@ -1,5 +1,6 @@
 {-# LANGUAGE CPP #-}
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE OverloadedStrings #-}
 
 module UnitTests.Distribution.Client.Init.NonInteractive
   ( tests
@@ -1309,7 +1310,7 @@ nonInteractiveTests pkgIx srcDb comp =
                 "base version bounds is correct"
                 ( fmap
                     ( flip foldl' anyVersion $ \a (Dependency n v _) ->
-                        if unPackageNameST n == Text.pack "base" && baseVersion comp /= anyVersion
+                        if unPackageName n == Text.pack "base" && baseVersion comp /= anyVersion
                           then v
                           else a
                     )

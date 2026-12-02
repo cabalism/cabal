@@ -1,3 +1,5 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 -- | Magic 'PackageName's.
 --
 -- @since 3.0.0.0

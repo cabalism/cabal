@@ -762,7 +762,7 @@ mergeDependencies l@(d : _) =
    in merged : mergeDependencies diffs
   where
     depName :: Dependency -> Text
-    depName wd = unPackageNameST . depPkgName $ wd
+    depName wd = unPackageName . depPkgName $ wd
 
 -- Is this an internal target? We do not perform PVP checks on those,
 -- see https://github.com/haskell/cabal/pull/8361#issuecomment-1577547091

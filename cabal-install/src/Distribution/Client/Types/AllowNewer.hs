@@ -1,3 +1,5 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module Distribution.Client.Types.AllowNewer
   ( AllowNewer (..)
   , AllowOlder (..)

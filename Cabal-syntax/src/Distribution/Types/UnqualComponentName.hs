@@ -1,7 +1,6 @@
 module Distribution.Types.UnqualComponentName
   ( UnqualComponentName
   , unUnqualComponentName
-  , unUnqualComponentNameST
   , mkUnqualComponentName
   , mkUnqualComponentNameText
   , packageNameToUnqualComponentName
@@ -37,15 +36,11 @@ newtype UnqualComponentName = UnqualComponentName Text
     , Monoid -- TODO: bad enabler of bad monoids
     )
 
--- | Convert 'UnqualComponentName' to 'String'
+-- | Convert 'UnqualComponentName' to 'Text'
 --
 -- @since 2.0.0.2
-unUnqualComponentName :: UnqualComponentName -> String
-unUnqualComponentName (UnqualComponentName s) = Text.unpack s
-
--- | @since 3.4.0.0
-unUnqualComponentNameST :: UnqualComponentName -> Text
-unUnqualComponentNameST (UnqualComponentName s) = s
+unUnqualComponentName :: UnqualComponentName -> Text
+unUnqualComponentName (UnqualComponentName s) = s
 
 -- | Construct a 'UnqualComponentName' from a 'String'
 --
@@ -71,7 +66,7 @@ instance Binary UnqualComponentName
 instance Structured UnqualComponentName
 
 instance Pretty UnqualComponentName where
-  pretty = showToken . unUnqualComponentName
+  pretty = showToken . Text.unpack . unUnqualComponentName
 
 instance Parsec UnqualComponentName where
   parsec = mkUnqualComponentNameText <$> parsecUnqualComponentName
@@ -90,7 +85,7 @@ instance NFData UnqualComponentName where
 --
 -- @since 2.0.0.2
 packageNameToUnqualComponentName :: PackageName -> UnqualComponentName
-packageNameToUnqualComponentName = UnqualComponentName . unPackageNameST
+packageNameToUnqualComponentName = UnqualComponentName . unPackageName
 
 -- | Converts an unqualified component name to a package name
 --
@@ -102,7 +97,7 @@ packageNameToUnqualComponentName = UnqualComponentName . unPackageNameST
 --
 -- @since 2.0.0.2
 unqualComponentNameToPackageName :: UnqualComponentName -> PackageName
-unqualComponentNameToPackageName = mkPackageNameST . unUnqualComponentNameST
+unqualComponentNameToPackageName = mkPackageName . unUnqualComponentName
 
 -- | Combine names in targets if one name is empty or both names are equal
 -- (partial function).

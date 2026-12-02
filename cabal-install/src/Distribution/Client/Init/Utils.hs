@@ -23,6 +23,7 @@ module Distribution.Client.Init.Utils
   , addLibDepToTest
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude hiding (Parsec, empty, many, putStrLn, readFile)
 import Distribution.Utils.Generic (isInfixOf, safeLast)
 import qualified Prelude ()
@@ -268,7 +269,7 @@ chooseDep v flags (importer, m, mipi) = case mipi of
 
 filePathToPkgName :: Interactive m => FilePath -> m P.PackageName
 filePathToPkgName =
-  fmap (mkPackageName . repair . fromMaybe "" . safeLast . splitDirectories)
+  fmap (mkPackageName . Text.pack . repair . fromMaybe "" . safeLast . splitDirectories)
     . canonicalizePathNoThrow
   where
     -- Treat each span of non-alphanumeric characters as a hyphen. Each
@@ -318,7 +319,7 @@ fixupDocFiles v pkgDesc
   | otherwise = return pkgDesc
 
 mkStringyDep :: String -> Dependency
-mkStringyDep = mkPackageNameDep . mkPackageName
+mkStringyDep = mkPackageNameDep . mkPackageName . Text.pack
 
 getBaseDep :: Interactive m => InstalledPackageIndex -> InitFlags -> m [Dependency]
 getBaseDep pkgIx flags =

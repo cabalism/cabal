@@ -120,7 +120,7 @@ bench args verbHandles pkg_descr lbi flags = do
                 ++ prettyShow (PD.benchmarkType bm)
             exitFailure
         where
-          name = unUnqualComponentNameST $ PD.benchmarkName bm
+          name = unUnqualComponentName $ PD.benchmarkName bm
           name' = Text.unpack name
 
   unless (PD.hasBenchmarks pkg_descr) $ do
@@ -177,4 +177,4 @@ benchOption pkg_descr lbi bm template =
         (LBI.localUnitId lbi)
         (compilerInfo $ LBI.compiler lbi)
         (LBI.hostPlatform lbi)
-        ++ [(BenchmarkNameVar, toPathTemplate $ unUnqualComponentName $ PD.benchmarkName bm)]
+        ++ [(BenchmarkNameVar, toPathTemplate . Text.unpack . unUnqualComponentName $ PD.benchmarkName bm)]

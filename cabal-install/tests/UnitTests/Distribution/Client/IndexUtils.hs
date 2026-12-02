@@ -1,3 +1,5 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module UnitTests.Distribution.Client.IndexUtils where
 
 import Distribution.Client.IndexUtils

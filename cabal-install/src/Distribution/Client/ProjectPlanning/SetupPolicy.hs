@@ -19,6 +19,7 @@ module Distribution.Client.ProjectPlanning.SetupPolicy
   )
 where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
@@ -207,11 +208,11 @@ packageSetupScriptSpecVersion _ pkg libDepGraph deps =
       maybe [] (map packageId) (Graph.closure libDepGraph (CD.setupDeps deps))
 
 cabalPkgname :: PackageName
-cabalPkgname = mkPackageName "Cabal"
+cabalPkgname = mkPackageName (Text.pack "Cabal")
 
 legacyCustomSetupPkgs :: Compiler -> Platform -> [PackageName]
 legacyCustomSetupPkgs compiler (Platform _ os) =
-  map mkPackageName $
+  map (mkPackageName . Text.pack) $
     [ "array"
     , "base"
     , "binary"

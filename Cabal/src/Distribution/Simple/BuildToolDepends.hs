@@ -40,7 +40,7 @@ desugarBuildToolSimple pname exeNames (LegacyExeDependency name reqVer)
         , "hspec-discover"
         ]
     allowMap = Map.fromList $ flip map allowlist $ \n ->
-      (n, ExeDependency (mkPackageNameST n) (mkUnqualComponentNameText n) reqVer)
+      (n, ExeDependency (mkPackageName n) (mkUnqualComponentNameText n) reqVer)
 
 -- | Desugar a "build-tools" entry into a proper executable dependency if
 -- possible.

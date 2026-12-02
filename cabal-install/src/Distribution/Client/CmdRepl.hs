@@ -92,7 +92,6 @@ import Distribution.Package
   , UnitId
   , installedUnitId
   , mkPackageName
-  , mkPackageNameST
   , packageName
   )
 import Distribution.Simple.Command
@@ -328,7 +327,7 @@ resolveProjectTarget flags@NixStyleFlags{extraFlags = ReplFlags{..}} targetStrin
       case pkgs of
         [pkg] | Text.unpack pkg `notElem` targetStrings -> do
           retargetNotice ("package '" ++ Text.unpack pkg ++ "'")
-          return (ctxMulti, [TargetPackageNamed (mkPackageNameST pkg) Nothing])
+          return (ctxMulti, [TargetPackageNamed (mkPackageName pkg) Nothing])
         _ ->
           if isMulti && not (null pkgs)
             then do

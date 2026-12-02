@@ -16,6 +16,7 @@
 -- @since 3.10.0.0
 module Distribution.Client.Main (main) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Setup
   ( ActAsSetupFlags (..)
   , BuildFlags (..)
@@ -994,7 +995,7 @@ testAction (buildFlags, testFlags) extraArgs globalFlags = do
         | null extraArgs = case names of
             ComponentNamesUnknown -> []
             ComponentNames names' ->
-              [ Make.unUnqualComponentName name
+              [ Text.unpack (Make.unUnqualComponentName name)
               | LBI.CTestName name <- names'
               ]
         | otherwise = extraArgs
@@ -1118,7 +1119,7 @@ benchmarkAction
           | null extraArgs = case names of
               ComponentNamesUnknown -> []
               ComponentNames names' ->
-                [ Make.unUnqualComponentName name
+                [ Text.unpack (Make.unUnqualComponentName name)
                 | LBI.CBenchName name <- names'
                 ]
           | otherwise = extraArgs

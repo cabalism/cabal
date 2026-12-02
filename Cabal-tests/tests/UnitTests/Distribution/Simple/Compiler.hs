@@ -5,6 +5,7 @@ module UnitTests.Distribution.Simple.Compiler
 import Control.Exception qualified as C
 import Data.List (isInfixOf)
 import Data.Map (fromList)
+import Data.Text qualified as Text
 import Distribution.Compiler
 import Distribution.Package
 import Distribution.Parsec (eitherParsec)
@@ -119,8 +120,8 @@ testCompiler wired =
 -- | The wired-in unit ids of a GHC >= 9.14 compiler.
 wiredInUnitIds :: [(PackageName, UnitId)]
 wiredInUnitIds =
-  [ (mkPackageName "ghc", mkUnitId "ghc-9.14.1")
-  , (mkPackageName "ghc-internal", mkUnitId "ghc-internal-9.14.1")
+  [ (mkPackageName (Text.pack "ghc"), mkUnitId "ghc-9.14.1")
+  , (mkPackageName (Text.pack "ghc-internal"), mkUnitId "ghc-internal-9.14.1")
   ]
 
 showReadTests :: [TestTree]

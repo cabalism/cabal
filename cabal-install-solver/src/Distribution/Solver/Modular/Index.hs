@@ -72,4 +72,4 @@ defaultQualifyOptions idx = QO {
     , qoSetupIndependent = True
     }
   where
-    base = mkPackageNameST $ Text.pack "base"
+    base = mkPackageName $ Text.pack "base"

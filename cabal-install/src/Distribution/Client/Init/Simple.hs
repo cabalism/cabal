@@ -22,7 +22,7 @@ import Distribution.Client.Types.SourcePackageDb (SourcePackageDb (..))
 import Distribution.Simple.Flag (flagElim, fromFlagOrDefault, pattern Flag, pattern NoFlag)
 import Distribution.Simple.PackageIndex
 import Distribution.Types.Dependency
-import Distribution.Types.PackageName (unPackageNameST)
+import Distribution.Types.PackageName (unPackageName)
 import Distribution.Verbosity
 
 createProject
@@ -192,7 +192,7 @@ genSimpleTestTarget flags = go =<< initializeTestSuitePrompt flags
 addBaseDepToFlags :: Interactive m => InstalledPackageIndex -> InitFlags -> m InitFlags
 addBaseDepToFlags pkgIx initFlags = case dependencies initFlags of
   Flag as
-    | any ((==) (Text.pack "base") . unPackageNameST . depPkgName) as -> return initFlags
+    | any ((==) (Text.pack "base") . unPackageName . depPkgName) as -> return initFlags
     | otherwise -> do
         based <- dependenciesPrompt pkgIx initFlags
         return $

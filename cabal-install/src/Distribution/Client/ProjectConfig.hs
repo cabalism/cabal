@@ -317,7 +317,7 @@ resolveSolverSettings
     where
       -- TODO: [required eventually] some of these settings need validation, e.g.
       -- the flag assignments need checking.
-      cabalPkgname = mkPackageName "Cabal"
+      cabalPkgname = mkPackageName (Text.pack "Cabal")
 
       profilingDynamicConstraint =
         ( UserConstraint

@@ -650,7 +650,7 @@ extractRtsInfo :: LocalBuildInfo -> RtsInfo
 extractRtsInfo lbi =
   case PackageIndex.lookupPackageName
     (installedPkgs lbi)
-    (mkPackageName "rts") of
+    (mkPackageName (Text.pack "rts")) of
     [(_, [rts])] -> aux rts
     _otherwise -> error "No (or multiple) ghc rts package is registered"
   where

@@ -19,6 +19,7 @@ module Distribution.Client.InstallSymlink
   , promptRun
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude hiding (ioError)
 import Prelude ()
 
@@ -170,7 +171,7 @@ symlinkBinaries
                       -- This is a bit dodgy; probably won't work for Backpack packages
                       ipid = installedUnitId rpkg
                       publicExeName = PackageDescription.exeName exe
-                      privateExeName = prefix ++ unUnqualComponentName publicExeName ++ suffix
+                      privateExeName = prefix ++ Text.unpack (unUnqualComponentName publicExeName) ++ suffix
                       prefix = substTemplate pkgid ipid prefixTemplate
                       suffix = substTemplate pkgid ipid suffixTemplate
                 ]

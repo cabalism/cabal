@@ -19,6 +19,7 @@ module Distribution.Simple.Install
   , installFileGlob
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Compat.Prelude
 import Prelude ()
 
@@ -255,7 +256,7 @@ copyComponent verbosity pkg_descr lbi (CFLib flib) clbi copydest = do
         } = absoluteComponentInstallDirs pkg_descr lbi (componentUnitId clbi) copydest
       buildPref = interpretSymbolicPathLBI lbi $ componentBuildDir lbi clbi
 
-  noticeNoWrap verbosity ("Installing foreign library " ++ unUnqualComponentName (foreignLibName flib) ++ " in " ++ flibPref)
+  noticeNoWrap verbosity ("Installing foreign library " ++ Text.unpack (unUnqualComponentName (foreignLibName flib)) ++ " in " ++ flibPref)
   installIncludeFiles verbosity (foreignLibBuildInfo flib) lbi clbi incPref
 
   case compilerFlavor (compiler lbi) of

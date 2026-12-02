@@ -1,3 +1,5 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 module UnitTests.Distribution.Client.Init.Interactive
   ( tests
   ) where

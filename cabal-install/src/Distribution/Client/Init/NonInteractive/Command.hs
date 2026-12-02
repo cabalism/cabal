@@ -278,7 +278,7 @@ packageNameHeuristics sourcePkgDb flags = getPackageName flags $ do
 
     inUseMsg pn =
       "The name "
-        ++ unPackageName pn
+        ++ Text.unpack (unPackageName pn)
         ++ " is already in use by another package on Hackage."
 
 -- | Package version: use 0.1.0.0 as a last resort

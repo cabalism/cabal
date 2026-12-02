@@ -64,7 +64,7 @@ generateCabalMacrosHeader pkg_descr lbi clbi =
       , Z.zComponentId = Text.pack (prettyShow (componentComponentId clbi))
       , Z.zPackageVersion = pkgVersion (package pkg_descr)
       , Z.zNotNull = not . Text.null
-      , Z.zManglePkgName = Text.map fixchar . unPackageNameST
+      , Z.zManglePkgName = Text.map fixchar . unPackageName
       , Z.zMangleStr = map fixchar
       }
   where
@@ -87,7 +87,7 @@ generatePackageVersionMacros ver pkgids =
       , Z.zComponentId = mempty
       , Z.zPackageVersion = ver
       , Z.zNotNull = not . Text.null
-      , Z.zManglePkgName = Text.map fixchar . unPackageNameST
+      , Z.zManglePkgName = Text.map fixchar . unPackageName
       , Z.zMangleStr = map fixchar
       }
 

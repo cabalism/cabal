@@ -10,6 +10,7 @@ module Distribution.Types.InstalledPackageInfo
   , ExposedModule (..)
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Compat.Prelude
 import Prelude ()
 
@@ -130,7 +131,7 @@ mungedPackageName ipi = MungedPackageName (packageName ipi) (sourceLibName ipi)
 emptyInstalledPackageInfo :: InstalledPackageInfo
 emptyInstalledPackageInfo =
   InstalledPackageInfo
-    { sourcePackageId = PackageIdentifier (mkPackageName "") nullVersion
+    { sourcePackageId = PackageIdentifier (mkPackageName Text.empty) nullVersion
     , sourceLibName = LMainLibName
     , installedComponentId_ = mkComponentId ""
     , installedUnitId = mkUnitId ""

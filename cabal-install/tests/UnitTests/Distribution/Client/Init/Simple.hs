@@ -2,6 +2,7 @@ module UnitTests.Distribution.Client.Init.Simple
   ( tests
   ) where
 
+import qualified Data.Text as Text
 import Test.Tasty
 import Test.Tasty.HUnit
 import Prelude as P
@@ -36,7 +37,7 @@ tests v _initFlags pkgIx srcDb =
     [ simpleCreateProjectTests v pkgIx srcDb pkgName
     ]
   where
-    pkgName = mkPackageName "simple-test"
+    pkgName = mkPackageName (Text.pack "simple-test")
 
 simpleCreateProjectTests
   :: Verbosity

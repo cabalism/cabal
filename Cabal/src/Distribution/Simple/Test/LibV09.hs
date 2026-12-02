@@ -152,7 +152,7 @@ runTest verbHandles pkg_descr lbi clbi hpcMarkupInfo flags suite = do
               (fromFlag $ testHumanLog flags)
               pkg_descr
               lbi
-              (unUnqualComponentNameST $ testSuiteName l)
+              (unUnqualComponentName $ testSuiteName l)
               (testLogs l)
     -- Generate TestSuiteLog from executable exit code and a machine-
     -- readable test log
@@ -204,7 +204,7 @@ runTest verbHandles pkg_descr lbi clbi hpcMarkupInfo flags suite = do
   where
     i = LBI.interpretSymbolicPathLBI lbi
     common = testCommonFlags flags
-    testName' = unUnqualComponentNameST $ PD.testName suite
+    testName' = unUnqualComponentName $ PD.testName suite
 
     testLogDir = distPref </> makeRelativePathEx "test"
     openCabalTemp = do
@@ -231,7 +231,7 @@ testOption pkg_descr lbi suite template =
         (LBI.localUnitId lbi)
         (compilerInfo $ LBI.compiler lbi)
         (LBI.hostPlatform lbi)
-        ++ [(TestSuiteNameVar, toPathTemplate $ unUnqualComponentName $ PD.testName suite)]
+        ++ [(TestSuiteNameVar, toPathTemplate . Text.unpack . unUnqualComponentName $ PD.testName suite)]
 
 -- Test stub ----------
 

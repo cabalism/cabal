@@ -80,7 +80,7 @@ computeComponentId deterministic mb_ipid mb_cid pid cname mb_details =
             Text.pack actual_base
               <> ( case componentNameString cname of
                     Nothing -> mempty
-                    Just s -> Text.cons '-' (unUnqualComponentNameST s)
+                    Just s -> Text.cons '-' (unUnqualComponentName s)
                  )
 
 -- | In GHC 8.0, the string we pass to GHC to use for symbol

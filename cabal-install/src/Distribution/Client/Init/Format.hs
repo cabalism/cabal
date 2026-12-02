@@ -30,6 +30,7 @@ module Distribution.Client.Init.Format
   , mkRtsOptionsStanza
   ) where
 
+import qualified Data.Text as Text
 import Distribution.CabalSpecVersion
 import Distribution.Client.Init.Types
 import Distribution.FieldGrammar.Newtypes (MQuoted (..), RelativePathNT (..), SpecLicense (SpecLicense), SymbolicPathNT (..))
@@ -384,7 +385,7 @@ mkTestStanza opts (TestTarget testMain dirs lang otherMods exts deps tools) =
                ]
         )
   where
-    suiteName = text $ unPackageName (_optPkgName opts) ++ "-test"
+    suiteName = text $ Text.unpack (unPackageName (_optPkgName opts)) ++ "-test"
 
 mkPkgDescription :: WriteOpts -> PkgDescription -> [PrettyField FieldAnnotation]
 mkPkgDescription opts pkgDesc =

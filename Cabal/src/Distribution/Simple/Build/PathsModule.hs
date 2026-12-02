@@ -152,7 +152,7 @@ pkgPathEnvVar pkg_descr var =
   showPkgName (packageName pkg_descr) ++ "_" ++ var
 
 showPkgName :: PackageName -> String
-showPkgName = Text.unpack . Text.map fixchar . unPackageNameST
+showPkgName = Text.unpack . Text.map fixchar . unPackageName
 
 fixchar :: Char -> Char
 fixchar '-' = '_'

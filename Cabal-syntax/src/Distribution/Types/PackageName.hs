@@ -2,8 +2,6 @@ module Distribution.Types.PackageName
   ( PackageName
   , unPackageName
   , mkPackageName
-  , unPackageNameST
-  , mkPackageNameST
   ) where
 
 import Distribution.Compat.Prelude
@@ -26,13 +24,9 @@ import qualified Text.PrettyPrint as Disp
 newtype PackageName = PackageName Text
   deriving (Generic, Read, Show, Eq, Ord, Data)
 
--- | Convert 'PackageName' to 'String'
-unPackageName :: PackageName -> String
-unPackageName (PackageName s) = Text.unpack s
-
--- | @since 3.4.0.0
-unPackageNameST :: PackageName -> Text
-unPackageNameST (PackageName s) = s
+-- | Convert 'PackageName' to 'Text'
+unPackageName :: PackageName -> Text
+unPackageName (PackageName s) = s
 
 -- | Construct a 'PackageName' from a 'Text'
 --
@@ -42,32 +36,23 @@ unPackageNameST (PackageName s) = s
 -- 'PackageName' is valid
 --
 -- @since 2.0.0.2
-mkPackageName :: String -> PackageName
-mkPackageName = PackageName . Text.pack
-
--- | Construct a 'PackageName' from a 'Text'
---
--- Note: No validations are performed to ensure that the resulting
--- 'PackageName' is valid
---
--- @since 3.4.0.0
-mkPackageNameST :: Text -> PackageName
-mkPackageNameST = PackageName
+mkPackageName :: Text -> PackageName
+mkPackageName = PackageName
 
 -- | 'mkPackageName'
 --
 -- @since 2.0.0.2
 instance IsString PackageName where
-  fromString = mkPackageName
+  fromString = mkPackageName . Text.pack
 
 instance Binary PackageName
 instance Structured PackageName
 
 instance Pretty PackageName where
-  pretty = Disp.text . unPackageName
+  pretty = Disp.text . Text.unpack . unPackageName
 
 instance Parsec PackageName where
-  parsec = mkPackageNameST <$> parsecUnqualComponentName
+  parsec = mkPackageName <$> parsecUnqualComponentName
 
 instance NFData PackageName where
   rnf (PackageName pkg) = rnf pkg

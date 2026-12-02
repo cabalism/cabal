@@ -17,6 +17,7 @@ module Distribution.Client.CmdInstall
   , establishDummyProjectBaseContext
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
@@ -113,7 +114,6 @@ import Distribution.Package
   , PackageName
   , mkPackageName
   , unPackageName
-  , unPackageNameST
   )
 import Distribution.Simple.BuildPaths
   ( exeExtension
@@ -681,16 +681,16 @@ withoutProject verbosity globalConfig targetStrings = do
 
   for_ (concatMap woPackageNames tss) $ \name -> do
     when (null (lookupPackageName packageIndex name)) $ do
-      let xs = searchByName packageIndex (unPackageNameST name)
+      let xs = searchByName packageIndex (unPackageName name)
       let emptyIf True _ = []
           emptyIf False zs = zs
           str2 =
             emptyIf
               (null xs)
               [ "Did you mean any of the following?\n"
-              , unlines (("- " ++) . unPackageName . fst <$> xs)
+              , unlines (("- " ++) . Text.unpack . unPackageName . fst <$> xs)
               ]
-      dieWithException verbosity $ WithoutProject (unPackageNameST name) str2
+      dieWithException verbosity $ WithoutProject (unPackageName name) str2
 
   let
     packageSpecifiers :: [PackageSpecifier UnresolvedSourcePackage]
@@ -850,10 +850,10 @@ partitionToKnownTargetsAndHackagePackages verbosity pkgDb elaboratedPlan targetS
       -- report incorrect case for known package.
       for_ errs' $ \case
         TargetNotInProject hn ->
-          case searchByName (packageIndex pkgDb) (unPackageNameST hn) of
+          case searchByName (packageIndex pkgDb) (unPackageName hn) of
             [] -> return ()
             xs ->
-              dieWithException verbosity $ UnknownPackage (unPackageNameST hn) (("- " ++) . unPackageName . fst <$> xs)
+              dieWithException verbosity $ UnknownPackage (unPackageName hn) (("- " ++) . Text.unpack . unPackageName . fst <$> xs)
         _ -> return ()
 
       unless (null errs') $ reportBuildTargetProblems verbosity errs'
@@ -928,10 +928,10 @@ prepareExeInstall
             . storePackageInstallDirs' storeDirLayout compiler
 
         mkExeName :: UnqualComponentName -> FilePath
-        mkExeName exe = unUnqualComponentName exe <.> exeExtension platform
+        mkExeName exe = Text.unpack (unUnqualComponentName exe) <.> exeExtension platform
 
         mkFinalExeName :: UnqualComponentName -> FilePath
-        mkFinalExeName exe = prefix <> unUnqualComponentName exe <> suffix <.> exeExtension platform
+        mkFinalExeName exe = prefix <> Text.unpack (unUnqualComponentName exe) <> suffix <.> exeExtension platform
         installdirUnknown =
           "installdir is not defined. Set it in your cabal config file "
             ++ "or use --installdir=<path>. Using default installdir: "
@@ -1038,7 +1038,7 @@ installLibraries
 -- but the particular package users will always expect to be in scope without specific installation
 -- is base, so that they can access prelude, regardless of if they specifically asked for it.
 globalPackages :: [PackageName]
-globalPackages = mkPackageName <$> ["base"]
+globalPackages = mkPackageName . Text.pack <$> ["base"]
 
 warnIfNoExes :: Verbosity -> ProjectBuildContext -> IO ()
 warnIfNoExes verbosity buildCtx =

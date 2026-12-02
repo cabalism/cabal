@@ -32,7 +32,7 @@ dummyFlags :: InitFlags
 dummyFlags =
   emptyFlags
     { noComments = Flag True
-    , packageName = Flag (mkPackageName "QuxPackage")
+    , packageName = Flag (mkPackageName (Text.pack "QuxPackage"))
     , version = Flag (mkVersion [4, 2, 6])
     , cabalVersion = Flag CabalSpecV2_2
     , license = Flag $ SpecLicense $ Left $ SPDX.License $ SPDX.ELicense (SPDX.ELicenseId SPDX.MIT) Nothing
@@ -80,7 +80,7 @@ mkLicense lid = SPDX.License (SPDX.ELicense (SPDX.ELicenseId lid) Nothing)
 
 mangleBaseDep :: a -> (a -> [Dependency]) -> [Dependency]
 mangleBaseDep target f =
-  [ if unPackageNameST x == Text.pack "base"
+  [ if unPackageName x == Text.pack "base"
     then Dependency x anyVersion z
     else dep
   | dep@(Dependency x _ z) <- f target

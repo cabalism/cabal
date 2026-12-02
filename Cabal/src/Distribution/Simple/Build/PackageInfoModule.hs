@@ -22,7 +22,7 @@ import Distribution.Package
   ( PackageName
   , packageName
   , packageVersion
-  , unPackageNameST
+  , unPackageName
   )
 import Distribution.Types.PackageDescription (PackageDescription (..))
 import Distribution.Types.Version (versionNumbers)
@@ -49,7 +49,7 @@ generatePackageInfoModule pkg_descr =
       }
 
 showPkgName :: PackageName -> Text
-showPkgName = Text.map fixchar . unPackageNameST
+showPkgName = Text.map fixchar . unPackageName
 
 fixchar :: Char -> Char
 fixchar '-' = '_'

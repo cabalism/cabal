@@ -56,7 +56,7 @@ import qualified Data.Text as Text
 
 import Distribution.Client.Utils.Assertion ( expensiveAssert )
 import Distribution.Package
-         ( PackageName, unPackageNameST, PackageIdentifier(..)
+         ( PackageName, unPackageName, PackageIdentifier(..)
          , Package(..), packageName, packageVersion )
 import Distribution.Version
          ( VersionRange, withinRange )
@@ -332,7 +332,7 @@ searchByName :: PackageIndex pkg
 searchByName (PackageIndex m) name =
     [ pkgs
     | pkgs@(pname,_) <- Map.toList m
-    , Text.toLower (unPackageNameST pname) == lname ]
+    , Text.toLower (unPackageName pname) == lname ]
   where
     lname = Text.toLower name
 
@@ -353,5 +353,5 @@ searchWithPredicate :: PackageIndex pkg
 searchWithPredicate (PackageIndex m) predicate =
     [ pkgs
     | pkgs@(pname, _) <- Map.toList m
-    , predicate (unPackageNameST pname)
+    , predicate (unPackageName pname)
     ]

@@ -808,7 +808,7 @@ ppExplanation UnnamedInternal =
     ++ " library can have the same name as the package."
 ppExplanation (DuplicateSections duplicateNames) =
   "Duplicate sections: "
-    ++ commaSep (map unUnqualComponentName duplicateNames)
+    ++ commaSep (map (Text.unpack . unUnqualComponentName) duplicateNames)
     ++ ". The name of every library, executable, test suite,"
     ++ " and benchmark section in the package must be unique."
 ppExplanation (IllegalLibraryName pname) =

@@ -223,7 +223,7 @@ qualifyDeps QO{..} (Q pp@(PackagePath ns q) pn) = go
 
     -- Should we qualify this goal with the 'Base' package path?
     qBase :: PN -> Bool
-    qBase dep = qoBaseShim && unPackageNameST dep == Text.pack "base"
+    qBase dep = qoBaseShim && unPackageName dep == Text.pack "base"
 
     -- Should we qualify this goal with the 'Setup' package path?
     qSetup :: Component -> Bool

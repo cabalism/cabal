@@ -36,6 +36,7 @@ module Distribution.Client.TargetSelector
   , defaultDirActions
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
@@ -1868,11 +1869,11 @@ collectKnownComponentInfo pkg =
 
 componentStringName :: PackageName -> ComponentName -> ComponentStringName
 componentStringName pkgname (CLibName LMainLibName) = prettyShow pkgname
-componentStringName _ (CLibName (LSubLibName name)) = unUnqualComponentName name
-componentStringName _ (CFLibName name) = unUnqualComponentName name
-componentStringName _ (CExeName name) = unUnqualComponentName name
-componentStringName _ (CTestName name) = unUnqualComponentName name
-componentStringName _ (CBenchName name) = unUnqualComponentName name
+componentStringName _ (CLibName (LSubLibName name)) = Text.unpack (unUnqualComponentName name)
+componentStringName _ (CFLibName name) = Text.unpack (unUnqualComponentName name)
+componentStringName _ (CExeName name) = Text.unpack (unUnqualComponentName name)
+componentStringName _ (CTestName name) = Text.unpack (unUnqualComponentName name)
+componentStringName _ (CBenchName name) = Text.unpack (unUnqualComponentName name)
 
 componentModules :: Component -> [ModuleName]
 -- I think it's unlikely users will ask to build a requirement
@@ -2501,13 +2502,13 @@ ex1pinfo :: [KnownPackage]
 ex1pinfo =
   [ addComponent (CExeName (mkUnqualComponentName "foo-exe")) [] ["Data.Foo"] $
     KnownPackage {
-      pinfoId          = PackageIdentifier (mkPackageName "foo") (mkVersion [1]),
+      pinfoId          = PackageIdentifier (mkPackageName (Text.pack "foo")) (mkVersion [1]),
       pinfoDirectory   = Just ("/the/foo", "foo"),
       pinfoPackageFile = Just ("/the/foo/foo.cabal", "foo/foo.cabal"),
       pinfoComponents  = []
     }
   , KnownPackage {
-      pinfoId          = PackageIdentifier (mkPackageName "bar") (mkVersion [1]),
+      pinfoId          = PackageIdentifier (mkPackageName (Text.pack "bar")) (mkVersion [1]),
       pinfoDirectory   = Just ("/the/bar", "bar"),
       pinfoPackageFile = Just ("/the/bar/bar.cabal", "bar/bar.cabal"),
       pinfoComponents  = []

@@ -431,7 +431,7 @@ checkPackageDescription
     -- TODO `name` is caught at parse level, remove this test.
     let pn = packageName package_
     checkP
-      (Text.null . unPackageNameST $ pn)
+      (Text.null . unPackageName $ pn)
       (PackageBuildImpossible NoNameField)
     -- TODO `version` is caught at parse level, remove this test.
     checkP
@@ -581,7 +581,7 @@ checkPackageDescription
           (isNoVersion vr)
           ( let dep =
                   [ Dependency
-                      (mkPackageName (prettyShow cmp))
+                      (mkPackageName (Text.pack (prettyShow cmp)))
                       vr
                       mainLibSet
                   ]
@@ -846,7 +846,7 @@ checkCabalFile pn = do
     bomUtf8 = BS.pack [0xef, 0xbb, 0xbf] -- U+FEFF encoded as UTF8
     noMatch :: FilePath -> Maybe PackageCheck
     noMatch wd =
-      let expd = unPackageName pn <.> "cabal"
+      let expd = Text.unpack (unPackageName pn) <.> "cabal"
        in if takeFileName wd /= expd
             then Just (PackageDistInexcusable $ NotPackageName wd expd)
             else Nothing

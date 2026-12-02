@@ -221,7 +221,7 @@ haddockProjectAction flags _extraArgs globalFlags = do
         for pkgs $
           \case
             Left package | localStyle -> do
-              let packageName = unPackageName (pkgName $ sourcePackageId package)
+              let packageName = Text.unpack (unPackageName (pkgName $ sourcePackageId package))
                   destDir = outputDir </> packageName
               fmap catMaybes $ for (haddockInterfaces package) $ \interfacePath -> do
                 let docDir = takeDirectory interfacePath
@@ -257,7 +257,7 @@ haddockProjectAction flags _extraArgs globalFlags = do
                       copyDirectoryRecursive verbosity docDir destDir
                       let infos :: [(String, FilePath, Visibility)]
                           infos =
-                            (unPackageName packageName, interfacePath, Visible)
+                            (Text.unpack (unPackageName packageName), interfacePath, Visible)
                               : [ (sublibDirPath, sublibInterfacePath, Visible)
                                 | lib <- subLibraries pkg_descr
                                 , let sublibDirPath = haddockLibraryDirPath ForDevelopment pkg_descr lib

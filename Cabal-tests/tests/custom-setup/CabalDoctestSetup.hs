@@ -558,7 +558,7 @@ generateBuildModule testSuiteName flags pkg lbi = do
 
     mbLibraryName :: Library -> Name
 #if MIN_VERSION_Cabal(3,0,0)
-    mbLibraryName = NameLib . fmap unUnqualComponentName . libraryNameString . libName
+    mbLibraryName = NameLib . fmap (Text.unpack . unUnqualComponentName) . libraryNameString . libName
 #elif MIN_VERSION_Cabal(2,0,0)
     -- Cabal-2.0 introduced internal libraries, which are named.
     mbLibraryName = NameLib . fmap unUnqualComponentName . libName
@@ -570,7 +570,7 @@ generateBuildModule testSuiteName flags pkg lbi = do
 
     executableName :: Executable -> String
 #if MIN_VERSION_Cabal(2,0,0)
-    executableName = unUnqualComponentName . exeName
+    executableName = Text.unpack . unUnqualComponentName . exeName
 #else
     executableName = exeName
 #endif

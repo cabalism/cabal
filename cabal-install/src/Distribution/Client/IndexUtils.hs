@@ -46,6 +46,7 @@ module Distribution.Client.IndexUtils
   , PreferredVersionsParseError (..)
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
@@ -72,7 +73,6 @@ import Distribution.Package
   , PackageId
   , PackageIdentifier (..)
   , mkPackageName
-  , mkPackageNameST
   , packageName
   , packageVersion
   )
@@ -661,7 +661,7 @@ extractPkg verbosity entry blockNo = case Tar.entryContent entry of
           [pkgname, vers, _] -> case simpleParsec vers of
             Just ver -> Just . return $ Just (NormalPackage pkgid descr content blockNo)
               where
-                pkgid = PackageIdentifier (mkPackageName pkgname) ver
+                pkgid = PackageIdentifier (mkPackageName (Text.pack pkgname)) ver
                 parsed = parseGenericPackageDescriptionMaybe (BS.toStrict content)
                 descr = case parsed of
                   Just d -> d
@@ -1464,7 +1464,7 @@ read00IndexCacheEntry = \line ->
   where
     parseName str
       | BSS.all (\c -> isAlphaNum c || c == '-') str =
-          Just (mkPackageNameST (Text.decodeUtf8 str))
+          Just (mkPackageName (Text.decodeUtf8 str))
       | otherwise = Nothing
 
     parseVer str vs =

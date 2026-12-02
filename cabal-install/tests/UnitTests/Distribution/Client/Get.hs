@@ -51,7 +51,7 @@ verbosity :: Verbosity
 verbosity = Verbosity.mkVerbosity Verbosity.defaultVerbosityHandles Verbosity.silent -- for debugging try verbose
 
 pkgidfoo :: PackageId
-pkgidfoo = PackageIdentifier (mkPackageName "foo") (mkVersion [1, 0])
+pkgidfoo = PackageIdentifier (mkPackageName (T.pack "foo")) (mkVersion [1, 0])
 
 -- ------------------------------------------------------------
 
@@ -244,7 +244,7 @@ testNetworkGitClone =
       [(mkpkgid "zlib3", [repo3])]
     assertFileContains (tmpdir </> "zlib3/zlib.cabal") ["version:", "0.5.0.0"]
   where
-    mkpkgid nm = PackageIdentifier (mkPackageName nm) (mkVersion [])
+    mkpkgid nm = PackageIdentifier (mkPackageName (T.pack nm)) (mkVersion [])
 
 -- ------------------------------------------------------------
 

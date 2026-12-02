@@ -69,6 +69,7 @@ module Distribution.Simple.LocalBuildInfo
   , substPathTemplate
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Compat.Prelude
 import Prelude ()
 
@@ -125,12 +126,12 @@ componentBuildDir lbi clbi =
             else prettyShow (componentUnitId clbi)
         CLibName (LSubLibName s) ->
           if prettyShow (componentUnitId clbi) == prettyShow (componentComponentId clbi)
-            then unUnqualComponentName s
+            then Text.unpack (unUnqualComponentName s)
             else prettyShow (componentUnitId clbi)
-        CFLibName s -> unUnqualComponentName s
-        CExeName s -> unUnqualComponentName s
-        CTestName s -> unUnqualComponentName s
-        CBenchName s -> unUnqualComponentName s
+        CFLibName s -> Text.unpack (unUnqualComponentName s)
+        CExeName s -> Text.unpack (unUnqualComponentName s)
+        CTestName s -> Text.unpack (unUnqualComponentName s)
+        CBenchName s -> Text.unpack (unUnqualComponentName s)
 
 -- | Interpret a symbolic path with respect to the working directory
 -- stored in 'LocalBuildInfo'.

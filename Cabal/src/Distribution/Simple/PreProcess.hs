@@ -636,7 +636,7 @@ ppHsc2hs bi lbi clbi =
     -- OS X (its ld is a tad stricter than gnu ld). Thus we remove the
     -- ldOptions for GHC's rts package:
     hackRtsPackage index =
-      case PackageIndex.lookupPackageName index (mkPackageName "rts") of
+      case PackageIndex.lookupPackageName index (mkPackageName (T.pack "rts")) of
         [(_, [rts])] ->
           PackageIndex.insert rts{Installed.ldOptions = []} index
         _ -> error "No (or multiple) ghc rts package is registered!!"
@@ -899,7 +899,7 @@ preprocessExtras verbosity comp lbi = case comp of
     component_dirs = component_names (localPkgDescr lbi)
     -- TODO: libify me
     component_names pkg_descr =
-      fmap unUnqualComponentNameST $
+      fmap unUnqualComponentName $
         mapMaybe (libraryNameString . libName) (subLibraries pkg_descr)
           ++ map exeName (executables pkg_descr)
           ++ map testName (testSuites pkg_descr)

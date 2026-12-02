@@ -270,5 +270,5 @@ _removeGR = trav go
    dummy =
        DependencyGoal $
        DependencyReason
-           (Q (PackagePath DefaultNamespace QualToplevel) (mkPackageNameST $ Text.singleton '$'))
+           (Q (PackagePath DefaultNamespace QualToplevel) (mkPackageName $ Text.singleton '$'))
            M.empty S.empty

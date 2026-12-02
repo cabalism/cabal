@@ -633,7 +633,7 @@ exAvSrcPkg ex =
               { C.otherExtensions = exts
               , C.defaultLanguage = mlang
               , C.buildToolDepends =
-                  [ C.ExeDependency (C.mkPackageNameST p) (C.mkUnqualComponentNameText e) vr
+                  [ C.ExeDependency (C.mkPackageName p) (C.mkUnqualComponentNameText e) vr
                   | (p, e, vr) <- buildTools
                   ]
               , C.buildTools =
@@ -654,7 +654,7 @@ exAvSrcPkg ex =
             }
 
     mkDirect :: (ExamplePkgName, C.LibraryName, C.VersionRange) -> C.Dependency
-    mkDirect (dep, name, vr) = C.Dependency (C.mkPackageNameST dep) vr (NonEmptySet.singleton name)
+    mkDirect (dep, name, vr) = C.Dependency (C.mkPackageName dep) vr (NonEmptySet.singleton name)
 
     mkFlagged
       :: forall a
@@ -754,7 +754,7 @@ mkDefaultFlag flag =
 exAvPkgId :: ExampleAvailable -> C.PackageIdentifier
 exAvPkgId ex =
   C.PackageIdentifier
-    { pkgName = C.mkPackageNameST (exAvName ex)
+    { pkgName = C.mkPackageName (exAvName ex)
     , pkgVersion = C.mkVersion [exAvVersion ex]
     }
 
@@ -769,7 +769,7 @@ exInstInfo ex =
 exInstPkgId :: ExampleInstalled -> C.PackageIdentifier
 exInstPkgId ex =
   C.PackageIdentifier
-    { pkgName = C.mkPackageNameST (exInstName ex)
+    { pkgName = C.mkPackageName (exInstName ex)
     , pkgVersion = C.mkVersion [exInstVersion ex]
     }
 
@@ -850,12 +850,12 @@ exResolve
             fmap
               ( \p ->
                   PackageConstraint
-                    (scopeToplevel (C.mkPackageNameST p))
+                    (scopeToplevel (C.mkPackageName p))
                     (PackagePropertyStanzas [TestStanzas])
               )
               (exDbPkgs db)
         | otherwise = []
-      targets' = fmap (\p -> NamedPackage (C.mkPackageNameST p) []) targets
+      targets' = fmap (\p -> NamedPackage (C.mkPackageName p) []) targets
       params =
         addConstraints (fmap toConstraint constraints)
           $ addConstraints (fmap toLpc enableTests)
@@ -887,8 +887,8 @@ exResolve
       toConstraint (ExStanzaConstraint scope stanzas) =
         toLpc $ PackageConstraint scope (PackagePropertyStanzas stanzas)
 
-      toPref (ExPkgPref n v) = PackageVersionPreference (C.mkPackageNameST n) v
-      toPref (ExStanzaPref n stanzas) = PackageStanzasPreference (C.mkPackageNameST n) stanzas
+      toPref (ExPkgPref n v) = PackageVersionPreference (C.mkPackageName n) v
+      toPref (ExStanzaPref n stanzas) = PackageStanzasPreference (C.mkPackageName n) stanzas
 
 extractInstallPlan
   :: CI.SolverInstallPlan.SolverInstallPlan
@@ -902,7 +902,7 @@ extractInstallPlan = mapMaybe confPkg . CI.SolverInstallPlan.toList
     srcPkg :: SolverPackage UnresolvedPkgLoc -> Maybe (Text, Int)
     srcPkg cpkg =
       let C.PackageIdentifier pn ver = C.packageId (solverPkgSource cpkg)
-       in (C.unPackageNameST pn,) <$> safeHead (C.versionNumbers ver)
+       in (C.unPackageName pn,) <$> safeHead (C.versionNumbers ver)
 
 {-------------------------------------------------------------------------------
   Auxiliary

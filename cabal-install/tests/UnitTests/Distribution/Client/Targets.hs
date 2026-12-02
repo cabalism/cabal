@@ -2,6 +2,7 @@ module UnitTests.Distribution.Client.Targets
   ( tests
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Targets
   ( UserConstraint (..)
   , UserConstraintScope (..)
@@ -107,7 +108,7 @@ exampleConstraints =
     --                   (PackagePropertyStanzas [TestStanzas]))
   ]
   where
-    pn = mkPackageName
+    pn = mkPackageName . Text.pack
     fn = mkFlagName
 
 readUserConstraintTest :: String -> UserConstraint -> Assertion

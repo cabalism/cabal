@@ -98,7 +98,7 @@ instance Parsec MungedPackageName where
 -- >>> decodeCompatPackageName "z-servant-z-lackey"
 -- MungedPackageName (PackageName "servant") (LSubLibName (UnqualComponentName "lackey"))
 decodeCompatPackageName :: PackageName -> MungedPackageName
-decodeCompatPackageName = decodeCompatPackageName' . unPackageNameST
+decodeCompatPackageName = decodeCompatPackageName' . unPackageName
 
 -- | Intended for internal use only
 --
@@ -108,23 +108,23 @@ decodeCompatPackageName = decodeCompatPackageName' . unPackageNameST
 -- This is used in @cabal-install@ in the Solver.
 -- May become obsolete as solver moves to per-component solving.
 encodeCompatPackageName :: MungedPackageName -> PackageName
-encodeCompatPackageName = mkPackageNameST . encodeCompatPackageName'
+encodeCompatPackageName = mkPackageName . encodeCompatPackageName'
 
 decodeCompatPackageName' :: Text -> MungedPackageName
 decodeCompatPackageName' m =
   case Text.unpack m of
     'z' : '-' : rest
       | Right [pn, cn] <- explicitEitherParsec parseZDashCode rest ->
-          MungedPackageName (mkPackageNameST pn) (LSubLibName (mkUnqualComponentNameText cn))
-    _ -> MungedPackageName (mkPackageNameST m) LMainLibName
+          MungedPackageName (mkPackageName pn) (LSubLibName (mkUnqualComponentNameText cn))
+    _ -> MungedPackageName (mkPackageName m) LMainLibName
 
 encodeCompatPackageName' :: MungedPackageName -> Text
-encodeCompatPackageName' (MungedPackageName pn LMainLibName) = unPackageNameST pn
+encodeCompatPackageName' (MungedPackageName pn LMainLibName) = unPackageName pn
 encodeCompatPackageName' (MungedPackageName pn (LSubLibName uqn)) =
   Text.pack "z-"
-    <> zdashcode (unPackageNameST pn)
+    <> zdashcode (unPackageName pn)
     <> Text.pack "-z-"
-    <> zdashcode (unUnqualComponentNameST uqn)
+    <> zdashcode (unUnqualComponentName uqn)
 
 zdashcode :: Text -> Text
 zdashcode s = go (Text.unpack s) (Nothing :: Maybe Int) []

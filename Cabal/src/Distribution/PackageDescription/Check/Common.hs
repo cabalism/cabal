@@ -127,7 +127,7 @@ checkPVP
   -> CheckM m ()
 checkPVP p ckf ds = do
   let ods = filter p ds
-  mapM_ (tellP . ckf . unPackageNameST . depPkgName) ods
+  mapM_ (tellP . ckf . unPackageName . depPkgName) ods
 
 -- PVP dependency check for a list of dependencies. Some code duplication
 -- is sadly needed to provide more ergonimic error messages.
@@ -145,7 +145,7 @@ checkPVPs p cf ds
   | otherwise = tellP (cf ns)
   where
     ods = filter p ds
-    ns = map (unPackageNameST . depPkgName) ods
+    ns = map (unPackageName . depPkgName) ods
 
 checkDependencyVersionRange :: (VersionRange -> Bool) -> Dependency -> Bool
 checkDependencyVersionRange p (Dependency _ ver _) = p ver

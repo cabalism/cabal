@@ -509,11 +509,11 @@ pkgComponentInfo pkg =
 componentStringName :: Package pkg => pkg -> ComponentName -> ComponentStringName
 componentStringName pkg = \case
   CLibName LMainLibName -> Text.pack $ prettyShow (packageName pkg)
-  CLibName (LSubLibName name) -> unUnqualComponentNameST name
-  CFLibName name -> unUnqualComponentNameST name
-  CExeName name -> unUnqualComponentNameST name
-  CTestName name -> unUnqualComponentNameST name
-  CBenchName name -> unUnqualComponentNameST name
+  CLibName (LSubLibName name) -> unUnqualComponentName name
+  CFLibName name -> unUnqualComponentName name
+  CExeName name -> unUnqualComponentName name
+  CTestName name -> unUnqualComponentName name
+  CBenchName name -> unUnqualComponentName name
 
 componentModules :: Component -> [ModuleName]
 -- TODO: Use of 'explicitLibModules' here is a bit wrong:

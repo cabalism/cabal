@@ -12,6 +12,7 @@ module Distribution.Types.LibraryName
   , parsecLibraryNameComponent
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Compat.Prelude
 import Prelude ()
 
@@ -49,7 +50,7 @@ prettyLibraryNames package libraries =
   let doc = pretty package
 
       prettyComponent LMainLibName = pretty package
-      prettyComponent (LSubLibName component) = Disp.text $ unUnqualComponentName component
+      prettyComponent (LSubLibName component) = Disp.text . Text.unpack $ unUnqualComponentName component
 
       prettyComponents = commaSep $ prettyComponent <$> NEL.toList libraries
    in case libraries of

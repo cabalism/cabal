@@ -2,6 +2,7 @@
 
 module UnitTests.Distribution.Client.InstallPlan (tests) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 
 import Distribution.Client.InstallPlan (GenericInstallPlan, IsGraph)
@@ -214,7 +215,7 @@ arbitraryTestInstallPlan = do
     mkUnitIdV = mkUnitId . show
     mkPkgId v =
       PackageIdentifier
-        (mkPackageName ("pkg" ++ show v))
+        (mkPackageName (Text.pack ("pkg" ++ show v)))
         (mkVersion [1])
 
 -- | Generate a random 'InstallPlan' following the structure of an existing

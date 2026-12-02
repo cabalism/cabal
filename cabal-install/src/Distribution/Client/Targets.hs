@@ -51,7 +51,6 @@ import Distribution.Package
   , mkPackageName
   , packageName
   , unPackageName
-  , unPackageNameST
   )
 
 import Distribution.Solver.Types.OptionalStanza
@@ -570,16 +569,16 @@ indexPackageNameEnv :: PackageIndex pkg -> PackageNameEnv
 indexPackageNameEnv pkgIndex = PackageNameEnv pkgNameLookup
   where
     pkgNameLookup pname =
-      map fst (PackageIndex.searchByName pkgIndex $ unPackageNameST pname)
+      map fst (PackageIndex.searchByName pkgIndex $ unPackageName pname)
 
 extraPackageNameEnv :: [PackageName] -> PackageNameEnv
 extraPackageNameEnv names = PackageNameEnv pkgNameLookup
   where
     pkgNameLookup pname =
       [ pname'
-      | let lname = Text.toLower (unPackageNameST pname)
+      | let lname = Text.toLower (unPackageName pname)
       , pname' <- names
-      , Text.toLower (unPackageNameST pname') == lname
+      , Text.toLower (unPackageName pname') == lname
       ]
 
 -- ------------------------------------------------------------
@@ -691,9 +690,9 @@ instance Parsec UserConstraint where
         where
           withDot :: PackageName -> m UserConstraintScope
           withDot pn
-            | pn == mkPackageName "any" = UserAnyQualifier <$> parsec
-            | pn == mkPackageName "setup" = UserAnySetupQualifier <$> parsec
-            | otherwise = P.unexpected $ "constraint scope: " ++ unPackageName pn
+            | pn == mkPackageName (Text.pack "any") = UserAnyQualifier <$> parsec
+            | pn == mkPackageName (Text.pack "setup") = UserAnySetupQualifier <$> parsec
+            | otherwise = P.unexpected $ "constraint scope: " ++ Text.unpack (unPackageName pn)
 
           withColon :: PackageName -> m UserConstraintScope
           withColon pn =

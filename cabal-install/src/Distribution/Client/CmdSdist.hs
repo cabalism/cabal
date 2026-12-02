@@ -11,6 +11,7 @@ module Distribution.Client.CmdSdist
   , OutputFormat (..)
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
@@ -421,6 +422,6 @@ renderTargetProblem (ComponentsNotAllowed cname) =
     ++ "Only entire packages may be packaged for distribution."
 renderTargetProblem (NonlocalPackageNotAllowed pname) =
   "The package "
-    ++ unPackageName pname
+    ++ Text.unpack (unPackageName pname)
     ++ " cannot be packaged for distribution, because it is not "
     ++ "local to this project."

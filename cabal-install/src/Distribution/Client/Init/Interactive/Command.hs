@@ -42,6 +42,7 @@ module Distribution.Client.Init.Interactive.Command
   , srcDirsPrompt
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude hiding (getLine, last, putStr, putStrLn)
 import Prelude ()
 
@@ -344,7 +345,7 @@ packageNamePrompt srcDb flags = getPackageName flags $ do
 
     inUseMsg pn =
       "The name "
-        ++ unPackageName pn
+        ++ Text.unpack (unPackageName pn)
         ++ " is already in use by another package on Hackage."
 
     promptOtherNameMsg pn = inUseMsg pn ++ " Do you want to choose a different name (y/n)"

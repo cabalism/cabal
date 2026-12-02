@@ -249,8 +249,8 @@ configureCompiler verbosity hcPath conf0 = do
         ghcInternalUnitId <- Map.lookup "ghc-internal Unit Id" ghcInfoMap
         ghcUnitId <- projectUnitId
         pure
-          [ (mkPackageName "ghc", mkUnitId ghcUnitId)
-          , (mkPackageName "ghc-internal", mkUnitId ghcInternalUnitId)
+          [ (mkPackageName (Text.pack "ghc"), mkUnitId ghcUnitId)
+          , (mkPackageName (Text.pack "ghc-internal"), mkUnitId ghcInternalUnitId)
           ]
 
   let comp =
@@ -501,7 +501,7 @@ getInstalledPackages verbosity mbWorkDir packagedbs progdb = do
   return $! hackRtsPackage index
   where
     hackRtsPackage index =
-      case PackageIndex.lookupPackageName index (mkPackageName "rts") of
+      case PackageIndex.lookupPackageName index (mkPackageName (Text.pack "rts")) of
         [(_, [rts])] ->
           PackageIndex.insert rts index
         _ -> index -- No (or multiple) ghc rts package is registered!!
@@ -869,7 +869,7 @@ installExe
   _pkg
   exe = do
     createDirectoryIfMissingVerbose verbosity True binDir
-    let exeName' = unUnqualComponentName $ exeName exe
+    let exeName' = Text.unpack . unUnqualComponentName $ exeName exe
         exeFileName = exeTargetName (hostPlatform lbi) (exeName exe)
         fixedExeBaseName = progprefix ++ exeName' ++ progsuffix
         installBinary dest = do
@@ -932,7 +932,7 @@ installFLib verbosity lbi targetDir builtDir _pkg flib =
             renameFile (tmpDir </> link2) (dstDir </> link2)
       where
         nm :: String
-        nm = unUnqualComponentName $ foreignLibName flib
+        nm = Text.unpack . unUnqualComponentName $ foreignLibName flib
 #endif /* mingw32_HOST_OS */
 
 -- | Install for ghc, .hi, .a, .so, .bytecodelib and, if --with-ghci given, .o

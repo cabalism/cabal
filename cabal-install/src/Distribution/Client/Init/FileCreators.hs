@@ -94,14 +94,14 @@ writeProject (ProjectSettings opts pkgDesc libTarget exeTarget testTarget)
       message opts T.Info "You may want to edit the .cabal file and add a Description field."
 
       when reusedCabal $ do
-        existingCabal <- readFile $ unPackageName (_optPkgName opts) ++ ".cabal"
+        existingCabal <- readFile $ Text.unpack (unPackageName (_optPkgName opts)) ++ ".cabal"
         when (existingCabal /= cabalContents) $
           message opts T.Warning "A .cabal file was found and not updated, if updating is desired please use the '--overwrite' option."
 
       -- clear out last line for presentation.
       T.putStrLn ""
   where
-    pkgName = unPackageNameST $ _optPkgName opts
+    pkgName = unPackageName $ _optPkgName opts
 
 prepareLibTarget
   :: Interactive m
@@ -184,7 +184,7 @@ writeCabalFile opts fields = do
   return (reusedCabal, cabalContents)
   where
     cabalFileName = pkgName ++ ".cabal"
-    pkgName = unPackageName $ _optPkgName opts
+    pkgName = Text.unpack . unPackageName $ _optPkgName opts
 
 -- | Write the LICENSE file.
 --

@@ -36,7 +36,6 @@ import Distribution.Package
   , packageName
   , packageVersion
   , unPackageName
-  , unPackageNameST
   )
 import Distribution.PackageDescription
   ( enabledBuildDepends
@@ -100,7 +99,7 @@ pvpize v =
 showBounds :: Package pkg => Int -> pkg -> String
 showBounds padTo p =
   unwords $
-    padAfter padTo (unPackageName $ packageName p)
+    padAfter padTo (Text.unpack . unPackageName $ packageName p)
       :
       -- TODO: use normaliseVersionRange
       map showInterval (asVersionIntervals $ pvpize $ packageVersion p)
@@ -160,10 +159,10 @@ genBounds verbosity packageDBs repoCtxt comp platform progdb globalFlags freezeF
           globalFlags
           freezeFlags
 
-      let isNeeded = hasElem needBounds . unPackageNameST . packageName
+      let isNeeded = hasElem needBounds . unPackageName . packageName
       let thePkgs = filter isNeeded pkgs
 
-      let padTo = maximum $ map (Text.length . unPackageNameST . packageName) pkgs
+      let padTo = maximum $ map (Text.length . unPackageName . packageName) pkgs
 
       if null thePkgs
         then
@@ -175,7 +174,7 @@ genBounds verbosity packageDBs repoCtxt comp platform progdb globalFlags freezeF
           traverse_ (notice verbosity . (++ ",") . showBounds padTo) thePkgs
 
 depName :: Dependency -> Text
-depName (Dependency pn _ _) = unPackageNameST pn
+depName (Dependency pn _ _) = unPackageName pn
 
 depVersion :: Dependency -> VersionRange
 depVersion (Dependency _ vr _) = vr

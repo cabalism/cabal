@@ -383,17 +383,17 @@ getSourceFiles verbosity mbWorkDir dirs modules = for modules $ \m ->
 exeBuildDir :: LocalBuildInfo -> Executable -> SymbolicPath Pkg (Dir Build)
 exeBuildDir lbi exe = buildDir lbi </> makeRelativePathEx (nm </> nm ++ "-tmp")
   where
-    nm = unUnqualComponentName $ exeName exe
+    nm = Text.unpack . unUnqualComponentName $ exeName exe
 
 -- | The directory where we put build results for a foreign library
 flibBuildDir :: LocalBuildInfo -> ForeignLib -> SymbolicPath Pkg (Dir Build)
 flibBuildDir lbi flib = buildDir lbi </> makeRelativePathEx (nm </> nm ++ "-tmp")
   where
-    nm = unUnqualComponentName $ foreignLibName flib
+    nm = Text.unpack . unUnqualComponentName $ foreignLibName flib
 
 -- | The name of the stub executable associated with a library 'TestSuite'.
 stubName :: TestSuite -> FilePath
-stubName t = unUnqualComponentName (testName t) ++ "Stub"
+stubName t = Text.unpack (unUnqualComponentName (testName t)) ++ "Stub"
 
 -- | The directory where we put build results for a test suite
 testBuildDir :: LocalBuildInfo -> TestSuite -> SymbolicPath Pkg (Dir Build)
@@ -404,14 +404,14 @@ testBuildDir lbi tst =
       TestSuiteLibV09{} ->
         stubName tst </> stubName tst ++ "-tmp"
       _ -> nm </> nm ++ "-tmp"
-    nm = unUnqualComponentName $ testName tst
+    nm = Text.unpack . unUnqualComponentName $ testName tst
 
 -- | The directory where we put build results for a benchmark suite
 benchmarkBuildDir :: LocalBuildInfo -> Benchmark -> SymbolicPath Pkg (Dir Build)
 benchmarkBuildDir lbi bm =
   buildDir lbi </> makeRelativePathEx (nm </> nm ++ "-tmp")
   where
-    nm = unUnqualComponentName $ benchmarkName bm
+    nm = Text.unpack . unUnqualComponentName $ benchmarkName bm
 
 -- ---------------------------------------------------------------------------
 -- Library file names

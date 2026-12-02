@@ -40,7 +40,7 @@ import Text.Printf (printf)
 
 import qualified Data.Map.Strict as Map
 
-import Distribution.Package (PackageName, mkPackageName, mkPackageNameST, unPackageName, unPackageNameST)
+import Distribution.Package (PackageName, mkPackageName, unPackageName)
 import Distribution.Utils.Generic (ordNub)
 
 data Args = Args {
@@ -92,7 +92,7 @@ hackageBenchmarkMain = do
   let -- The maximum length of the heading and package names.
       nameColumnWidth :: Int
       nameColumnWidth =
-          maximum $ map Text.length $ Text.pack "package" : map unPackageNameST pkgs
+          maximum $ map Text.length $ Text.pack "package" : map unPackageName pkgs
 
   -- create cabal runners
   runCabal1 <- runCabal argTimeoutSeconds CabalUnderTest1 argCabal1 argCabal1Flags
@@ -110,7 +110,7 @@ hackageBenchmarkMain = do
     let printTrial msgType result1 result2 time1 time2 =
             putStrLn $
             printf "%-16s %-*s %-14s %-14s %10.3fs %10.3fs"
-                   msgType nameColumnWidth (unPackageNameST pkg)
+                   msgType nameColumnWidth (unPackageName pkg)
                    (show result1) (show result2)
                    (diffTimeToDouble time1) (diffTimeToDouble time2)
 
@@ -123,7 +123,7 @@ hackageBenchmarkMain = do
          if argPrintTrials
          then printTrial "trial (skipping)" r1 r2 t1 t2
          else putStrLn $ printf "%-*s (first run times were too similar)"
-                                nameColumnWidth (unPackageNameST pkg)
+                                nameColumnWidth (unPackageName pkg)
       return Nothing
     else do
       when argPrintTrials $ printTrial "trial" r1 r2 t1 t2
@@ -149,11 +149,11 @@ hackageBenchmarkMain = do
           || isSignificantTimeDifference argPValue ts1 ts2
       then putStrLn $
            printf "%-*s %-14s %-14s %10.3fs %10.3fs %10.3fs %10.3fs %10.3f"
-                  nameColumnWidth (unPackageNameST pkg)
+                  nameColumnWidth (unPackageName pkg)
                   (show result1) (show result2) mean1 mean2 stddev1 stddev2 speedup
       else when (argPrintTrials || argPrintSkippedPackages) $
            putStrLn $
-           printf "%-*s (not significant, speedup = %10.3f)" nameColumnWidth (unPackageNameST pkg) speedup
+           printf "%-*s (not significant, speedup = %10.3f)" nameColumnWidth (unPackageName pkg) speedup
 
       -- return speedup value
       return (Just speedup)
@@ -189,7 +189,7 @@ hackageBenchmarkMain = do
           then do
             putStrLn $ "Obtaining the package list (using " ++ argCabal1 ++ ") ..."
             list <- readProcess argCabal1 ["list", "--simple-output"] ""
-            return $ ordNub ([mkPackageName n | n : _ <- words <$> lines list])
+            return $ ordNub ([mkPackageName (Text.pack n) | n : _ <- words <$> lines list])
           else do
             putStrLn "Using given package list ..."
             return argPackages
@@ -249,7 +249,7 @@ runCabal timeoutSeconds cabalUnderTest cabal flags = do
                 -- executables.
               , "--lib"
 
-              , unPackageName pkg
+              , Text.unpack (unPackageName pkg)
 
               , "--dry-run"
 
@@ -392,7 +392,7 @@ argParser = do
         <> value []
         <> metavar "FLAGS"
         <> help "Extra flags for the second cabal executable")
-  argPackages <- option (map mkPackageNameST . Text.words <$> str)
+  argPackages <- option (map mkPackageName . Text.words <$> str)
          ( long "packages"
         <> value []
         <> metavar "PACKAGES"

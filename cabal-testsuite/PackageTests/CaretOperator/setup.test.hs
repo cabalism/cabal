@@ -1,6 +1,7 @@
 import Test.Cabal.Prelude
 
 import Control.Monad
+import qualified Data.Text as Text
 import Distribution.Version
 import Distribution.Simple.LocalBuildInfo
 import Distribution.Package
@@ -24,7 +25,7 @@ main = setupTest $ do
         bi = libBuildInfo gotLib
     assertEqual "defaultLanguage" (Just Haskell2010) (defaultLanguage bi)
     forM_ (targetBuildDepends bi) $ \(Dependency pn vr _) ->
-        when (pn == mkPackageName "pretty") $
+        when (pn == mkPackageName (Text.pack "pretty")) $
             assertEqual "targetBuildDepends/pretty"
                          vr (majorBoundVersion (mkVersion [1,1,1,0]))
     assertEqual "hsSourceDirs" [sameDirectory] (hsSourceDirs bi)

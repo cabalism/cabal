@@ -170,7 +170,7 @@ renderBoundsResult verbosity (GenBoundsResult pid tgt bounds) =
     Just pkgBounds -> do
       notice verbosity $
         "For component " ++ prettyShow (pkgName pid) ++ ":" ++ Text.unpack (showComponentTarget pid tgt) ++ ":"
-      let padTo = maximum $ map (Text.length . unPackageNameST . packageName) pkgBounds
+      let padTo = maximum $ map (Text.length . unPackageName . packageName) pkgBounds
       traverse_ (notice verbosity . (++ ",") . showBounds padTo) pkgBounds
 
 -- | Process a single BuildInfo to identify and report missing upper bounds

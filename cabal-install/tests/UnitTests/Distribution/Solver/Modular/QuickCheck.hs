@@ -497,7 +497,7 @@ arbitraryFlagName = Text.singleton <$> elements ['A' .. 'E']
 arbitraryConstraint :: [(PN, PV)] -> Gen ExConstraint
 arbitraryConstraint pkgs = do
   (PN pn, v) <- elements pkgs
-  let anyQualifier = ScopeAnyQualifier (mkPackageNameST pn)
+  let anyQualifier = ScopeAnyQualifier (mkPackageName pn)
   oneof
     [ ExVersionConstraint anyQualifier <$> arbitraryVersionRange v
     , ExStanzaConstraint anyQualifier <$> sublistOf [TestStanzas, BenchStanzas]

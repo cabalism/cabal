@@ -3,7 +3,7 @@ module Distribution.Solver.Modular.Package
   , Loc(..)
   , PackageId
   , PackageIdentifier(..)
-  , PackageName, mkPackageNameST, unPackageName, unPackageNameST
+  , PackageName, mkPackageName, unPackageName
   , PkgconfigName, mkPkgconfigNameText, unPkgconfigName
   , PI(..)
   , PN
@@ -18,6 +18,7 @@ module Distribution.Solver.Modular.Package
   , unPN
   ) where
 
+import qualified Data.Text as Text
 import Prelude ()
 import Distribution.Solver.Compat.Prelude
 
@@ -32,7 +33,7 @@ type PN = PackageName
 
 -- | Unpacking a package name.
 unPN :: PN -> String
-unPN = unPackageName
+unPN = Text.unpack . unPackageName
 
 -- | Package version. A package name plus a version number.
 type PV = PackageId

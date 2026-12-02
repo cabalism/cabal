@@ -3,6 +3,7 @@
 
 module Distribution.Simple.GHC.Build.Utils where
 
+import qualified Data.Text as Text
 import Distribution.Compat.Prelude
 import Prelude ()
 
@@ -173,7 +174,7 @@ flibTargetName lbi flib =
     (_any, ForeignLibTypeUnknown) -> cabalBug "unknown foreign lib type"
   where
     nm :: String
-    nm = unUnqualComponentName $ foreignLibName flib
+    nm = Text.unpack . unUnqualComponentName $ foreignLibName flib
 
     os :: OS
     Platform _ os = hostPlatform lbi
@@ -217,12 +218,12 @@ flibBuildName lbi flib
     Platform _ os = hostPlatform lbi
 
     nm :: String
-    nm = unUnqualComponentName $ foreignLibName flib
+    nm = Text.unpack . unUnqualComponentName $ foreignLibName flib
 
 -- | Gets the target name (name of actual executable file) from the name of an
 -- executable-like component ('Executable', 'TestSuite', 'Benchmark').
 exeTargetName :: Platform -> UnqualComponentName -> String
-exeTargetName platform name = unUnqualComponentName name `withExt` exeExtension platform
+exeTargetName platform name = Text.unpack (unUnqualComponentName name) `withExt` exeExtension platform
   where
     withExt :: FilePath -> String -> FilePath
     withExt fp ext = fp <.> if takeExtension fp /= ('.' : ext) then ext else ""

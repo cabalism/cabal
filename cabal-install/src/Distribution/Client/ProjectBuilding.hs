@@ -37,6 +37,7 @@ module Distribution.Client.ProjectBuilding
   , BuildFailureReason (..)
   ) where
 
+import qualified Data.Text as Text
 import Distribution.Client.Compat.Prelude
 import Prelude ()
 
@@ -459,7 +460,7 @@ rebuildTargets
           makeError :: PackageName -> Version -> String
           makeError n v =
             "--offline was specified, hence refusing to download the package: "
-              ++ unPackageName n
+              ++ Text.unpack (unPackageName n)
               ++ " version "
               ++ Disp.render (pretty v)
 

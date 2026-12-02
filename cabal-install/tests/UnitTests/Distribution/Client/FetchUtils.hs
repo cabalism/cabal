@@ -5,6 +5,7 @@ where
 
 import Control.Concurrent (threadDelay)
 import Control.Exception
+import qualified Data.Text as Text
 import Data.Time.Clock (NominalDiffTime, UTCTime, diffUTCTime, getCurrentTime)
 import Distribution.Client.FetchUtils
 import Distribution.Client.GlobalFlags (RepoContext (..))
@@ -171,7 +172,7 @@ assertFaster start delta = do
   assertBool ("took longer than " ++ show delta) (diffUTCTime t start < delta)
 
 mkPkgId :: String -> PackageIdentifier
-mkPkgId name = PackageIdentifier (mkPackageName name) (mkVersion [1, 0])
+mkPkgId name = PackageIdentifier (mkPackageName (Text.pack name)) (mkVersion [1, 0])
 
 -- | Provide a repo and a repo context with the given GET handler.
 withFakeRepoCtxt
