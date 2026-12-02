@@ -48,7 +48,8 @@ data Comment ann = Comment !ByteString !ann
 
 -- | Hold a list of comments along side some annotation.
 --
---   @since 3.18.2
+--   @since 3.20
+--   Note that this API is considered unstable and is subject to change until Cabal Exactprint is fully implemented.
 data WithComments ann = WithComments
   { priorComments :: ![Comment ann]
   , followingComments :: ![Comment ann]

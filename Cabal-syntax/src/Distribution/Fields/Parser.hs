@@ -550,13 +550,15 @@ readFields = Bi.second ((map . fmap) unComments . fromRight mempty) . readFields
 readFields' :: B8.ByteString -> Either ParseError ([Field Position], [LexWarning])
 readFields' = (Bi.second . Bi.first) ((map . fmap) unComments . fromRight mempty) . readFieldsConcrete'
 
--- | @since 3.18.2
+-- | @since 3.20
 --   Read fields or comments from 'ByteString' with concrete annotation.
+--   Note that this API is considered unstable and is subject to change until Cabal Exactprint is fully implemented.
 readFieldsConcrete :: B8.ByteString -> Either ParseError (Either [Comment Position] [Field (WithComments Position)])
 readFieldsConcrete = fmap fst . readFieldsConcrete'
 
--- | @since 3.18.2
+-- | @since 3.20
 --   Read fields or comments from 'ByteString' with concrete annotation with lexer warnings.
+--   Note that this API is considered unstable and is subject to change until Cabal Exactprint is fully implemented.
 readFieldsConcrete'
   :: B8.ByteString
   -> Either
