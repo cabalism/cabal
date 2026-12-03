@@ -53,6 +53,18 @@ scenarios =
           [v, m] -> skipRanges v m
           _ -> error "skip-ranges takes versions and range-parts"
       }
+  , Scenario
+      { scenarioName = "build-tools"
+      , scenarioSummary = "solve for packages that each use the same build tools"
+      , scenarioSizes =
+          [ Size "packages" 60 "packages that use the build tools"
+          , Size "tools" 3 "build tools that each of those packages uses"
+          , Size "deps" 30 "libraries that each build tool depends on"
+          ]
+      , scenarioTest = \case
+          [n, t, d] -> buildTools n t d
+          _ -> error "build-tools takes packages, tools and deps"
+      }
   ]
 
 -- | Package @a@ has @v@ versions. Every version has @d@ dependencies that are
@@ -113,3 +125,36 @@ skipRanges v m =
     -- (i + m).
     xRanges :: Int -> [ExampleDependency]
     xRanges i = [ExRange "x" (i + j) (i + j + m + 2) | j <- [1 .. m]]
+
+-- | The target depends on @n@ packages. Each of those uses the same @t@ build
+-- tools and depends on the same @d@ libraries. Each build tool is an
+-- executable that depends on those @d@ libraries too. There is one version of
+-- everything, so the solver never backtracks.
+--
+-- The solver has a separate goal for each use of a build tool by a package,
+-- and under that goal it has a separate goal for each of the tool's
+-- dependencies. So there are about @n * t * d@ goals. All the goals for one
+-- library are linked, so that they get the same version, and the solver
+-- checks the whole group of linked goals each time one joins it.
+buildTools :: Int -> Int -> Int -> SolverTest
+buildTools n t d =
+  mkTest pkgs "build-tools" ["target"] (solverSuccess plan)
+  where
+    plan :: [(String, Int)]
+    plan = [(name, 1) | name <- "target" : map pkgName [1 .. n] ++ map toolName [1 .. t] ++ map libName [1 .. d]]
+
+    pkgs :: ExampleDb
+    pkgs =
+      map Right $
+        [exAv "target" 1 [ExAny (pkgName i) | i <- [1 .. n]]]
+          ++ [exAv (pkgName i) 1 (libDeps ++ [ExBuildToolAny (toolName j) "exe" | j <- [1 .. t]]) | i <- [1 .. n]]
+          ++ [exAvNoLibrary (toolName j) 1 `withExe` exExe "exe" libDeps | j <- [1 .. t]]
+          ++ [exAv (libName k) 1 [] | k <- [1 .. d]]
+
+    libDeps :: [ExampleDependency]
+    libDeps = [ExAny (libName k) | k <- [1 .. d]]
+
+    pkgName, toolName, libName :: Int -> ExamplePkgName
+    pkgName i = "pkg-" ++ show i
+    toolName j = "tool-" ++ show j
+    libName k = "lib-" ++ show k
