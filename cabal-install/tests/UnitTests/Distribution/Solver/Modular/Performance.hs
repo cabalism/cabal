@@ -53,6 +53,16 @@ scenarios =
           [v, m] -> skipRanges v m
           _ -> error "skip-ranges takes versions and range-parts"
       }
+  , Scenario
+      { scenarioName = "chain"
+      , scenarioSummary = "solve for a chain of packages that each depend on the next"
+      , scenarioSizes =
+          [ Size "depth" 2000 "packages in the chain"
+          ]
+      , scenarioTest = \case
+          [n] -> chain n
+          _ -> error "chain takes depth"
+      }
   ]
 
 -- | Package @a@ has @v@ versions. Every version has @d@ dependencies that are
@@ -113,3 +123,28 @@ skipRanges v m =
     -- (i + m).
     xRanges :: Int -> [ExampleDependency]
     xRanges i = [ExRange "x" (i + j) (i + j + m + 2) | j <- [1 .. m]]
+
+-- | The target depends on the first package of a chain of @n@ packages that
+-- each depend on the next. There is one version of everything, so the solver
+-- never backtracks and only ever has one goal to choose from.
+--
+-- After every choice, the solver checks that the package it has just chosen
+-- isn't part of a dependency cycle. To do that it collects every package that
+-- depends on the chosen one, directly or through other packages. For the
+-- package at position @i@ of the chain that is the @i@ packages before it, so
+-- the work is proportional to @n * n@.
+chain :: Int -> SolverTest
+chain n =
+  mkTest pkgs "chain" ["target"] (solverSuccess plan)
+  where
+    plan :: [(String, Int)]
+    plan = [(name, 1) | name <- "target" : map link [1 .. n]]
+
+    pkgs :: ExampleDb
+    pkgs =
+      map Right $
+        [exAv "target" 1 [ExAny (link 1)]]
+          ++ [exAv (link i) 1 [ExAny (link (i + 1)) | i < n] | i <- [1 .. n]]
+
+    link :: Int -> ExamplePkgName
+    link i = "link-" ++ show i
