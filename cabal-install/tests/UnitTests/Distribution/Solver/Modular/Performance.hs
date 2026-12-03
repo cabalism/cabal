@@ -53,6 +53,18 @@ scenarios =
           [v, m] -> skipRanges v m
           _ -> error "skip-ranges takes versions and range-parts"
       }
+  , Scenario
+      { scenarioName = "late-conflict"
+      , scenarioSummary = "fail at the end of a chain of packages that each depend on the next under a flag"
+      , scenarioSizes =
+          [ Size "depth" 8 "packages in the chain"
+          , Size "versions" 2 "versions of each package in the chain"
+          , Size "flags" 1 "flags on each package in the chain, 0 or 1"
+          ]
+      , scenarioTest = \case
+          [n, v, f] -> lateConflict n v (f /= 0)
+          _ -> error "late-conflict takes depth, versions and flags"
+      }
   ]
 
 -- | Package @a@ has @v@ versions. Every version has @d@ dependencies that are
@@ -113,3 +125,47 @@ skipRanges v m =
     -- (i + m).
     xRanges :: Int -> [ExampleDependency]
     xRanges i = [ExRange "x" (i + j) (i + j + m + 2) | j <- [1 .. m]]
+
+-- | The target needs version 2 of @x@ and the first package of a chain of @n@
+-- packages. Each package in the chain has @v@ versions that all depend on the
+-- next package, and every version of the last one needs version 1 of @x@. The
+-- solver chooses @x@ first, so it only finds the conflict when it reaches the
+-- end of the chain.
+--
+-- Without flags, the solver tries the newest version of each package in the
+-- chain and skips the older ones, because they depend on the next package too
+-- and so can't resolve the conflict. The work is proportional to @n * v@.
+--
+-- With flags, each package in the chain has a flag. With the flag on it
+-- depends on the next package and with the flag off it depends on a twin of the
+-- next package that fails the same way. When the solver decides whether to
+-- skip a version, it only looks at dependencies that aren't under a flag, and
+-- it never skips a value of a flag. So it tries every version and both values
+-- of the flag at every step of the chain, and the work is proportional to
+-- @(2 * v) ^ n@.
+lateConflict :: Int -> Int -> Bool -> SolverTest
+lateConflict n v flags =
+  goalOrder [P QualNone "target", P QualNone "x"] $
+    mkTest pkgs "late-conflict" ["target"] anySolverFailure
+  where
+    pkgs :: ExampleDb
+    pkgs =
+      map Right $
+        [exAv "target" 1 [ExFix "x" 2, ExAny (link 1)]]
+          ++ [exAv "x" i [] | i <- [1, 2]]
+          ++ [exAv (name i) j (next i) | i <- [1 .. n], name <- names, j <- [1 .. v]]
+
+    names :: [Int -> ExamplePkgName]
+    names = if flags then [link, twin] else [link]
+
+    next :: Int -> [ExampleDependency]
+    next i
+      | i == n = [ExFix "x" 1]
+      | flags = [exFlagged "f" [ExAny (link (i + 1))] [ExAny (twin (i + 1))]]
+      | otherwise = [ExAny (link (i + 1))]
+
+    link :: Int -> ExamplePkgName
+    link i = "link-" ++ show i
+
+    twin :: Int -> ExamplePkgName
+    twin i = "twin-" ++ show i
