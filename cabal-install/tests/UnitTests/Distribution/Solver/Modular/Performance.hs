@@ -53,6 +53,30 @@ scenarios =
           [v, m] -> skipRanges v m
           _ -> error "skip-ranges takes versions and range-parts"
       }
+  , Scenario
+      { scenarioName = "setup-deps"
+      , scenarioSummary = "solve the same libraries again for the setup script of every package"
+      , scenarioSizes =
+          [ Size "packages" 60 "packages that have a setup script"
+          , Size "deps" 30 "libraries that every package and every setup script depends on"
+          , Size "flags" 0 "flags on each of those libraries"
+          ]
+      , scenarioTest = \case
+          [n, d, f] -> setupDeps n d f
+          _ -> error "setup-deps takes packages, deps and flags"
+      }
+  , Scenario
+      { scenarioName = "independent-goals"
+      , scenarioSummary = "solve the same libraries again for every target, as independent goals"
+      , scenarioSizes =
+          [ Size "targets" 60 "targets that are solved independently"
+          , Size "deps" 30 "libraries that every target depends on"
+          , Size "flags" 0 "flags on each of those libraries"
+          ]
+      , scenarioTest = \case
+          [n, d, f] -> independentTargets n d f
+          _ -> error "independent-goals takes targets, deps and flags"
+      }
   ]
 
 -- | Package @a@ has @v@ versions. Every version has @d@ dependencies that are
@@ -113,3 +137,79 @@ skipRanges v m =
     -- (i + m).
     xRanges :: Int -> [ExampleDependency]
     xRanges i = [ExRange "x" (i + j) (i + j + m + 2) | j <- [1 .. m]]
+
+-- | The target depends on @n@ packages. Each of those has a setup script, and
+-- both the package and its setup script depend on the same @d@ libraries. Each
+-- library has @f@ flags. There is one version of everything, so the solver
+-- never backtracks.
+--
+-- The solver has a separate goal for each dependency of each setup script, as
+-- well as the goal for the library itself, so there are about @n * d@ goals.
+-- The goals for one library are linked, so that they get the same version and
+-- the same flags, but each of them chooses its flags separately.
+setupDeps :: Int -> Int -> Int -> SolverTest
+setupDeps n d f =
+  mkTest pkgs "setup-deps" ["target"] (solverSuccess plan)
+  where
+    plan :: [(String, Int)]
+    plan = [(name, 1) | name <- "target" : map pkgName [1 .. n] ++ sharedLibNames d f]
+
+    pkgs :: ExampleDb
+    pkgs =
+      map Right $
+        [exAv "target" 1 [ExAny (pkgName i) | i <- [1 .. n]]]
+          ++ [exAv (pkgName i) 1 (sharedLibDeps d) `withSetupDeps` sharedLibDeps d | i <- [1 .. n]]
+          ++ sharedLibs d f
+
+    pkgName :: Int -> ExamplePkgName
+    pkgName i = "pkg-" ++ show i
+
+-- | There are @n@ targets that the solver treats as independent goals, as
+-- @--independent-goals@ asks it to. Each of them depends on the same @d@
+-- libraries. Each library has @f@ flags. There is one version of everything,
+-- so the solver never backtracks.
+--
+-- The solver has a separate goal for each dependency of each target, so there
+-- are @n * d@ goals. The goals for one library may choose different versions
+-- and flags. With one version of everything the solver links them all, but
+-- each of them chooses its flags separately.
+independentTargets :: Int -> Int -> Int -> SolverTest
+independentTargets n d f =
+  independentGoals $
+    mkTest pkgs "independent-goals" targets (solverSuccess plan)
+  where
+    plan :: [(String, Int)]
+    plan = [(name, 1) | name <- targets ++ sharedLibNames d f]
+
+    pkgs :: ExampleDb
+    pkgs =
+      map Right $
+        [exAv target 1 (sharedLibDeps d) | target <- targets]
+          ++ sharedLibs d f
+
+    targets :: [ExamplePkgName]
+    targets = ["target-" ++ show i | i <- [1 .. n]]
+
+-- | The libraries @lib-1@ to @lib-d@. Each has the flags @flag-1@ to @flag-f@,
+-- and each flag brings in a dependency of its own when it is on.
+sharedLibs :: Int -> Int -> [ExampleAvailable]
+sharedLibs d f =
+  [exAv (libName k) 1 [exFlagged (flagName j) [ExAny (extraName j)] [] | j <- [1 .. f]] | k <- [1 .. d]]
+    ++ [exAv (extraName j) 1 [] | j <- [1 .. f]]
+
+-- | A dependency on each of the libraries of 'sharedLibs'.
+sharedLibDeps :: Int -> [ExampleDependency]
+sharedLibDeps d = [ExAny (libName k) | k <- [1 .. d]]
+
+-- | The names of the packages of 'sharedLibs'.
+sharedLibNames :: Int -> Int -> [ExamplePkgName]
+sharedLibNames d f = map libName [1 .. d] ++ map extraName [1 .. f]
+
+libName :: Int -> ExamplePkgName
+libName k = "lib-" ++ show k
+
+flagName :: Int -> ExampleFlagName
+flagName j = "flag-" ++ show j
+
+extraName :: Int -> ExamplePkgName
+extraName j = "extra-" ++ show j
