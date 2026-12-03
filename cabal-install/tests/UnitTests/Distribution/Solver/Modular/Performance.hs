@@ -54,6 +54,17 @@ scenarios =
           _ -> error "skip-ranges takes versions and range-parts"
       }
   , Scenario
+      { scenarioName = "wide-target"
+      , scenarioSummary = "solve for many packages that are all goals at the same time"
+      , scenarioSizes =
+          [ Size "packages" 2000 "packages that the target depends on"
+          , Size "deps" 3 "libraries that every package depends on"
+          ]
+      , scenarioTest = \case
+          [n, d] -> wideTarget n d
+          _ -> error "wide-target takes packages and deps"
+      }
+  , Scenario
       { scenarioName = "setup-deps"
       , scenarioSummary = "solve the same libraries again for the setup script of every package"
       , scenarioSizes =
@@ -138,6 +149,30 @@ skipRanges v m =
     xRanges :: Int -> [ExampleDependency]
     xRanges i = [ExRange "x" (i + j) (i + j + m + 2) | j <- [1 .. m]]
 
+-- | The target depends on @n@ packages, and each of those depends on the same
+-- @d@ libraries, as the packages of a large project all depend on @base@.
+-- There is one version of everything, so the solver never backtracks.
+--
+-- Choosing the target leaves the solver with @n@ goals to choose from, and it
+-- settles one of them at each step. At every step it does some work for every
+-- goal that it hasn't settled yet, so the work is proportional to @n * n@.
+wideTarget :: Int -> Int -> SolverTest
+wideTarget n d =
+  mkTest pkgs "wide-target" ["target"] (solverSuccess plan)
+  where
+    plan :: [(String, Int)]
+    plan = [(name, 1) | name <- "target" : map pkgName [1 .. n] ++ sharedLibNames d 0]
+
+    pkgs :: ExampleDb
+    pkgs =
+      map Right $
+        [exAv "target" 1 [ExAny (pkgName i) | i <- [1 .. n]]]
+          ++ [exAv (pkgName i) 1 (sharedLibDeps d) | i <- [1 .. n]]
+          ++ sharedLibs d 0
+
+    pkgName :: Int -> ExamplePkgName
+    pkgName i = "pkg-" ++ show i
+
 -- | The target depends on @n@ packages. Each of those has a setup script, and
 -- both the package and its setup script depend on the same @d@ libraries. Each
 -- library has @f@ flags. There is one version of everything, so the solver
@@ -147,6 +182,10 @@ skipRanges v m =
 -- well as the goal for the library itself, so there are about @n * d@ goals.
 -- The goals for one library are linked, so that they get the same version and
 -- the same flags, but each of them chooses its flags separately.
+--
+-- The solver leaves the dependencies of setup scripts and the choices of flags
+-- until last. So all of those goals wait together, and as in 'wideTarget'
+-- the solver does some work for each of them at every step.
 setupDeps :: Int -> Int -> Int -> SolverTest
 setupDeps n d f =
   mkTest pkgs "setup-deps" ["target"] (solverSuccess plan)
@@ -173,6 +212,11 @@ setupDeps n d f =
 -- are @n * d@ goals. The goals for one library may choose different versions
 -- and flags. With one version of everything the solver links them all, but
 -- each of them chooses its flags separately.
+--
+-- Without flags, the solver settles the @d@ goals of one target before it
+-- moves on to the next. It leaves the choices of flags until last, so with
+-- flags there are @n * d * f@ goals that wait together, and as in
+-- 'wideTarget' the solver does some work for each of them at every step.
 independentTargets :: Int -> Int -> Int -> SolverTest
 independentTargets n d f =
   independentGoals $
