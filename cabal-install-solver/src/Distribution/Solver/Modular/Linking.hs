@@ -339,8 +339,8 @@ linkGroup vs qpn = vsGroups vs IM.! (vsLinks vs ! qpn)
 newLinkGroup :: LinkGroup -> UpdateState ()
 newLinkGroup lg = modify $ \vs ->
     let gid = vsNextGroup vs
-    in vs { vsLinks     = setLinkGroup gid lg (lgMembers lg) (vsLinks vs)
-          , vsGroups    = IM.insert gid lg (vsGroups vs)
+    in vs { vsLinks = setLinkGroup gid lg (lgMembers lg) (vsLinks vs)
+          , vsGroups = IM.insert gid lg (vsGroups vs)
           , vsNextGroup = gid + 1
           }
 
@@ -358,39 +358,31 @@ setLinkGroup gid lg members links =
 mergeLinkGroups :: ConflictSet -> QPN -> QPN -> UpdateState ()
 mergeLinkGroups blame qpn qpn' = do
     vs <- get
-    case (lookupLinkGroup qpn vs, lookupLinkGroup qpn' vs) of
-      (Nothing, Nothing) -> do
-        lg <- lift' $ lgMerge blame (lgSingleton qpn Nothing) (lgSingleton qpn' Nothing)
-        verifyLinkGroup lg
-        newLinkGroup lg
-      (Just (gid, lg), Nothing) -> do
-        lg'' <- lift' $ lgMerge blame lg (lgSingleton qpn' Nothing)
-        extend gid lg'' qpn'
-      (Nothing, Just (gid', lg')) -> do
-        lg'' <- lift' $ lgMerge blame (lgSingleton qpn Nothing) lg'
-        extend gid' lg'' qpn
-      (Just (gid, lg), Just (gid', lg'))
-        -- Both are in the same group already. Its members don't change, so
-        -- there is nothing new to verify.
-        | gid == gid' ->
-            put vs { vsGroups = IM.insert gid lg { lgBlame = CS.union blame (lgBlame lg) } (vsGroups vs) }
-        | otherwise -> do
-            lg'' <- lift' $ lgMerge blame lg lg'
-            verifyLinkGroup lg''
-            let (keep, moved, gone)
-                  | S.size (lgMembers lg) >= S.size (lgMembers lg') = (gid, lgMembers lg', gid')
-                  | otherwise = (gid', lgMembers lg, gid)
-            put vs { vsLinks  = setLinkGroup keep lg'' moved (vsLinks vs)
-                   , vsGroups = IM.insert keep lg'' (IM.delete gone (vsGroups vs))
-                   }
-  where
-    -- Adds one new member to an existing group.
-    extend :: GroupId -> LinkGroup -> QPN -> UpdateState ()
-    extend gid lg new = do
-        verifyLinkGroup lg
-        modify $ \vs -> vs { vsLinks  = M.insert new gid (vsLinks vs)
-                            , vsGroups = IM.insert gid lg (vsGroups vs)
-                            }
+    let a = lookupLinkGroup qpn vs
+        b = lookupLinkGroup qpn' vs
+        lg = maybe (lgSingleton qpn Nothing) snd a
+        lg' = maybe (lgSingleton qpn' Nothing) snd b
+    case (a, b) of
+      -- Both are in the same group already. Its members don't change, so
+      -- there is nothing new to verify.
+      (Just (gid, _), Just (gid', _)) | gid == gid' ->
+        put vs { vsGroups = IM.insert gid lg { lgBlame = CS.union blame (lgBlame lg) } (vsGroups vs) }
+      _ -> do
+        lg'' <- lift' $ lgMerge blame lg lg'
+        verifyLinkGroup lg''
+        -- The group that keeps its identifier, the members to point at it and
+        -- the group that goes away.
+        let (keep, moved, gone) = case (a, b) of
+              (Just (gid, _), Just (gid', _))
+                | S.size (lgMembers lg) >= S.size (lgMembers lg') -> (gid, lgMembers lg', Just gid')
+                | otherwise -> (gid', lgMembers lg, Just gid)
+              (Just (gid, _), Nothing) -> (gid, lgMembers lg', Nothing)
+              (Nothing, Just (gid', _)) -> (gid', lgMembers lg, Nothing)
+              (Nothing, Nothing) -> (vsNextGroup vs, lgMembers lg'', Nothing)
+        put vs { vsLinks = setLinkGroup keep lg'' moved (vsLinks vs)
+               , vsGroups = IM.insert keep lg'' (maybe id IM.delete gone (vsGroups vs))
+               , vsNextGroup = max (vsNextGroup vs) (keep + 1)
+               }
 
 {-------------------------------------------------------------------------------
   Verification
