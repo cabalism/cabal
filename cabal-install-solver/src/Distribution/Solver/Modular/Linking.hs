@@ -13,6 +13,7 @@ import Control.Monad.Reader (Reader, runReader, local, ask)
 import Control.Monad.State (MonadState, StateT, get, put, modify, execStateT)
 import Control.Monad.Trans (lift)
 import Data.Map ((!))
+import qualified Data.IntMap      as IM
 import qualified Data.Map         as M
 import qualified Data.Set         as S
 import qualified Data.Traversable as T
@@ -55,7 +56,14 @@ import Distribution.Types.Flag (unFlagName)
 
 data ValidateState = VS {
       vsIndex    :: Index
-    , vsLinks    :: Map QPN LinkGroup
+
+      -- | The link group of each qualified package name that is in one. The
+      -- groups are kept in 'vsGroups'.
+    , vsLinks    :: Map QPN GroupId
+    , vsGroups   :: IM.IntMap LinkGroup
+
+      -- | The identifier for the next new link group.
+    , vsNextGroup :: GroupId
     , vsFlags    :: FAssignment
     , vsStanzas  :: SAssignment
     , vsQualifyOptions :: QualifyOptions
@@ -124,6 +132,8 @@ validateLinking index = (`runReader` initVS) . go
     initVS = VS {
         vsIndex   = index
       , vsLinks   = M.empty
+      , vsGroups  = IM.empty
+      , vsNextGroup = 0
       , vsFlags   = M.empty
       , vsStanzas = M.empty
       , vsQualifyOptions = defaultQualifyOptions index
@@ -144,7 +154,7 @@ newtype UpdateState a = UpdateState {
 instance MonadState ValidateState UpdateState where
   get    = UpdateState get
   put st = UpdateState $ do
-             expensiveAssert (lgInvariant $ vsLinks st) $ return ()
+             expensiveAssert (lgInvariant (vsLinks st) (vsGroups st)) $ return ()
              put st
 
 lift' :: Either Conflict a -> UpdateState a
@@ -163,26 +173,21 @@ pickPOption qpn (POption i (Just pp'))  deps = pickLink     qpn i pp' deps
 pickConcrete :: QPN -> I -> UpdateState ()
 pickConcrete qpn@(Q pp _) i = do
     vs <- get
-    case M.lookup qpn (vsLinks vs) of
+    case lookupLinkGroup qpn vs of
       -- Package is not yet in a LinkGroup. Create a new singleton link group.
       Nothing -> do
         let lg = lgSingleton qpn (Just $ PI pp i)
-        updateLinkGroup lg
+        verifyLinkGroup lg
+        newLinkGroup lg
 
       -- Package is already in a link group. Since we are picking a concrete
       -- instance here, it must by definition be the canonical package.
-      Just lg ->
-        makeCanonical lg qpn i
+      Just (gid, lg) ->
+        makeCanonical gid lg qpn i
 
 pickLink :: QPN -> I -> PackagePath -> FlaggedDeps QPN -> UpdateState ()
 pickLink qpn@(Q _pp pn) i pp' deps = do
     vs <- get
-
-    -- The package might already be in a link group
-    -- (because one of its reverse dependencies is)
-    let lgSource = case M.lookup qpn (vsLinks vs) of
-                     Nothing -> lgSingleton qpn Nothing
-                     Just lg -> lg
 
     -- Find the link group for the package we are linking to
     --
@@ -191,7 +196,7 @@ pickLink qpn@(Q _pp pn) i pp' deps = do
     -- groups for concrete instances, this link group must exist (and must
     -- in fact already have a canonical member).
     let target   = Q pp' pn
-        lgTarget = vsLinks vs ! target
+        lgTarget = linkGroup vs target
 
     -- Verify here that the member we add is in fact for the same package and
     -- matches the version of the canonical instance. However, violations of
@@ -201,15 +206,15 @@ pickLink qpn@(Q _pp pn) i pp' deps = do
         sanityCheck (Just (PI _ canonI)) = pn == lgPackage lgTarget && i == canonI
     assert (sanityCheck (lgCanon lgTarget)) $ return ()
 
-    -- Merge the two link groups (updateLinkGroup will propagate the change)
-    lgTarget' <- lift' $ lgMerge CS.empty lgSource lgTarget
-    updateLinkGroup lgTarget'
+    -- Merge the two link groups. The package might already be in a link group
+    -- (because one of its reverse dependencies is).
+    mergeLinkGroups CS.empty qpn target
 
     -- Make sure all dependencies are linked as well
     linkDeps target deps
 
-makeCanonical :: LinkGroup -> QPN -> I -> UpdateState ()
-makeCanonical lg qpn@(Q pp _) i =
+makeCanonical :: GroupId -> LinkGroup -> QPN -> I -> UpdateState ()
+makeCanonical gid lg qpn@(Q pp _) i =
     case lgCanon lg of
       -- There is already a canonical member. Fail.
       Just _ ->
@@ -219,7 +224,8 @@ makeCanonical lg qpn@(Q pp _) i =
                  )
       Nothing -> do
         let lg' = lg { lgCanon = Just (PI pp i) }
-        updateLinkGroup lg'
+        verifyLinkGroup lg'
+        modify $ \vs -> vs { vsGroups = IM.insert gid lg' (vsGroups vs) }
 
 -- | Link the dependencies of linked parents.
 --
@@ -245,12 +251,8 @@ linkDeps target = \deps -> do
 
     go1 :: FlaggedDep QPN -> FlaggedDep QPN -> UpdateState ()
     go1 dep rdep = case (dep, rdep) of
-      (Simple (LDep dr1 (Dep (PkgComponent qpn _) _)) _, ~(Simple (LDep dr2 (Dep (PkgComponent qpn' _) _)) _)) -> do
-        vs <- get
-        let lg   = M.findWithDefault (lgSingleton qpn  Nothing) qpn  $ vsLinks vs
-            lg'  = M.findWithDefault (lgSingleton qpn' Nothing) qpn' $ vsLinks vs
-        lg'' <- lift' $ lgMerge ((CS.union `on` dependencyReasonToConflictSet) dr1 dr2) lg lg'
-        updateLinkGroup lg''
+      (Simple (LDep dr1 (Dep (PkgComponent qpn _) _)) _, ~(Simple (LDep dr2 (Dep (PkgComponent qpn' _) _)) _)) ->
+        mergeLinkGroups ((CS.union `on` dependencyReasonToConflictSet) dr1 dr2) qpn qpn'
       (Flagged fn _ t f, ~(Flagged _ _ t' f')) -> do
         vs <- get
         case M.lookup fn (vsFlags vs) of
@@ -299,7 +301,7 @@ linkNewDeps var b = do
     vs <- get
     let qpn@(Q pp pn)           = varPN var
         qdeps                   = vsSaved vs ! qpn
-        lg                      = vsLinks vs ! qpn
+        lg                      = linkGroup vs qpn
         newDeps                 = findNewDeps vs qdeps
         linkedTo                = S.delete pp (lgMembers lg)
     forM_ (S.toList linkedTo) $ \pp' -> linkDeps (Q pp' pn) newDeps
@@ -320,15 +322,75 @@ linkNewDeps var b = do
         (_, Nothing) -> [] -- not yet known
         (_, Just b') -> findNewDeps vs (if b' then t else [])
 
-updateLinkGroup :: LinkGroup -> UpdateState ()
-updateLinkGroup lg = do
-    verifyLinkGroup lg
-    modify $ \vs -> vs {
-        vsLinks =           M.fromList (map aux (S.toList (lgMembers lg)))
-                  `M.union` vsLinks vs
-      }
+-- | Identifies a link group in 'vsGroups'.
+type GroupId = Int
+
+-- | The link group of a qualified package name, if it is in one.
+lookupLinkGroup :: QPN -> ValidateState -> Maybe (GroupId, LinkGroup)
+lookupLinkGroup qpn vs = do
+    gid <- M.lookup qpn (vsLinks vs)
+    return (gid, vsGroups vs IM.! gid)
+
+-- | The link group of a qualified package name that is known to be in one.
+linkGroup :: ValidateState -> QPN -> LinkGroup
+linkGroup vs qpn = vsGroups vs IM.! (vsLinks vs ! qpn)
+
+-- | Adds a link group that none of its members were in before.
+newLinkGroup :: LinkGroup -> UpdateState ()
+newLinkGroup lg = modify $ \vs ->
+    let gid = vsNextGroup vs
+    in vs { vsLinks     = setLinkGroup gid lg (lgMembers lg) (vsLinks vs)
+          , vsGroups    = IM.insert gid lg (vsGroups vs)
+          , vsNextGroup = gid + 1
+          }
+
+-- | Points the given members of a link group at that group.
+setLinkGroup :: GroupId -> LinkGroup -> Set PackagePath -> Map QPN GroupId -> Map QPN GroupId
+setLinkGroup gid lg members links =
+    S.foldl' (\m pp -> M.insert (Q pp (lgPackage lg)) gid m) links members
+
+-- | Merges the link groups of two qualified package names, where a name that
+-- isn't in a link group yet counts as a group of its own.
+--
+-- Each member of a group points at the group through 'vsLinks'. When two
+-- groups merge, only the members of the smaller one are pointed at the result,
+-- so that adding to a large group doesn't cost time in proportion to its size.
+mergeLinkGroups :: ConflictSet -> QPN -> QPN -> UpdateState ()
+mergeLinkGroups blame qpn qpn' = do
+    vs <- get
+    case (lookupLinkGroup qpn vs, lookupLinkGroup qpn' vs) of
+      (Nothing, Nothing) -> do
+        lg <- lift' $ lgMerge blame (lgSingleton qpn Nothing) (lgSingleton qpn' Nothing)
+        verifyLinkGroup lg
+        newLinkGroup lg
+      (Just (gid, lg), Nothing) -> do
+        lg'' <- lift' $ lgMerge blame lg (lgSingleton qpn' Nothing)
+        extend gid lg'' qpn'
+      (Nothing, Just (gid', lg')) -> do
+        lg'' <- lift' $ lgMerge blame (lgSingleton qpn Nothing) lg'
+        extend gid' lg'' qpn
+      (Just (gid, lg), Just (gid', lg'))
+        -- Both are in the same group already. Its members don't change, so
+        -- there is nothing new to verify.
+        | gid == gid' ->
+            put vs { vsGroups = IM.insert gid lg { lgBlame = CS.union blame (lgBlame lg) } (vsGroups vs) }
+        | otherwise -> do
+            lg'' <- lift' $ lgMerge blame lg lg'
+            verifyLinkGroup lg''
+            let (keep, moved, gone)
+                  | S.size (lgMembers lg) >= S.size (lgMembers lg') = (gid, lgMembers lg', gid')
+                  | otherwise = (gid', lgMembers lg, gid)
+            put vs { vsLinks  = setLinkGroup keep lg'' moved (vsLinks vs)
+                   , vsGroups = IM.insert keep lg'' (IM.delete gone (vsGroups vs))
+                   }
   where
-    aux pp = (Q pp (lgPackage lg), lg)
+    -- Adds one new member to an existing group.
+    extend :: GroupId -> LinkGroup -> QPN -> UpdateState ()
+    extend gid lg new = do
+        verifyLinkGroup lg
+        modify $ \vs -> vs { vsLinks  = M.insert new gid (vsLinks vs)
+                            , vsGroups = IM.insert gid lg (vsGroups vs)
+                            }
 
 {-------------------------------------------------------------------------------
   Verification
@@ -360,13 +422,13 @@ verifyFlag :: QFN -> UpdateState ()
 verifyFlag (FN qpn@(Q _pp pn) fn) = do
     vs <- get
     -- We can only pick a flag after picking an instance; link group must exist
-    verifyFlag' (FN pn fn) (vsLinks vs ! qpn)
+    verifyFlag' (FN pn fn) (linkGroup vs qpn)
 
 verifyStanza :: QSN -> UpdateState ()
 verifyStanza (SN qpn@(Q _pp pn) sn) = do
     vs <- get
     -- We can only pick a stanza after picking an instance; link group must exist
-    verifyStanza' (SN pn sn) (vsLinks vs ! qpn)
+    verifyStanza' (SN pn sn) (linkGroup vs qpn)
 
 -- | Verify that all packages in the link group agree on flag assignments
 --
@@ -409,10 +471,11 @@ verifyStanza' (SN pn sn) lg = do
 -- | Set of packages that must be linked together
 --
 -- A LinkGroup is between several qualified package names. In the validation
--- state, we maintain a map vsLinks from qualified package names to link groups.
+-- state, we maintain a map vsLinks from qualified package names to the
+-- identifiers of link groups, and a map vsGroups from those to the groups.
 -- There is an invariant that for all members of a link group, vsLinks must map
--- to the same link group. The function updateLinkGroup can be used to
--- re-establish this invariant after creating or expanding a LinkGroup.
+-- to that link group. The functions newLinkGroup and mergeLinkGroups keep this
+-- invariant when they create or expand a LinkGroup.
 data LinkGroup = LinkGroup {
       -- | The name of the package of this link group
       lgPackage :: PN
@@ -435,16 +498,15 @@ data LinkGroup = LinkGroup {
     }
     deriving (Show, Eq)
 
--- | Invariant for the set of link groups: every element in the link group
--- must be pointing to the /same/ link group
-lgInvariant :: Map QPN LinkGroup -> Bool
-lgInvariant links = all invGroup (M.elems links)
+-- | Invariant for the set of link groups: the members of each link group
+-- point to that group, and nothing else does.
+lgInvariant :: Map QPN GroupId -> IM.IntMap LinkGroup -> Bool
+lgInvariant links groups =
+       all invGroup (IM.toList groups)
+    && M.size links == sum (map (S.size . lgMembers) (IM.elems groups))
   where
-    invGroup :: LinkGroup -> Bool
-    invGroup lg = allEqual $ map (`M.lookup` links) members
-      where
-        members :: [QPN]
-        members = map (`Q` lgPackage lg) $ S.toList (lgMembers lg)
+    invGroup :: (GroupId, LinkGroup) -> Bool
+    invGroup (gid, lg) = all (\pp -> M.lookup (Q pp (lgPackage lg)) links == Just gid) (S.toList (lgMembers lg))
 
 -- | Package version of this group
 --
