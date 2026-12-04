@@ -61,6 +61,35 @@ import System.FilePath
   ( isRelative
   )
 
+{- Note [Reusing bytecode in the repl]
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+With --enable-library-bytecode, `build` writes a .gbc file per module and the
+repl should load those instead of interpreting the module again. GHCi reuses a
+.gbc file only when the interface file beside it is up to date, so the repl and
+the build must agree on the interface files, in two ways.
+
+1. The way. GHCi's internal interpreter compiles with the ways the compiler
+   itself was built with, whatever -static or -dynamic says, and it rejects an
+   interface whose way tag differs. So the repl bases its options on
+   'compilerBuildWay' rather than 'StaticWay'. It also passes
+   -fbyte-code -fwrite-interface -fwrite-byte-code, so that a repl-only session
+   writes the files a later session or build can reuse.
+
+2. PIC. GHC's recompilation fingerprint records whether __PIC__ is defined. A
+   dynamically linked GHCi turns PIC on by itself, so the build's -dynamic-too
+   pass passes -fPIC to match (see 'buildHaskellModules') and the repl passes
+   nothing. This is a workaround for the fingerprint. It can go once GHCi
+   ignores the PIC defines as it already ignores optimisation changes.
+
+Bytecode objects are built for libraries only. Nothing links them for an
+executable, test or benchmark, and a profiled-only executable would fail with a
+spurious "standalone bytecode" error. The repl still writes bytecode for
+whatever component it loads.
+
+The longer account, with the alternatives considered, is in
+doc/internal/bytecode-libraries.md.
+-}
+
 -- | Links together the object files of the Haskell modules and extra sources
 -- using the context in which the component is being built.
 --
@@ -159,12 +188,7 @@ linkOrLoadComponent
         let
           useBytecode = withBytecodeLib lbi
           -- For repl we use the vanilla (static) ghc options, unless bytecode
-          -- artifacts are wanted. GHCi's internal interpreter always compiles
-          -- with the ways the compiler itself was built with, and it refuses
-          -- to read an interface file whose way tag differs from those. So
-          -- to have GHCi reuse the .gbc files written by `build` (or by an
-          -- earlier repl) the interface suffix we pass must be that of the
-          -- compiler's own way; see doc/internal/bytecode-libraries.md.
+          -- is wanted. See Note [Reusing bytecode in the repl], (1).
           replWay
             | useBytecode = compilerBuildWay (compiler lbi)
             | otherwise = StaticWay
@@ -176,16 +200,9 @@ linkOrLoadComponent
                   -- However, it maybe should, for uniformity.
                   StaticWay -> NoFlag
                   _ -> ghcOptDynLinkMode wayOpts
-              , -- -fbyte-code -fwrite-interface -fwrite-byte-code: write the
-                -- interface and bytecode files GHCi needs to skip recompiling
-                -- a module next time. The build's -fbyte-code-and-object-code
-                -- would not write the interface in a repl-only session.
+              , -- See Note [Reusing bytecode in the repl], (1).
                 ghcOptObjectMode = if useBytecode then toFlag GhcByteCode else NoFlag
-              , -- No explicit -fPIC: a dynamically linked GHCi turns PIC on
-                -- by itself, and PIC is part of GHC's recompilation
-                -- fingerprint (it defines __PIC__ for the preprocessor), so
-                -- `build` passes -fPIC in its -dynamic-too pass to match;
-                -- see 'buildHaskellModules'.
+              , -- See Note [Reusing bytecode in the repl], (2).
                 ghcOptFPic = NoFlag
               , ghcOptExtra =
                   Internal.filterGhciFlags
