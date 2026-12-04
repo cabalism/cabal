@@ -86,8 +86,8 @@ executable, test or benchmark, and a profiled-only executable would fail with a
 spurious "standalone bytecode" error. The repl still writes bytecode for
 whatever component it loads.
 
-The longer account, with the alternatives considered, is in
-doc/internal/bytecode-libraries.md.
+The GHC behaviours behind (1) and (2), and how to see why a repl recompiled,
+are in doc/internal/bytecode-libraries.md.
 -}
 
 -- | Links together the object files of the Haskell modules and extra sources

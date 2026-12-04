@@ -150,45 +150,44 @@ separate dynamic way/if -dynamic-too is used.
 ## What `repl` does
 
 `repl` goes through the same `linkOrLoadComponent` in
-`Cabal/src/Distribution/Simple/GHC/Build/Link.hs`, but instead of linking it
-starts GHCi with the component's options. Two GHC facts shape what it has to
-pass when `withBytecodeLib lbi` is set:
+`Cabal/src/Distribution/Simple/GHC/Build/Link.hs`, but starts GHCi instead of
+linking. With `--enable-library-bytecode`, it writes `.gbc` and interface
+files into the same build directory `build` uses (the `-gbcdir` is shared)
+and reuses them, and those `build` wrote. What the repl and the build have to
+agree on for GHCi to accept those files is in
+`Note [Reusing bytecode in the repl]`. Without `--enable-library-bytecode`
+the repl invocation is unchanged.
 
-- GHCi's internal interpreter always compiles with the ways the compiler
-  itself was built with (`makeDynFlagsConsistent` in GHC forces the target
-  ways to the host ways), whatever `-static`/`-dynamic` says. It also refuses
-  to read an interface file whose way tag (`""`, `dyn`, `p`, `p_dyn`)
-  differs from those ways, and a rejected interface means "must compile",
-  before the bytecode file is ever looked at.
-- A `.gbc` file is reused only when the interface file next to it is up to
-  date and the `.gbc` is no older than it, and only with `-fwrite-byte-code`
-  on. Writing one needs `-fwrite-byte-code`, and a repl-only session also
-  needs `-fwrite-interface` or there is no interface to validate against next
-  time. `-fprefer-byte-code` plays no part in this; it only makes GHC pick
-  installed `.bytecodelib`s over native libraries for dependencies.
+The Note rests on these GHC behaviours. The definitions named are as of GHC
+commit 26df2c83 ("Prepare 10.0.1-alpha1"), which is the source of GHC
+10.0.0.20260917, the binary the quoted messages were observed with on a small
+test project.
 
-So with bytecode enabled the repl bases its options on the compiler's own way
-(`compilerBuildWay`, read from `ghc --info`'s "GHC Dynamic"/"GHC Profiled")
-rather than always the static way, which makes the `-hisuf`/`-osuf` it passes
-name interface files GHCi will accept, and it sets `ghcOptObjectMode` to
-`GhcByteCode`, rendered as `-fbyte-code -fwrite-interface -fwrite-byte-code`.
-The `-gbcdir` is the same build directory `build` uses, so `build` and `repl`
-share the bytecode files. Without the flag the repl invocation is unchanged
-(static base, no bytecode flags).
+- `makeDynFlagsConsistent` in `GHC.Driver.Session` sets the target ways to
+  `hostFullWays` whenever GHCi links in memory with the internal interpreter,
+  logging "Forcing build ways to match the compiler ways because we're using
+  the internal interpreter". `compilerBuildWay` reads the same ways from
+  `ghc --info`'s "GHC Dynamic" and "GHC Profiled".
+- `GHC.Iface.Binary` refuses an interface file whose way tag (`""`, `dyn`,
+  `p`, `p_dyn`) differs from the compiler's, with "mismatched interface file
+  profile tag", so the module is recompiled before any `.gbc` file is looked
+  at.
+- `checkByteCodeFromObject` in `GHC.Driver.Main` loads a `.gbc` file only when
+  it is no older than the interface file beside it; otherwise the reason is
+  "Missing bytecode". `generateAndWriteByteCode` writes one only under
+  `-fwrite-byte-code`.
+- `fingerprintDynFlags` in `GHC.Iface.Recomp.Flags` puts `picPOpts`
+  (`-U__PIC__ -D__PIC__` when PIC is on, from `GHC.Driver.Session`) into
+  every module's flag fingerprint, so a PIC mismatch is reported by
+  `GHC.Iface.Recomp` as "Flags changed". A dynamically linked GHCi always has
+  PIC on.
+- `checkOptimHash` in `GHC.Iface.Recomp` is where `Opt_IgnoreOptimChanges`
+  makes GHCi ignore optimisation flag changes, the precedent for GHC ignoring
+  the PIC defines too.
 
-One more thing has to line up: GHC's recompilation fingerprint records
-whether `__PIC__` is defined for the preprocessor, and a dynamically linked
-GHCi always turns PIC on (it comes with the dynamic way it forces). A
-`-dynamic-too` build does not pass `-fPIC` by itself, so its interface files
-would always be rejected as "flags changed". With bytecode enabled, `build`
-therefore compiles the static-and-dynamic pass with `-fPIC` (`dynTooOpts` in
-`Distribution.Simple.GHC.Build.Modules`), and the repl passes no `-fPIC` of
-its own. Checked with `--repl-options=-ddump-hi-diffs` and
-`--ghc-options=-fwrite-if-self-recomp-flags`.
-
-Bytecode files carry no way suffix (`Mod.gbc`), which fits the companion-way
-rule above. The repl writes them for any component kind it loads, not just
-libraries, since nothing has to be linked.
+To see why a repl recompiled a module, pass `--repl-options=-ddump-hi-diffs`
+to the repl, and `--ghc-options=-fwrite-if-self-recomp-flags` to the build
+before it so that the flag difference is shown in full.
 
 ## How installation works
 
