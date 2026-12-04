@@ -62,7 +62,7 @@ import Test.Cabal.TestCode
 import Distribution.Package
 import Distribution.PackageDescription
 import Distribution.Parsec (eitherParsec, simpleParsec)
-import Distribution.Simple.Compiler (PackageDBCWD, PackageDBStackCWD, PackageDBX (..))
+import Distribution.Simple.Compiler (PackageDBCWD, PackageDBStackCWD, PackageDBX (..), compilerProperties)
 import Distribution.Simple.Configure
   ( getPersistBuildConfig
   )
@@ -99,6 +99,7 @@ import Data.List (isPrefixOf, stripPrefix)
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Network.URI (escapeURIString, isAllowedInURI)
 import Network.Wait (waitTcpVerbose)
+import qualified Data.Map as Map
 import System.Directory
 import System.Environment
 import System.Exit (ExitCode (..))
@@ -1150,6 +1151,17 @@ skipIfNoSharedLibraries = skipUnless "no shared libraries" =<< hasSharedLibrarie
 
 skipIfNoProfiledLibraries :: TestM ()
 skipIfNoProfiledLibraries = skipUnless "no profiled libraries" =<< hasProfiledLibraries
+
+-- | Whether the GHC under test is itself dynamically linked, as ghcup's Linux
+-- and macOS builds are. GHCi then compiles with the dynamic way, so it reads
+-- @.dyn_hi@ interface files and has PIC on.
+ghcIsDynamic :: TestM Bool
+ghcIsDynamic = do
+  env <- getTestEnv
+  return (Map.lookup "GHC Dynamic" (compilerProperties (testCompiler env)) == Just "YES")
+
+skipUnlessDynamicGhc :: TestM ()
+skipUnlessDynamicGhc = skipUnless "GHC is not dynamically linked" =<< ghcIsDynamic
 
 -- | Check if the GHC that is used for compiling package tests has
 -- a shared library of the cabal library under test in its database.
