@@ -1191,12 +1191,16 @@ getSourcePackages verbosity withRepoCtx idxState idxStateCandidates activeRepos 
   return sourcePkgDbWithTIS
 
 -- | A short description of where an @index-state@ was set, for messages.
-describeIndexStateSource :: IndexStateSource -> String
-describeIndexStateSource IndexStateFromCommandLine = "the command line"
-describeIndexStateSource (IndexStateFromProjectFile path) =
+--
+-- 'showConstraintSource' is not used for a project file because it puts each
+-- importing file on a line of its own, which does not fit in a list item.
+describeIndexStateSource :: ConstraintSource -> String
+describeIndexStateSource ConstraintSourceCommandlineFlag = "the command line"
+describeIndexStateSource (ConstraintSourceProjectConfig path) =
   case unconsProjectConfigPath path of
     (file, Nothing) -> file
     (file, Just importer) -> file ++ " (imported by " ++ currentProjectConfigPath importer ++ ")"
+describeIndexStateSource source = showConstraintSource source
 
 getPkgConfigDb :: Verbosity -> ProgramDb -> Rebuild (Maybe PkgConfigDb)
 getPkgConfigDb verbosity progdb = do

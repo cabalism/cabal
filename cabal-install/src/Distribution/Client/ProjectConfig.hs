@@ -12,7 +12,6 @@ module Distribution.Client.ProjectConfig
   , ProjectConfigShared (..)
   , ProjectConfigSkeleton
   , ProjectConfigProvenance (..)
-  , IndexStateSource (..)
   , PackageConfig (..)
   , ProjectConfigs (..)
   , singletonProjectConfigs

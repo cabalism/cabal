@@ -361,7 +361,7 @@ parseProjectSkeleton cacheDir httpTransport verbosity projectDir source (Project
       x
         { projectConfigProvenance = Set.singleton $ Explicit sourcePath
         , projectConfigShared =
-            withIndexStateSource (IndexStateFromProjectFile sourcePath) (projectConfigShared x)
+            withIndexStateSource (ConstraintSourceProjectConfig sourcePath) (projectConfigShared x)
         }
 
     adaptParseError :: Show e => ParseUtils.LineNo -> Either e a -> ParseResult a
@@ -463,7 +463,7 @@ commandLineFlagsToProjectConfig globalFlags NixStyleFlags{..} clientInstallFlags
           testFlags
           benchmarkFlags
     , projectConfigShared =
-        withIndexStateSource IndexStateFromCommandLine $
+        withIndexStateSource ConstraintSourceCommandlineFlag $
           convertLegacyAllPackageFlags
             globalFlags
             configFlags

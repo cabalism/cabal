@@ -16,7 +16,7 @@ import qualified Data.Text as T
 import Distribution.Client.CmdInstall.ClientInstallFlags (clientInstallFlagsGrammar)
 import Distribution.Client.ProjectConfig.Legacy (renderPackageLocationToken)
 import qualified Distribution.Client.ProjectConfig.Lens as L
-import Distribution.Client.ProjectConfig.Types (IndexStateSource (..), PackageConfig (..), ProjectConfig (..), ProjectConfigBuildOnly (..), ProjectConfigProvenance (..), ProjectConfigShared (..), SearchDirs (..), withIndexStateSource)
+import Distribution.Client.ProjectConfig.Types (PackageConfig (..), ProjectConfig (..), ProjectConfigBuildOnly (..), ProjectConfigProvenance (..), ProjectConfigShared (..), SearchDirs (..), withIndexStateSource)
 import Distribution.Client.Utils.Parsec
 import qualified Distribution.Compat.CharParsing as P
 import Distribution.Compat.Lens (Lens')
@@ -105,7 +105,7 @@ projectConfigBuildOnlyFieldGrammar = do
 
 projectConfigSharedFieldGrammar :: ProjectConfigPath -> ParsecFieldGrammar' ProjectConfigShared
 projectConfigSharedFieldGrammar source =
-  withIndexStateSource (IndexStateFromProjectFile source) <$> do
+  withIndexStateSource (ConstraintSourceProjectConfig source) <$> do
     projectConfigDistDir <- optionalFieldDefAla "builddir" (alaFlag FilePathNT) L.projectConfigDistDir mempty
     let projectConfigConfigFile = mempty
     projectConfigProjectDir <- optionalFieldDefAla "project-dir" (alaFlag FilePathNT) L.projectConfigProjectDir mempty

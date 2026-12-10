@@ -10,7 +10,6 @@ module Distribution.Client.ProjectConfig.Types
   , ProjectConfigBuildOnly (..)
   , ProjectConfigShared (..)
   , ProjectConfigProvenance (..)
-  , IndexStateSource (..)
   , withIndexStateSource
   , PackageConfig (..)
   , ProjectConfigs (..)
@@ -302,7 +301,7 @@ data ProjectConfigShared = ProjectConfigShared
   , projectConfigLocalNoIndexRepos :: NubList LocalRepo
   , projectConfigActiveRepos :: Flag ActiveRepos
   , projectConfigIndexState :: Flag TotalIndexState
-  , projectConfigIndexStateSources :: [(IndexStateSource, TotalIndexState)]
+  , projectConfigIndexStateSources :: [(ConstraintSource, TotalIndexState)]
   -- ^ Every @index-state@ that was set, together with where it came from,
   -- in the order the configurations were merged. The last one wins (it is
   -- the one in 'projectConfigIndexState'). Kept so that we can warn when
@@ -369,17 +368,13 @@ data ProjectConfigProvenance
     Explicit ProjectConfigPath
   deriving (Eq, Ord, Show, Generic)
 
--- | Where an @index-state@ value was set.
-data IndexStateSource
-  = -- | Given with @--index-state@ on the command line.
-    IndexStateFromCommandLine
-  | -- | Set in a project configuration file, possibly one that is imported.
-    IndexStateFromProjectFile ProjectConfigPath
-  deriving (Eq, Show, Generic)
-
 -- | Record where the @index-state@ in this configuration (if there is one)
 -- was set. Call this on the configuration read from a single source.
-withIndexStateSource :: IndexStateSource -> ProjectConfigShared -> ProjectConfigShared
+--
+-- The source is a 'ConstraintSource', the type that already says where a
+-- constraint was set. Only 'ConstraintSourceProjectConfig' and
+-- 'ConstraintSourceCommandlineFlag' are used for an @index-state@.
+withIndexStateSource :: ConstraintSource -> ProjectConfigShared -> ProjectConfigShared
 withIndexStateSource source shared =
   shared
     { projectConfigIndexStateSources =
@@ -468,7 +463,6 @@ instance Binary ProjectConfigs
 instance Binary ProjectConfigBuildOnly
 instance Binary ProjectConfigShared
 instance Binary ProjectConfigProvenance
-instance Binary IndexStateSource
 instance Binary PackageConfig
 instance Binary ProjectFileParser
 
@@ -477,7 +471,6 @@ instance Structured ProjectConfigs
 instance Structured ProjectConfigBuildOnly
 instance Structured ProjectConfigShared
 instance Structured ProjectConfigProvenance
-instance Structured IndexStateSource
 instance Structured PackageConfig
 instance Structured ProjectFileParser
 
@@ -488,7 +481,6 @@ instance NFData ProjectConfig
 instance NFData ProjectConfigs
 instance NFData ProjectConfigBuildOnly
 instance NFData ProjectConfigShared
-instance NFData IndexStateSource
 
 instance NFData ProjectConfigProvenance where
   rnf Implicit = ()
@@ -577,7 +569,7 @@ data SolverSettings = SolverSettings
   , solverSettingAllowBootLibInstalls :: AllowBootLibInstalls
   , solverSettingOnlyConstrained :: OnlyConstrained
   , solverSettingIndexState :: Maybe TotalIndexState
-  , solverSettingIndexStateSources :: [(IndexStateSource, TotalIndexState)]
+  , solverSettingIndexStateSources :: [(ConstraintSource, TotalIndexState)]
   , solverSettingActiveRepos :: Maybe ActiveRepos
   , solverSettingIndependentGoals :: IndependentGoals
   , solverSettingPreferVersion :: PreferVersion

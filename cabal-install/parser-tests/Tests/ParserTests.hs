@@ -222,7 +222,7 @@ testProjectConfigShared = do
     projectConfigIndexState = toFlag indexState
     -- The project file the index-state was read from is recorded with it.
     projectConfigIndexStateSources =
-      [(IndexStateFromProjectFile (ProjectConfigPath $ "cabal.project" :| []), indexState)]
+      [(ConstraintSourceProjectConfig (ProjectConfigPath $ "cabal.project" :| []), indexState)]
     projectConfigStoreDir = toFlag "a/store/dir/path" -- cli only
     projectConfigConstraints =
       let
