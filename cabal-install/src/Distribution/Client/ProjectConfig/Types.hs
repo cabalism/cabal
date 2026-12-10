@@ -12,6 +12,8 @@ module Distribution.Client.ProjectConfig.Types
   , ProjectConfigProvenance (..)
   , IndexStateSource (..)
   , withIndexStateSource
+  , sourcedIndexState
+  , lastIndexState
   , PackageConfig (..)
   , ProjectConfigs (..)
   , singletonProjectConfigs
@@ -109,7 +111,8 @@ import Distribution.Version
 import qualified Data.Map as Map
 import Data.Monoid (Dual (..))
 import Data.Text (Text)
-import Distribution.Simple.Flag (flagToMaybe)
+import Distribution.Simple.Flag (flagToList)
+import Distribution.Utils.Generic (safeLast)
 import Distribution.Solver.Types.ProjectConfigPath (ProjectConfigPath)
 import Distribution.Types.ParStrat
 import Distribution.Verbosity (VerbosityFlags)
@@ -301,12 +304,11 @@ data ProjectConfigShared = ProjectConfigShared
   -- ^ Available Hackage servers.
   , projectConfigLocalNoIndexRepos :: NubList LocalRepo
   , projectConfigActiveRepos :: Flag ActiveRepos
-  , projectConfigIndexState :: Flag TotalIndexState
-  , projectConfigIndexStateSources :: [(IndexStateSource, TotalIndexState)]
-  -- ^ Every @index-state@ that was set, together with where it came from,
-  -- in the order the configurations were merged. The last one wins (it is
-  -- the one in 'projectConfigIndexState'). Kept so that we can warn when
-  -- they disagree.
+  , projectConfigIndexState :: [(IndexStateSource, TotalIndexState)]
+  -- ^ Every @index-state@ that was set, together with where it was set, in
+  -- the order the configurations were merged. The last one wins, see
+  -- 'lastIndexState'. The others are kept so that we can warn when they
+  -- disagree.
   , projectConfigStoreDir :: Flag FilePath
   , -- solver configuration
     projectConfigConstraints :: [(UserConstraint, ConstraintSource)]
@@ -375,17 +377,31 @@ data IndexStateSource
     IndexStateFromCommandLine
   | -- | Set in a project configuration file, possibly one that is imported.
     IndexStateFromProjectFile ProjectConfigPath
+  | -- | Set in the global configuration file, @~\/.config\/cabal\/config@.
+    IndexStateFromGlobalConfig
+  | -- | Not read from anywhere, or not known yet. This is the source of the
+    -- value @cabal freeze@ makes to write out, and of a value converted from
+    -- the legacy types before 'withIndexStateSource' says which file it was
+    -- read from.
+    IndexStateSourceUnknown
   deriving (Eq, Show, Generic)
 
--- | Record where the @index-state@ in this configuration (if there is one)
--- was set. Call this on the configuration read from a single source.
+-- | An @index-state@ flag as a value of 'projectConfigIndexState', set by
+-- the given source.
+sourcedIndexState :: IndexStateSource -> Flag TotalIndexState -> [(IndexStateSource, TotalIndexState)]
+sourcedIndexState source = map (\indexState -> (source, indexState)) . flagToList
+
+-- | The @index-state@ that wins and where it was set. It is the last one.
+lastIndexState :: [(IndexStateSource, TotalIndexState)] -> Maybe (IndexStateSource, TotalIndexState)
+lastIndexState = safeLast
+
+-- | Record where every @index-state@ in this configuration was set. Call
+-- this on the configuration read from a single source.
 withIndexStateSource :: IndexStateSource -> ProjectConfigShared -> ProjectConfigShared
 withIndexStateSource source shared =
   shared
-    { projectConfigIndexStateSources =
-        [ (source, indexState)
-        | Just indexState <- [flagToMaybe (projectConfigIndexState shared)]
-        ]
+    { projectConfigIndexState =
+        [(source, indexState) | (_, indexState) <- projectConfigIndexState shared]
     }
 
 -- | Project configuration that is specific to each package, that is where we
@@ -576,8 +592,8 @@ data SolverSettings = SolverSettings
   , solverSettingStrongFlags :: StrongFlags
   , solverSettingAllowBootLibInstalls :: AllowBootLibInstalls
   , solverSettingOnlyConstrained :: OnlyConstrained
-  , solverSettingIndexState :: Maybe TotalIndexState
-  , solverSettingIndexStateSources :: [(IndexStateSource, TotalIndexState)]
+  , solverSettingIndexState :: [(IndexStateSource, TotalIndexState)]
+  -- ^ Every @index-state@ that was set and where, the last one wins.
   , solverSettingActiveRepos :: Maybe ActiveRepos
   , solverSettingIndependentGoals :: IndependentGoals
   , solverSettingPreferVersion :: PreferVersion

@@ -10,7 +10,7 @@ import Distribution.Client.IndexUtils.ActiveRepos
   ( ActiveRepos
   )
 import Distribution.Client.IndexUtils.IndexState (TotalIndexState)
-import Distribution.Client.ProjectConfig.Types (MapLast, MapMappend, PackageConfig, ProjectConfig (..), ProjectConfigBuildOnly (..), ProjectConfigProvenance, ProjectConfigShared, SearchDirs (..))
+import Distribution.Client.ProjectConfig.Types (IndexStateSource, MapLast, MapMappend, PackageConfig, ProjectConfig (..), ProjectConfigBuildOnly (..), ProjectConfigProvenance, ProjectConfigShared, SearchDirs (..))
 import qualified Distribution.Client.ProjectConfig.Types as T
 import Distribution.Client.Targets (UserConstraint)
 import Distribution.Client.Types.AllowNewer (AllowNewer, AllowOlder)
@@ -42,6 +42,7 @@ import Distribution.Simple.Setup
   , HaddockTarget (..)
   , TestShowDetails (..)
   , flagToMaybe
+  , maybeToFlag
   , pattern Flag
   , pattern NoFlag
   )
@@ -238,9 +239,18 @@ projectConfigActiveRepos :: Lens' ProjectConfigShared (Flag ActiveRepos)
 projectConfigActiveRepos f s = fmap (\x -> s{T.projectConfigActiveRepos = x}) (f (T.projectConfigActiveRepos s))
 {-# INLINEABLE projectConfigActiveRepos #-}
 
-projectConfigIndexState :: Lens' ProjectConfigShared (Flag TotalIndexState)
+projectConfigIndexState :: Lens' ProjectConfigShared [(IndexStateSource, TotalIndexState)]
 projectConfigIndexState f s = fmap (\x -> s{T.projectConfigIndexState = x}) (f (T.projectConfigIndexState s))
 {-# INLINEABLE projectConfigIndexState #-}
+
+-- | The @index-state@ that wins, as the flag a field or an option sets.
+-- Setting it replaces every value with the one given, as set by the source.
+projectConfigIndexStateFlag :: IndexStateSource -> Lens' ProjectConfigShared (Flag TotalIndexState)
+projectConfigIndexStateFlag source f s =
+  fmap
+    (\x -> s{T.projectConfigIndexState = T.sourcedIndexState source x})
+    (f (maybeToFlag (snd <$> T.lastIndexState (T.projectConfigIndexState s))))
+{-# INLINEABLE projectConfigIndexStateFlag #-}
 
 projectConfigConstraints :: Lens' ProjectConfigShared [(UserConstraint, ConstraintSource)]
 projectConfigConstraints f s = fmap (\x -> s{T.projectConfigConstraints = x}) (f (T.projectConfigConstraints s))

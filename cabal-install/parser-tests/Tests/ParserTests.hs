@@ -219,9 +219,8 @@ testProjectConfigShared = do
         indexState'' = insertIndexState (RepoName "head.hackage") headHackageState indexState'
        in
         indexState''
-    projectConfigIndexState = toFlag indexState
     -- The project file the index-state was read from is recorded with it.
-    projectConfigIndexStateSources =
+    projectConfigIndexState =
       [(IndexStateFromProjectFile (ProjectConfigPath $ "cabal.project" :| []), indexState)]
     projectConfigStoreDir = toFlag "a/store/dir/path" -- cli only
     projectConfigConstraints =

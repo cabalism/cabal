@@ -24,7 +24,7 @@ import qualified Distribution.Deprecated.ReadP as Parse
 
 import Distribution.Package
 import Distribution.PackageDescription
-import Distribution.Simple.Flag (toFlag)
+import Distribution.Simple.Flag (maybeToFlag, toFlag)
 import qualified Distribution.Simple.InstallDirs as InstallDirs
 import Distribution.Simple.Program.Db
 import Distribution.Simple.Program.Types
@@ -667,10 +667,10 @@ instance Arbitrary ProjectConfigShared where
     projectConfigRemoteRepos <- arbitrary
     projectConfigLocalNoIndexRepos <- arbitrary
     projectConfigActiveRepos <- arbitrary
-    projectConfigIndexState <- arbitrary
-    -- Only filled in when reading a configuration from a file or the command
-    -- line, so not part of what the round trips here preserve.
-    let projectConfigIndexStateSources = mempty
+    -- The source is only known when reading a configuration from a file or
+    -- the command line, so it is not part of what the round trips here
+    -- preserve.
+    projectConfigIndexState <- sourcedIndexState IndexStateSourceUnknown <$> arbitrary
     projectConfigStoreDir <- arbitraryFlag arbitraryShortToken
     projectConfigConstraints <- arbitraryConstraints
     projectConfigPreferences <- shortListOf 2 arbitrary
@@ -717,8 +717,10 @@ instance Arbitrary ProjectConfigShared where
         <*> shrinker projectConfigRemoteRepos
         <*> shrinker projectConfigLocalNoIndexRepos
         <*> shrinker projectConfigActiveRepos
-        <*> shrinker projectConfigIndexState
-        <*> pure projectConfigIndexStateSources
+        <*> shrinkerPP
+          (maybeToFlag . fmap snd . lastIndexState)
+          (sourcedIndexState IndexStateSourceUnknown)
+          projectConfigIndexState
         <*> shrinker projectConfigStoreDir
         <*> shrinkerPP preShrink_Constraints postShrink_Constraints projectConfigConstraints
         <*> shrinker projectConfigPreferences

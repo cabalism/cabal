@@ -863,9 +863,6 @@ rebuildInstallPlan
                   verbosity
                   withRepoCtx
                   (solverSettingIndexState solverSettings)
-                  [ (describeIndexStateSource source, indexState)
-                  | (source, indexState) <- solverSettingIndexStateSources solverSettings
-                  ]
                   (solverSettingActiveRepos solverSettings)
               pkgConfigDB <- getPkgConfigDb verbosity progdb
 
@@ -1166,17 +1163,22 @@ getPackageDBContents verbosity compiler progdb platform packagedb = do
 getSourcePackages
   :: Verbosity
   -> (forall a. (RepoContext -> IO a) -> IO a)
-  -> Maybe IndexUtils.TotalIndexState
-  -> [(String, IndexUtils.TotalIndexState)]
-  -- ^ Every @index-state@ that was given and where it came from, to warn when
+  -> [(IndexStateSource, IndexUtils.TotalIndexState)]
+  -- ^ Every @index-state@ that was given and where it came from, in merge
+  -- order. The last one is the one to use. The others are here to warn when
   -- they disagree.
   -> Maybe IndexUtils.ActiveRepos
   -> Rebuild (SourcePackageDb, IndexUtils.TotalIndexState, IndexUtils.ActiveRepos)
-getSourcePackages verbosity withRepoCtx idxState idxStateCandidates activeRepos = do
-  -- The candidates are in merge order, so the last one is the one that won.
-  let idxStateSource = case reverse idxStateCandidates of
-        (source, _) : _ -> Just source
-        [] -> Nothing
+getSourcePackages verbosity withRepoCtx idxStates activeRepos = do
+  let idxState = snd <$> lastIndexState idxStates
+      idxStateSource = describeIndexStateSource . fst <$> lastIndexState idxStates
+      -- A project is expected to override the global configuration, so a
+      -- value from there is left out of the warning.
+      idxStateCandidates =
+        [ (describeIndexStateSource source, indexState)
+        | (source, indexState) <- idxStates
+        , source /= IndexStateFromGlobalConfig
+        ]
   (sourcePkgDbWithTIS, repos) <-
     liftIO $
       withRepoCtx $ \repoctx -> do
@@ -1197,6 +1199,8 @@ describeIndexStateSource (IndexStateFromProjectFile path) =
   case unconsProjectConfigPath path of
     (file, Nothing) -> file
     (file, Just importer) -> file ++ " (imported by " ++ currentProjectConfigPath importer ++ ")"
+describeIndexStateSource IndexStateFromGlobalConfig = "the global configuration"
+describeIndexStateSource IndexStateSourceUnknown = "an unknown source"
 
 getPkgConfigDb :: Verbosity -> ProgramDb -> Rebuild (Maybe PkgConfigDb)
 getPkgConfigDb verbosity progdb = do

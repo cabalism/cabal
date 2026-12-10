@@ -13,6 +13,8 @@ module Distribution.Client.ProjectConfig
   , ProjectConfigSkeleton
   , ProjectConfigProvenance (..)
   , IndexStateSource (..)
+  , sourcedIndexState
+  , lastIndexState
   , PackageConfig (..)
   , ProjectConfigs (..)
   , singletonProjectConfigs
@@ -397,8 +399,7 @@ resolveSolverSettings
       solverSettingStrongFlags = fromFlag projectConfigStrongFlags
       solverSettingAllowBootLibInstalls = fromFlag projectConfigAllowBootLibInstalls
       solverSettingOnlyConstrained = fromFlag projectConfigOnlyConstrained
-      solverSettingIndexState = flagToMaybe projectConfigIndexState
-      solverSettingIndexStateSources = projectConfigIndexStateSources
+      solverSettingIndexState = projectConfigIndexState
       solverSettingActiveRepos = flagToMaybe projectConfigActiveRepos
       solverSettingIndependentGoals = fromFlag projectConfigIndependentGoals
       solverSettingPreferVersion = fromFlag projectConfigPreferVersion

@@ -120,6 +120,7 @@ import Distribution.Simple.Setup
   , fromFlagOrDefault
   , haddockOptions
   , installDirsOptions
+  , maybeToFlag
   , programDbPaths'
   , readPackageDb
   , showPackageDb
@@ -463,14 +464,14 @@ commandLineFlagsToProjectConfig globalFlags NixStyleFlags{..} clientInstallFlags
           testFlags
           benchmarkFlags
     , projectConfigShared =
-        withIndexStateSource IndexStateFromCommandLine $
-          convertLegacyAllPackageFlags
-            globalFlags
-            configFlags
-            configExFlags
-            installFlags
-            projectFlags
-            NoFlag
+        convertLegacyAllPackageFlags
+          IndexStateFromCommandLine
+          globalFlags
+          configFlags
+          configExFlags
+          installFlags
+          projectFlags
+          NoFlag
     , projectConfigLocalPackages = localConfig
     , projectConfigAllPackages = allConfig
     }
@@ -568,6 +569,7 @@ convertLegacyGlobalConfig
           benchmarkFlags'
       configShared =
         convertLegacyAllPackageFlags
+          IndexStateFromGlobalConfig
           globalFlags
           configFlags
           configExFlags'
@@ -638,6 +640,8 @@ convertLegacyProjectConfig
           benchmarkFlags
       configPackagesShared =
         convertLegacyAllPackageFlags
+          -- The file is not known here, 'withIndexStateSource' fills it in.
+          IndexStateSourceUnknown
           globalFlags
           (configFlags <> configShFlags)
           configExFlags
@@ -671,15 +675,19 @@ convertLegacyProjectConfig
 
 -- | Helper used by other conversion functions that returns the
 -- 'ProjectConfigShared' subset of the 'ProjectConfig'.
+--
+-- The source is where the flags came from. It is recorded with the
+-- @index-state@, if there is one.
 convertLegacyAllPackageFlags
-  :: GlobalFlags
+  :: IndexStateSource
+  -> GlobalFlags
   -> ConfigFlags
   -> ConfigExFlags
   -> InstallFlags
   -> ProjectFlags
   -> Flag Bool
   -> ProjectConfigShared
-convertLegacyAllPackageFlags globalFlags configFlags configExFlags installFlags projectFlags projectConfigMultiRepl =
+convertLegacyAllPackageFlags indexStateSource globalFlags configFlags configExFlags installFlags projectFlags projectConfigMultiRepl =
   ProjectConfigShared{..}
   where
     GlobalFlags
@@ -710,9 +718,7 @@ convertLegacyAllPackageFlags globalFlags configFlags configExFlags installFlags 
 
     projectConfigDistDir = fmap getSymbolicPath projectConfigAbsoluteDistDir
 
-    -- Filled in by the callers that know where the flags came from, see
-    -- 'withIndexStateSource'.
-    projectConfigIndexStateSources = mempty
+    projectConfigIndexState = sourcedIndexState indexStateSource indexStateFlag
 
     ConfigExFlags
       { configCabalVersion = projectConfigCabalVersion
@@ -730,7 +736,7 @@ convertLegacyAllPackageFlags globalFlags configFlags configExFlags installFlags 
       , -- installReinstall          = projectConfigReinstall,
       -- installAvoidReinstalls    = projectConfigAvoidReinstalls,
       -- installOverrideReinstall  = projectConfigOverrideReinstall,
-      installIndexState = projectConfigIndexState
+      installIndexState = indexStateFlag
       , installMaxBackjumps = projectConfigMaxBackjumps
       , -- installUpgradeDeps        = projectConfigUpgradeDeps,
       installReorderGoals = projectConfigReorderGoals
@@ -1033,7 +1039,7 @@ convertToLegacySharedConfig
           , installOnlyConstrained = projectConfigOnlyConstrained
           , installOnly = mempty
           , installOnlyDeps = projectConfigOnlyDeps
-          , installIndexState = projectConfigIndexState
+          , installIndexState = maybeToFlag (snd <$> lastIndexState projectConfigIndexState)
           , installRootCmd = mempty -- no longer supported
           , installSummaryFile = projectConfigSummaryFile
           , installLogFile = projectConfigLogFile

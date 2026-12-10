@@ -22,7 +22,8 @@ import Distribution.Client.NixStyleOptions
   , nixStyleOptions
   )
 import Distribution.Client.ProjectConfig
-  ( ProjectConfig (..)
+  ( IndexStateSource (..)
+  , ProjectConfig (..)
   , ProjectConfigShared (..)
   , writeProjectLocalFreezeConfig
   )
@@ -181,7 +182,7 @@ projectFreezeConfig elaboratedPlan totalIndexState activeRepos0 =
         mempty
           { projectConfigConstraints =
               concat (Map.elems (projectFreezeConstraints elaboratedPlan))
-          , projectConfigIndexState = Flag totalIndexState
+          , projectConfigIndexState = [(IndexStateSourceUnknown, totalIndexState)]
           , projectConfigActiveRepos = Flag activeRepos
           }
     }
