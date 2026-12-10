@@ -23,7 +23,6 @@ module Distribution.Client.IndexUtils
   , TotalIndexState
   , getSourcePackagesAtIndexState
   , getSourcePackagesAtIndexStateFrom
-  , warnOnConflictingIndexStates
   , ActiveRepos
   , filterSkippedActiveRepos
   , applyStrategy
@@ -235,42 +234,30 @@ filterCache (IndexStateTime ts0) cache0 = (cache, IndexStateInfo{..})
 -- Only the last value is used, which is easy to miss, so this says which
 -- values were given and which index entry each of them resolves to.
 --
--- The candidates are a description of where each value was set paired with
--- the value, in the order they were merged, so the last one is the one that
--- wins.
+-- Each candidate is a description of where a value was set, the value asked
+-- for there and the timestamp of the index entry it resolves to. They are in
+-- the order they were merged, so the last one is the one that wins.
 warnOnConflictingIndexStates
   :: Verbosity
-  -> RepoContext
-  -> [(String, TotalIndexState)]
+  -> RepoName
+  -> [(String, RepoIndexState, Timestamp)]
   -> IO ()
-warnOnConflictingIndexStates verbosity repoCtxt candidates =
-  -- Resolving the values means reading the index cache, so only do that if
-  -- the values given are not all the same.
-  unless (allEqual (map snd candidates)) $
-    for_ (repoContextRepos repoCtxt) $ \repo -> case repo of
-      RepoSecure{} -> do
-        cache <- readIndexCache verbosity (RepoIndex repoCtxt repo)
-        let rname = repoName repo
-            resolve (source, totalState) =
-              let requested = lookupIndexState rname totalState
-                  (_, isi) = filterCache requested cache
-               in (source, requested, isiMaxTime isi)
-            resolved = map resolve candidates
-            describeRequested IndexStateHead = "HEAD"
-            describeRequested (IndexStateTime ts) = prettyShow ts
-        -- Different values may still resolve to the same entry in the index,
-        -- that is not worth a warning.
-        unless (allEqual [entry | (_, _, entry) <- resolved]) $
-          warn verbosity $
-            unlines $
-              ( "Several index-state values were given and they resolve to different entries of the '"
-                  ++ unRepoName rname
-                  ++ "' package index. The last one wins:"
-              )
-                : [ "  - " ++ source ++ ": " ++ describeRequested requested ++ " (index entry " ++ prettyShow entry ++ ")"
-                  | (source, requested, entry) <- resolved
-                  ]
-      _ -> pure ()
+warnOnConflictingIndexStates verbosity rname resolved =
+  -- Different values may still resolve to the same entry in the index, that
+  -- is not worth a warning.
+  unless (allEqual [entry | (_, _, entry) <- resolved]) $
+    warn verbosity $
+      unlines $
+        ( "Several index-state values were given and they resolve to different entries of the '"
+            ++ unRepoName rname
+            ++ "' package index. The last one wins:"
+        )
+          : [ "  - " ++ source ++ ": " ++ describeRequested requested ++ " (index entry " ++ prettyShow entry ++ ")"
+            | (source, requested, entry) <- resolved
+            ]
+  where
+    describeRequested IndexStateHead = "HEAD"
+    describeRequested (IndexStateTime ts) = prettyShow ts
 
 -- | Whether all the elements are equal.
 --
@@ -306,15 +293,20 @@ getSourcePackagesAtIndexState
   -> Maybe ActiveRepos
   -> IO (SourcePackageDb, TotalIndexState, ActiveRepos)
 getSourcePackagesAtIndexState verbosity repoCtxt =
-  getSourcePackagesAtIndexStateFrom verbosity repoCtxt Nothing
+  getSourcePackagesAtIndexStateFrom verbosity repoCtxt []
 
--- | Like 'getSourcePackagesAtIndexState', but also takes a description of
--- where the requested @index-state@ was set (e.g. a project file or the
--- command line), which is mentioned in the verbose output.
+-- | Like 'getSourcePackagesAtIndexState', but also takes every @index-state@
+-- that was given, each with a description of where it was set (e.g. a project
+-- file or the command line), in the order they were merged. The last one is
+-- the one that won, so it is the requested @index-state@ and its description
+-- is mentioned in the verbose output.
+--
+-- Warns when the values resolve to different entries of a package index.
+-- Each index is only read once, the values are all resolved from that read.
 getSourcePackagesAtIndexStateFrom
   :: Verbosity
   -> RepoContext
-  -> Maybe String
+  -> [(String, TotalIndexState)]
   -> Maybe TotalIndexState
   -> Maybe ActiveRepos
   -> IO (SourcePackageDb, TotalIndexState, ActiveRepos)
@@ -333,7 +325,11 @@ getSourcePackagesAtIndexStateFrom verbosity repoCtxt _ _ _
         , headTotalIndexState
         , ActiveRepos []
         )
-getSourcePackagesAtIndexStateFrom verbosity repoCtxt mb_idxStateSource mb_idxState mb_activeRepos = do
+getSourcePackagesAtIndexStateFrom verbosity repoCtxt candidates mb_idxState mb_activeRepos = do
+  let mb_idxStateSource = case reverse candidates of
+        (source, _) : _ -> Just source
+        [] -> Nothing
+
   let describeState IndexStateHead = "most recent state"
       describeState (IndexStateTime time) = "historical state as of " ++ prettyShow time
 
@@ -376,7 +372,19 @@ getSourcePackagesAtIndexStateFrom verbosity repoCtxt mb_idxStateSource mb_idxSta
           RepoSecure{} -> idxState
           _ -> IndexStateHead
 
-    (pis, deps, isi) <- readRepoIndex verbosity repoCtxt r idxState'
+    -- Only a secure repository has entries to resolve an index-state to, and
+    -- there is nothing to compare unless the values asked for differ.
+    let requested = [(source, lookupIndexState rname tis) | (source, tis) <- candidates]
+        toResolve = case r of
+          RepoSecure{} | not (allEqual (map snd requested)) -> map snd requested
+          _ -> []
+
+    (pis, deps, isi, entries) <- readRepoIndex verbosity repoCtxt r idxState' toResolve
+
+    warnOnConflictingIndexStates
+      verbosity
+      rname
+      [(source, state, entry) | ((source, state), entry) <- zip requested entries]
 
     case idxState' of
       IndexStateHead -> do
@@ -530,20 +538,26 @@ deprecationAwareStrategy idx prefsByPkg pkgname
 -- All the 'SourcePackage's are marked as having come from the given 'Repo'.
 --
 -- This is a higher level wrapper used internally in cabal-install.
+--
+-- Also resolves other index states against the same read of the index. For
+-- each of them, in the order given, returns the timestamp of the index entry
+-- it resolves to. These are all 'NoTimestamp' when the index does not exist.
 readRepoIndex
   :: Verbosity
   -> RepoContext
   -> Repo
   -> RepoIndexState
-  -> IO (PackageIndex UnresolvedSourcePackage, [Dependency], IndexStateInfo)
-readRepoIndex verbosity repoCtxt repo idxState =
+  -> [RepoIndexState]
+  -> IO (PackageIndex UnresolvedSourcePackage, [Dependency], IndexStateInfo, [Timestamp])
+readRepoIndex verbosity repoCtxt repo idxState toResolve =
   handleNotFound $ do
-    ret@(_, _, isi) <-
+    ret@(_, _, isi, _) <-
       readPackageIndexCacheFile
         verbosity
         mkAvailablePackage
         (RepoIndex repoCtxt repo)
         idxState
+        toResolve
     when (isRepoRemote repo) $ do
       warnIfIndexIsOld =<< getIndexFileAge repo
       dieIfRequestedIdxIsNewer isi
@@ -576,7 +590,7 @@ readRepoIndex verbosity repoCtxt repo idxState =
                   ++ unRepoName (localRepoName local)
                   ++ " repository index: "
                   ++ show e
-          return (mempty, mempty, emptyStateInfo)
+          return (mempty, mempty, emptyStateInfo, map (const NoTimestamp) toResolve)
         else ioError e
 
     isOldThreshold :: Double
@@ -1102,23 +1116,31 @@ withIndexEntries verbosity index callback _ = do
 -- Throws IOException if any arise while accessing the index
 -- (unless the repo is local+no-index) and dies if the cache
 -- is corrupted and cannot be regenerated correctly.
+--
+-- Also resolves other index states against the same read of the index cache.
+-- For each of them, in the order given, returns the timestamp of the index
+-- entry it resolves to. A local+no-index repository has no entries, so there
+-- it is 'NoTimestamp'.
 readPackageIndexCacheFile
   :: Package pkg
   => Verbosity
   -> (PackageEntry -> pkg)
   -> Index
   -> RepoIndexState
-  -> IO (PackageIndex pkg, [Dependency], IndexStateInfo)
-readPackageIndexCacheFile verbosity mkPkg index idxState
+  -> [RepoIndexState]
+  -> IO (PackageIndex pkg, [Dependency], IndexStateInfo, [Timestamp])
+readPackageIndexCacheFile verbosity mkPkg index idxState toResolve
   | localNoIndex index = do
       cache0 <- readNoIndexCache verbosity index
       (pkgs, prefs) <- packageNoIndexFromCache verbosity mkPkg cache0
-      pure (pkgs, prefs, emptyStateInfo)
+      pure (pkgs, prefs, emptyStateInfo, map (const NoTimestamp) toResolve)
   | otherwise = do
-      (cache, isi) <- getIndexCache verbosity index idxState
+      cache0 <- readIndexCache verbosity index
+      let (cache, isi) = filterCache idxState cache0
+          entries = [isiMaxTime (snd (filterCache state cache0)) | state <- toResolve]
       indexHnd <- openFile (indexFile index) ReadMode
       (pkgs, deps) <- packageIndexFromCache verbosity mkPkg indexHnd cache
-      pure (pkgs, deps, isi)
+      pure (pkgs, deps, isi, entries)
 
 -- | Read 'Cache' and 'IndexStateInfo' from the repository index file.
 -- Throws IOException if any arise (e.g. the index or its cache are missing).
