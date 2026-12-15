@@ -890,12 +890,22 @@ build are executed.
     Install only the dependencies necessary to build the given packages.
     Not accepted by the ``repl`` command.
 
-    A package that depends on one of the given packages is not built either,
-    even if it is also a dependency of one of them. For example, if a local
-    package ``top`` depends on a package ``middle`` from Hackage, and
-    ``middle`` depends on another local package ``bottom``, then
-    ``cabal build all --only-dependencies`` builds neither ``bottom`` nor
-    ``middle``, because ``middle`` can't be built until ``bottom`` has been.
+    The targets themselves are not built, and neither is a dependency that
+    itself depends on a target, as it can't be built without building that
+    target. This happens when a package from a repository or a
+    ``source-repository-package`` depends on a local package. For example, in
+    a project with local packages ``top`` and ``bottom``:
+
+    .. code-block:: text
+
+        top               local          not built, a target
+        ├── leaf          from Hackage   built
+        └── middle        from Hackage   not built, depends on bottom
+            └── bottom    local          not built, a target
+
+    ``cabal build all --only-dependencies`` builds only ``leaf``.
+    ``cabal build top --only-dependencies`` builds ``leaf``, ``middle`` and
+    ``bottom``, since ``bottom`` is then a dependency and not a target.
 
 .. tip::
 
