@@ -8,6 +8,7 @@
 -- the elements of the input and no duplicates.  The unions keep their biased
 -- argument whole and add the elements of the other that are not already in
 -- it, so a union of a list without duplicates on its biased side has none.
+-- The types are defined in "Distribution.Compat.Prelude_LHAssumptions".
 module Distribution.Utils.Generic_LHAssumptions where
 
 import qualified Data.Set as Set
@@ -16,20 +17,12 @@ import Distribution.Utils.Generic
 
 {-@
 
-assume ordNub :: Ord a => xs:[a]
-  -> {v:[a] | unique v && len v <= len xs && Set.listElts v == Set.listElts xs}
+assume ordNub :: Ord a => xs:[a] -> NubOf a xs
 
-assume ordNubRight :: Ord a => xs:[a]
-  -> {v:[a] | unique v && len v <= len xs && Set.listElts v == Set.listElts xs}
+assume ordNubRight :: Ord a => xs:[a] -> NubOf a xs
 
-assume listUnion :: Ord a => a:[a] -> b:[a]
-  -> {v:[a] | (unique a => unique v)
-           && len a <= len v && len v <= len a + len b
-           && Set.listElts v == Set_cup (Set.listElts a) (Set.listElts b)}
+assume listUnion :: Ord a => xs:[a] -> ys:[a] -> LeftUnionOf a xs ys
 
-assume listUnionRight :: Ord a => a:[a] -> b:[a]
-  -> {v:[a] | (unique b => unique v)
-           && len b <= len v && len v <= len a + len b
-           && Set.listElts v == Set_cup (Set.listElts a) (Set.listElts b)}
+assume listUnionRight :: Ord a => xs:[a] -> ys:[a] -> RightUnionOf a xs ys
 
 @-}

@@ -408,7 +408,7 @@ takeWhileEndLE p = fst . foldr go ([], False)
 -- | Like 'Data.List.nub', but has @O(n log n)@ complexity instead of
 -- @O(n^2)@. Code for 'ordNub' and 'listUnion' taken from Niklas Hambüchen's
 -- <http://github.com/nh2/haskell-ordnub ordnub> package.
-{-@ ordNub :: Ord a => xs:[a] -> {v:[a] | unique v && len v <= len xs && Set.listElts v == Set.listElts xs} @-}
+{-@ ordNub :: Ord a => xs:[a] -> NubOf a xs @-}
 ordNub :: Ord a => [a] -> [a]
 ordNub = go Set.empty
   where
@@ -451,9 +451,7 @@ ordNubBy f l = go Set.empty l
                && Set.listElts v == Set_cup (Set.listElts xs) (Set.listElts ys)
                && ((unique xs && unique ys && Set_emp (Set_cap (Set.listElts xs) (Set.listElts ys))) => unique v)} @-}
 
-{-@ listUnion :: Ord a => a:[a] -> b:[a]
-      -> {v:[a] | (unique a => unique v) && len a <= len v && len v <= len a + len b
-                  && Set.listElts v == Set_cup (Set.listElts a) (Set.listElts b)} @-}
+{-@ listUnion :: Ord a => xs:[a] -> ys:[a] -> LeftUnionOf a xs ys @-}
 listUnion :: Ord a => [a] -> [a] -> [a]
 listUnion a b = a ++ ordNub (dropMembers (Set.fromList a) b)
 
@@ -478,7 +476,7 @@ dropMembers s (x : xs)
 --
 -- >>> ordNubRight [1,2,1] :: [Int]
 -- [2,1]
-{-@ ordNubRight :: Ord a => xs:[a] -> {v:[a] | unique v && len v <= len xs && Set.listElts v == Set.listElts xs} @-}
+{-@ ordNubRight :: Ord a => xs:[a] -> NubOf a xs @-}
 ordNubRight :: Ord a => [a] -> [a]
 ordNubRight xs = case go xs of (l, _) -> l
   where
@@ -508,9 +506,7 @@ sortNub = Set.toList . Set.fromList
 --
 -- >>> listUnionRight [1,2,3,4,3] [2,1,1]
 -- [4,3,2,1,1]
-{-@ listUnionRight :: Ord a => a:[a] -> b:[a]
-      -> {v:[a] | (unique b => unique v) && len b <= len v && len v <= len a + len b
-                  && Set.listElts v == Set_cup (Set.listElts a) (Set.listElts b)} @-}
+{-@ listUnionRight :: Ord a => xs:[a] -> ys:[a] -> RightUnionOf a xs ys @-}
 listUnionRight :: Ord a => [a] -> [a] -> [a]
 listUnionRight a b = ordNubRight (dropMembers (Set.fromList b) a) ++ b
 
