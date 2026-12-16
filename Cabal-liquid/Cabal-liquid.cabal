@@ -45,13 +45,6 @@ library assumptions
 -- source path over the same module from a package, so two verified modules
 -- sharing a component would see each other's copy instead of the library's,
 -- and the assumptions about the library's copy would no longer apply.
-library intervals
-  import:         liquid
-  hs-source-dirs: intervals
-  build-depends:  Cabal-liquid:assumptions
-  other-modules:
-    Distribution.Types.VersionInterval
-
 -- Needs liquidhaskell develop at 91a3d05d or later, where building a newtype
 -- is checked against the refinement of its field.  Matching on the
 -- constructor still does not relate the pattern variable to the argument's
@@ -145,13 +138,16 @@ library weightedpsq
   other-modules:
     Distribution.Solver.Modular.WeightedPSQ
 
--- The meaning of a version range, by reflection: withinRange is lifted into
--- the logic and the Theorems module, which is not a Cabal-syntax module,
--- proves facts about it.
+-- The meaning of a version range, by reflection: withinRange and the stages
+-- of the conversion to intervals are lifted into the logic, and the Theorems
+-- module, which is not a Cabal-syntax module, proves facts about them.
 library semantics
   import:         liquid
   hs-source-dirs: semantics
-  build-depends:  Cabal-liquid:assumptions
+  build-depends:
+    , Cabal-liquid:assumptions
+    , containers
   other-modules:
+    Distribution.Types.VersionInterval
     Distribution.Types.VersionRange
     Distribution.Types.VersionRange.Theorems

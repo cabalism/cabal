@@ -70,10 +70,6 @@ import Prelude ()
 
 {-@ LIQUID "--reflection" @-}
 
--- The major upper bound is a function of the logic too, without a
--- definition there, so that reflected code may mention it.
-{-@ opaque-reflect majorUpperBound @-}
-
 -- | Fold over the basic syntactic structure of a 'VersionRange'.
 --
 -- This provides a syntactic view of the expression defining the version range.

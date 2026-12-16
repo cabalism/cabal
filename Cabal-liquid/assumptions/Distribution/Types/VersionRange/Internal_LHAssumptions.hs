@@ -35,7 +35,10 @@ data VersionRangeF a
   | IntersectVersionRangesF { intersectLeftF :: a, intersectRightF :: a }
 
 // The major upper bound of a version is above it: the second component is
-// incremented, or appended when there is only one.
+// incremented, or appended when there is only one.  It is a function of the
+// logic too, without a definition there, so that reflected code may mention
+// it.
+opaque-reflect majorUpperBound
 assume majorUpperBound :: v:Version -> {u:Version | v < u}
 
 @-}

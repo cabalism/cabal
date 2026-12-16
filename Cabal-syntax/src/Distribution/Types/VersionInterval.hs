@@ -31,15 +31,46 @@ module Distribution.Types.VersionInterval
 
     -- * Invariants
   , invariantVersionIntervals
+
+    -- * Stages of the conversion
+    -- $stages
+  , stage1
+  , stage2
+  , stage3
+  , stage3go
+  , stage2and3
+  , intersections
+  , intersectionsWith
+  , intersectInterval
+  , intersectLower
+  , intersectUpper
+  , intersectBound
+  , keepNonEmpty
+  , unionUpper
+  , unionBound
+  , doesNotTouch
+  , nonEmptyVI
+  , isVersion0
+  , zeroLowerBound
   ) where
 
-import Control.Applicative (liftA2)
 import Control.Exception (assert)
-import Distribution.Compat.Prelude hiding (Applicative (..))
+import Distribution.Compat.Prelude
 import Prelude ()
 
 import Distribution.Types.Version
 import Distribution.Types.VersionRange.Internal
+
+import qualified Data.Set as Set ()
+
+{-@ LIQUID "--reflection" @-}
+
+-- The library's append and sort, and the first version, are functions of the
+-- logic without definitions there.  What the proofs need of them is assumed,
+-- in 'stage2' and in the Theorems module of Cabal-liquid.
+{-@ opaque-reflect ++ @-}
+{-@ opaque-reflect sortBy @-}
+{-@ opaque-reflect version0 @-}
 
 -- To test this module, and to run version range normalisation benchmarks:
 --
@@ -51,7 +82,14 @@ import Distribution.Types.VersionRange.Internal
 -- and are inert otherwise.  They prove, for the list of intervals built by
 -- 'stage2and3', the two clauses of 'invariantVersionIntervals' that do not
 -- depend on the versions being valid: each interval is non-empty and
--- consecutive intervals do not touch.
+-- consecutive intervals do not touch.  The stages are also reflected into
+-- LiquidHaskell's logic, which is why they are written by plain recursion,
+-- so that the Theorems module of Cabal-liquid can prove that the intervals
+-- of a range admit the same versions as the range.
+
+-- $stages
+-- The pieces of 'toVersionIntervals', exported for the proofs in the
+-- Cabal-liquid package.  They are not meant for other use.
 
 -------------------------------------------------------------------------------
 -- Data
@@ -68,10 +106,15 @@ import Distribution.Types.VersionRange.Internal
 -- or containment. It also makes it easier to identify \'simple\' version
 -- predicates for translation into foreign packaging systems that do not
 -- support complex version range expressions.
+{-@ data VersionIntervals = VersionIntervals { viList :: [VersionInterval] } @-}
 newtype VersionIntervals = VersionIntervals [VersionInterval]
   deriving (Eq, Show)
 
 -- | Inspect the list of version intervals.
+-- Matching on the constructor does not relate the pattern variable to the
+-- argument's list (liquidhaskell issue 2766), so this one accessor is
+-- assumed and the specifications of the others go through it.
+{-@ assume unVersionIntervals :: is:VersionIntervals -> {v:[VersionInterval] | v == viList is} @-}
 unVersionIntervals :: VersionIntervals -> [VersionInterval]
 unVersionIntervals (VersionIntervals is) = is
 
@@ -138,13 +181,18 @@ data Bound = ExclusiveBound | InclusiveBound deriving (Eq, Show)
 -- Non-empty intervals where no interval touches any interval before it.
 {-@ type SeparatedIntervals = [NonEmptyInterval]<{\x y -> Separated x y}> @-}
 
+-- Non-empty intervals whose lower bounds do not decrease.
+{-@ type SortedIntervals = [NonEmptyInterval]<{\x y -> LowerGE (viLower y) (viLower x)}> @-}
+
+{-@ reflect zeroLowerBound @-}
 {-@ zeroLowerBound :: {l:LowerBound | lbVersion l == 0 && lbBound l == InclusiveBound} @-}
 zeroLowerBound :: LowerBound
 zeroLowerBound = LowerBound version0 InclusiveBound
 
+{-@ reflect isVersion0 @-}
 {-@ isVersion0 :: v:Version -> {b:Bool | b <=> v == 0} @-}
 isVersion0 :: Version -> Bool
-isVersion0 = (==) version0
+isVersion0 v = v == version0
 
 -------------------------------------------------------------------------------
 -- Stage1
@@ -152,36 +200,42 @@ isVersion0 = (==) version0
 
 -- Every interval built from a leaf is non-empty because the versions in a
 -- 'VersionRange' are valid, an assumption recorded in Cabal-liquid.
+{-@ reflect stage1 @-}
 {-@ stage1 :: VersionRange -> [NonEmptyInterval] @-}
 stage1 :: VersionRange -> [VersionInterval]
-stage1 = cataVersionRange alg
-  where
-    -- version range leaves transform into singleton intervals
-    alg (ThisVersionF v) = [VersionInterval (LowerBound v InclusiveBound) (UpperBound v InclusiveBound)]
-    alg (LaterVersionF v) = [VersionInterval (LowerBound v ExclusiveBound) NoUpperBound]
-    alg (OrLaterVersionF v) = [VersionInterval (LowerBound v InclusiveBound) NoUpperBound]
-    alg (EarlierVersionF v)
-      | isVersion0 v = []
-      | otherwise = [VersionInterval zeroLowerBound (UpperBound v ExclusiveBound)]
-    alg (OrEarlierVersionF v) = [VersionInterval zeroLowerBound (UpperBound v InclusiveBound)]
-    -- \^>= version-range's upper bound should be MajorBound
-    alg (MajorBoundVersionF v) = [VersionInterval (LowerBound v InclusiveBound) (UpperBound (majorUpperBound v) ExclusiveBound)]
-    -- union: just merge the version intervals
-    alg (UnionVersionRangesF v1 v2) = v1 ++ v2
-    -- intersection: pairwise intersect. Strip empty intervals. Sort to restore the invariant.
-    alg (IntersectVersionRangesF v1 v2) = mapMaybe nonEmptyInterval $ liftA2 intersectInterval (stage2and3 v1) (stage2and3 v2)
+-- version range leaves transform into singleton intervals
+stage1 (ThisVersion v) = [VersionInterval (LowerBound v InclusiveBound) (UpperBound v InclusiveBound)]
+stage1 (LaterVersion v) = [VersionInterval (LowerBound v ExclusiveBound) NoUpperBound]
+stage1 (OrLaterVersion v) = [VersionInterval (LowerBound v InclusiveBound) NoUpperBound]
+stage1 (EarlierVersion v)
+  | isVersion0 v = []
+  | otherwise = [VersionInterval zeroLowerBound (UpperBound v ExclusiveBound)]
+stage1 (OrEarlierVersion v) = [VersionInterval zeroLowerBound (UpperBound v InclusiveBound)]
+-- \^>= version-range's upper bound should be MajorBound
+stage1 (MajorBoundVersion v) = [VersionInterval (LowerBound v InclusiveBound) (UpperBound (majorUpperBound v) ExclusiveBound)]
+-- union: just merge the version intervals
+stage1 (UnionVersionRanges a b) = stage1 a ++ stage1 b
+-- intersection: pairwise intersect. Strip empty intervals. Sort to restore the invariant.
+stage1 (IntersectVersionRanges a b) = keepNonEmpty (intersections (stage2and3 (stage1 a)) (stage2and3 (stage1 b)))
 
--- Check that interval is non-empty
-{-@ nonEmptyInterval :: VersionInterval -> Maybe NonEmptyInterval @-}
-nonEmptyInterval :: VersionInterval -> Maybe VersionInterval
-nonEmptyInterval i | nonEmptyVI i = Just i
-nonEmptyInterval _ = Nothing
+-- | The non-empty intervals of a list.
+{-@ reflect keepNonEmpty @-}
+{-@ keepNonEmpty :: [VersionInterval] -> [NonEmptyInterval] @-}
+keepNonEmpty :: [VersionInterval] -> [VersionInterval]
+keepNonEmpty [] = []
+keepNonEmpty (i : is)
+  | nonEmptyVI i = i : keepNonEmpty is
+  | otherwise = keepNonEmpty is
 
 -------------------------------------------------------------------------------
 -- Stage2
 -------------------------------------------------------------------------------
 
-{-@ stage2 :: [NonEmptyInterval] -> [NonEmptyInterval] @-}
+-- The sort is a function of the logic without a definition there, and so is
+-- this stage.  What is assumed of it is what sorting does: the result is a
+-- permutation of the argument in which the lower bounds do not decrease.
+{-@ opaque-reflect stage2 @-}
+{-@ assume stage2 :: xs:[NonEmptyInterval] -> {v:SortedIntervals | len v == len xs && Set.listElts v == Set.listElts xs} @-}
 stage2 :: [VersionInterval] -> [VersionInterval]
 stage2 = sortBy lowerboundCmp
 
@@ -201,25 +255,28 @@ lowerboundCmp (VersionInterval (LowerBound v vb) _) (VersionInterval (LowerBound
 
 -- Post-processing takes a list of ordered version intervals,
 -- but possibly overlapping, and creates 'VersionIntervals'.
-{-@ postprocess :: [NonEmptyInterval] -> VersionIntervals @-}
+{-@ postprocess :: xs:[NonEmptyInterval] -> {is:VersionIntervals | viList is == stage2and3 xs} @-}
 postprocess :: [VersionInterval] -> VersionIntervals
 postprocess = checkInvariant . VersionIntervals . stage2and3
 
+{-@ reflect stage2and3 @-}
 {-@ stage2and3 :: [NonEmptyInterval] -> SeparatedIntervals @-}
 stage2and3 :: [VersionInterval] -> [VersionInterval]
-stage2and3 = stage3 . stage2
+stage2and3 xs = stage3 (stage2 xs)
 
-{-@ stage3 :: [NonEmptyInterval] -> SeparatedIntervals @-}
+{-@ reflect stage3 @-}
+{-@ stage3 :: SortedIntervals -> SeparatedIntervals @-}
 stage3 :: [VersionInterval] -> [VersionInterval]
 stage3 [] = []
 stage3 (VersionInterval lb ub : rest) = stage3go lb ub rest
 
 -- The intervals emitted all start at or after @lb@, which is what makes the
 -- interval emitted before them separated from each of them.
+{-@ reflect stage3go @-}
 {-@ stage3go
       :: lb:LowerBound
       -> ub:{UpperBound | NonEmptyBounds lb ub}
-      -> xs:[NonEmptyInterval]
+      -> xs:[{i:NonEmptyInterval | LowerGE (viLower i) lb}]<{\x y -> LowerGE (viLower y) (viLower x)}>
       -> {v:[{i:NonEmptyInterval | LowerGE (viLower i) lb}]<{\x y -> Separated x y}> | len v > 0}
       / [len xs]
   @-}
@@ -234,24 +291,44 @@ stage3go !lb !ub (VersionInterval lb' ub' : rest')
 -- Intersections
 -------------------------------------------------------------------------------
 
+-- | The intersections of each interval of the first list with each interval
+-- of the second, in that order.
+{-@ reflect intersections @-}
+intersections :: [VersionInterval] -> [VersionInterval] -> [VersionInterval]
+intersections [] _ = []
+intersections (x : xs) ys = intersectionsWith x ys ++ intersections xs ys
+
+-- | The intersections of an interval with each interval of a list.
+{-@ reflect intersectionsWith @-}
+intersectionsWith :: VersionInterval -> [VersionInterval] -> [VersionInterval]
+intersectionsWith _ [] = []
+intersectionsWith x (y : ys) = intersectInterval x y : intersectionsWith x ys
+
+-- | The intersection of two intervals, which may be empty.
+{-@ reflect intersectInterval @-}
 intersectInterval :: VersionInterval -> VersionInterval -> VersionInterval
 intersectInterval (VersionInterval lv uv) (VersionInterval lu uu) =
   VersionInterval (intersectLower lv lu) (intersectUpper uv uu)
 
+-- The bounds are combined by comparisons rather than 'compare' so that
+-- LiquidHaskell can reflect these functions.
+{-@ reflect intersectLower @-}
 intersectLower :: LowerBound -> LowerBound -> LowerBound
-intersectLower (LowerBound v vb) (LowerBound u ub) = case compare v u of
-  EQ -> LowerBound v (intersectBound vb ub)
-  LT -> LowerBound u ub
-  GT -> LowerBound v vb
+intersectLower (LowerBound v vb) (LowerBound u ub)
+  | v == u = LowerBound v (intersectBound vb ub)
+  | v < u = LowerBound u ub
+  | otherwise = LowerBound v vb
 
+{-@ reflect intersectUpper @-}
 intersectUpper :: UpperBound -> UpperBound -> UpperBound
 intersectUpper NoUpperBound b = b
 intersectUpper b NoUpperBound = b
-intersectUpper (UpperBound v vb) (UpperBound u ub) = case compare v u of
-  EQ -> UpperBound v (intersectBound vb ub)
-  LT -> UpperBound v vb
-  GT -> UpperBound u ub
+intersectUpper (UpperBound v vb) (UpperBound u ub)
+  | v == u = UpperBound v (intersectBound vb ub)
+  | v < u = UpperBound v vb
+  | otherwise = UpperBound u ub
 
+{-@ reflect intersectBound @-}
 intersectBound :: Bound -> Bound -> Bound
 intersectBound InclusiveBound InclusiveBound = InclusiveBound
 intersectBound _ _ = ExclusiveBound
@@ -261,15 +338,17 @@ intersectBound _ _ = ExclusiveBound
 -------------------------------------------------------------------------------
 
 {-@ unionUpper :: a:UpperBound -> b:UpperBound -> {v:UpperBound | UpperGE v a && UpperGE v b} @-}
+{-@ reflect unionUpper @-}
 unionUpper :: UpperBound -> UpperBound -> UpperBound
 unionUpper NoUpperBound _ = NoUpperBound
 unionUpper _ NoUpperBound = NoUpperBound
-unionUpper (UpperBound v vb) (UpperBound u ub) = case compare v u of
-  EQ -> UpperBound v (unionBound vb ub)
-  LT -> UpperBound u ub
-  GT -> UpperBound v vb
+unionUpper (UpperBound v vb) (UpperBound u ub)
+  | v == u = UpperBound v (unionBound vb ub)
+  | v < u = UpperBound u ub
+  | otherwise = UpperBound v vb
 
 {-@ unionBound :: a:Bound -> b:Bound -> {v:Bound | v == InclusiveBound || (v == a && v == b)} @-}
+{-@ reflect unionBound @-}
 unionBound :: Bound -> Bound -> Bound
 unionBound ExclusiveBound ExclusiveBound = ExclusiveBound
 unionBound _ _ = InclusiveBound
@@ -299,6 +378,7 @@ unionBound _ _ = InclusiveBound
 -- >       ,UpperBound v' InclusiveBound)] <- asVersionIntervals vr
 -- >    , v == v'   = Just v
 -- >    | otherwise = Nothing
+{-@ asVersionIntervals :: r:VersionRange -> {is:[VersionInterval] | is == stage2and3 (stage1 r)} @-}
 asVersionIntervals :: VersionRange -> [VersionInterval]
 asVersionIntervals = unVersionIntervals . toVersionIntervals
 
@@ -313,6 +393,7 @@ asVersionIntervals = unVersionIntervals . toVersionIntervals
 --       |---         (---              (---         [---         [---
 -- @
 {-@ doesNotTouch :: u:UpperBound -> l:LowerBound -> {v:Bool | v <=> DoesNotTouch u l} @-}
+{-@ reflect doesNotTouch @-}
 doesNotTouch :: UpperBound -> LowerBound -> Bool
 doesNotTouch NoUpperBound _ = False
 doesNotTouch (UpperBound u ub) (LowerBound l lb) =
@@ -343,6 +424,7 @@ invariantVersionIntervals (VersionIntervals intervals) =
 -- condition.  The invariant is proven on the list of intervals instead, see
 -- 'stage2and3', so this runtime check is left out of verification.
 {-@ ignore checkInvariant @-}
+{-@ assume checkInvariant :: is:VersionIntervals -> {v:VersionIntervals | v == is} @-}
 checkInvariant :: VersionIntervals -> VersionIntervals
 checkInvariant is = assert (invariantVersionIntervals is) is
 {-# INLINE checkInvariant #-}
@@ -357,6 +439,7 @@ validInterval i@(VersionInterval l u) = validLower l && validUpper u && nonEmpty
 -- Check an interval is non-empty
 --
 {-@ nonEmptyVI :: i:VersionInterval -> {v:Bool | v <=> NonEmptyVI i} @-}
+{-@ reflect nonEmptyVI @-}
 nonEmptyVI :: VersionInterval -> Bool
 nonEmptyVI (VersionInterval _ NoUpperBound) = True
 nonEmptyVI (VersionInterval (LowerBound l lb) (UpperBound u ub)) =
@@ -367,6 +450,7 @@ nonEmptyVI (VersionInterval (LowerBound l lb) (UpperBound u ub)) =
 -------------------------------------------------------------------------------
 
 -- | Convert a 'VersionRange' to a sequence of version intervals.
+{-@ toVersionIntervals :: r:VersionRange -> {is:VersionIntervals | viList is == stage2and3 (stage1 r)} @-}
 toVersionIntervals :: VersionRange -> VersionIntervals
 toVersionIntervals = postprocess . stage1
 

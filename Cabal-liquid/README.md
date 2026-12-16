@@ -62,8 +62,14 @@ companion are the example.
 
 ## Modules under verification
 
-- `Distribution.Types.VersionInterval`: the intervals built from a version
-  range are non-empty and pairwise separated.
+- `Distribution.Types.VersionInterval`: the list of intervals built by
+  `stage2and3` satisfies the two clauses of `invariantVersionIntervals`
+  that do not depend on the versions being valid.  The stages of the
+  conversion are also reflected into the logic, so they are written by
+  plain recursion, with comparisons in place of `compare`, and exported for
+  the proofs.  The sort is assumed, as a permutation that leaves the lower
+  bounds non-decreasing, and so are the library's append, the wrapping of
+  the result and the accessor that unwraps it.
 - `Distribution.Types.Version`: the packed representation is well formed and
   only used for components that fit it, and `mkVersion` and `versionNumbers`
   are inverses.  What the bit operations do to the four 16-bit fields is
@@ -124,13 +130,15 @@ companion are the example.
   range, is reflected into the logic, and the `Theorems` module of the
   `semantics` sub-library, which is not a Cabal-syntax module, proves facts
   about it: a version is in its own `>=` and `^>=` ranges and not in its
-  own `>` range, and union and intersection mean disjunction and
-  conjunction.  For this `withinRange` is written by recursion on the range
-  rather than with `foldVersionRange`, `majorUpperBound` is an uninterpreted
-  function of the logic by opaque reflection, with its assumed bound, and
-  the companion of the `Internal` module declares the `VersionRange` type
-  with field names for the selectors reflection needs.  The folds and
-  queries that recurse through a function are marked `lazy`.
+  own `>` range, union and intersection mean disjunction and conjunction,
+  and the intervals of a range, the list `asVersionIntervals` is specified
+  to return, admit exactly the versions the range does.  For this
+  `withinRange` is written by recursion on the range rather than with
+  `foldVersionRange`, `majorUpperBound` is an uninterpreted function of the
+  logic by opaque reflection, with its assumed bound, and the companion of
+  the `Internal` module declares the `VersionRange` type with field names
+  for the selectors reflection needs.  The folds and queries that recurse
+  through a function are marked `lazy`.
 
 ## Theorems
 
@@ -143,6 +151,18 @@ such as the bound on `majorUpperBound`, enters the proof by naming the value
 in a `let`, as `withinMajorBound` does.  Reflection needs the data type to
 have a declaration in the logic with field names, which the companion of
 `Distribution.Types.VersionRange.Internal` provides for `VersionRange`.
+
+The proof about intervals is an induction over the range and over the
+lists of each stage, one lemma per function.  Unfolding stops at a guard
+the solver cannot decide, so a proof about arbitrary bounds matches on their
+constructors and compares their versions itself, and the value of a measure
+such as `isBounded` is known only for a variable matched against a
+constructor, not for one that merely failed an earlier pattern.  A function
+named in a specification must be exported by its module, which is why the
+stages of the conversion are.  The library's `++` and `sortBy` have no
+unfolding in their interface files, so they cannot be reflected; they are
+opaque functions of the logic, and what the proofs need of them is assumed
+in one place each.
 
 ## Known limitations of the plugin
 
