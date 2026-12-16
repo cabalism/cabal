@@ -52,6 +52,14 @@ companion modules named `<Module>_LHAssumptions`, which LiquidHaskell finds
 by name.  These are trusted, not checked.  Keep them in the `assumptions`
 sub-library so they are compiled before the modules that need them.
 
+LiquidHaskell looks for these companions for the modules a verified module
+imports directly, so a module must import a function from the module that
+defines it, not from one that re-exports it, for the companion to be found.
+Where a module is verified in its own sub-library and also imported by
+another, its companion repeats the specifications proved there, so that the
+importer can rely on what was checked: `Distribution.Utils.Generic` and its
+companion are the example.
+
 ## Modules under verification
 
 - `Distribution.Types.VersionInterval`: the intervals built from a version
@@ -63,40 +71,78 @@ sub-library so they are compiled before the modules that need them.
 
 - `Distribution.Compat.NonEmptySet`: the set is never empty, so `panic` is
   unreachable, and each operation is described by the set it returns.  The
-  specification of `delete` found that it discarded its own result.  Not
-  built yet, see the `nonemptyset` sub-library.
+  specification of `delete` found that it discarded its own result.  The
+  operations read the set through `toSet`, whose specification is assumed,
+  see the newtype paragraph below.
 - `Distribution.Utils.Generic`: the list utilities are described by the
   length and the elements of their results, `wrapLine` produces no empty
   line, `validateUTF8` reports an offset inside its input, and every
-  recursion terminates.  Functions written with `foldr` have no
-  specification.
+  recursion terminates.  `ordNub` and `ordNubRight` return the elements of
+  their input without duplicates, and `listUnion` and `listUnionRight` the
+  union of the elements, without duplicates when their biased argument has
+  none.  For that `ordNub` has a loop of its own rather than `ordNubBy id`,
+  the two unions drop members through a small recursion instead of `filter`,
+  and `ordNubRight` is a recursion instead of a `foldr`; what `++` does to
+  the elements is assumed in the module.  Other functions written with
+  `foldr` have no specification.
 - `Distribution.Types.VersionInterval.Legacy`: the invariant of
   `VersionIntervals` is the type of its field; conversion from a range, the
   complement and `relaxHeadInterval` are proved to keep it, the `Ord`
   instances to implement the documented containment orders, and the two
   interval merges to return non-empty intervals.  Union, intersection and
   `relaxLastInterval` are not checked, see the note in the module.
+- `Distribution.Types.VersionRange.Internal`: compiled under the plugin with
+  no specifications yet.  The recursion schemes and the parser are marked
+  `lazy`, since they do not recurse on a smaller argument.  Under the
+  integer model of `Version` little else here is provable.
+- `Distribution.Utils.NubList`, of the Cabal library: the list has no
+  duplicates, as the type of the field of each newtype, and the smart
+  constructors, the unions behind the `Semigroup` instances and `mempty` are
+  checked against it, given what the functions of
+  `Distribution.Utils.Generic` were proved to do.  The instance methods are
+  defined as functions with specifications, see the inference paragraph
+  below.
 
 ## Known limitations of the plugin
 
 The helper package is built without optimisation because LiquidHaskell cannot
 handle `UNPACK` fields.  The plugin is taken from the upstream repository
 rather than Hackage because the fixes it needs are not released yet, see
-`cabal.liquid.project`.  The `nonemptyset` sub-library is not buildable; the
-comment on it in the package description says what it waits for upstream.
+`cabal.liquid.project`.
 
-Newtypes are a moving target.  With the pinned release a newtype is its
-representation in the logic, with upstream develop it is a type of its own
-whose field measure is not yet related to the value it was built from, and
-in neither is the constructor refinement checked where a value is built.
-A type `invariant` is what makes functions see the property, and it is an
-assumption until construction is checked.
+Newtypes are a moving target.  With develop at 91a3d05d a newtype is a type
+of its own and the refinement of its field is checked where a value is
+built, with or without a type parameter (issue 2813, fixed by pull request
+2817 on 2026-12-13; before it a parameterised newtype such as `NubList a`
+was built unchecked).  Unwrapping is the remaining half: matching `NES s`
+gives `s` the refinement of the field but not `s == nesSet arg`, so a
+specification that speaks of the argument's set cannot be proved through a
+pattern match (issue 2766).  `NonEmptySet` therefore reads its set through
+`toSet`, whose specification is assumed, once, and the other operations are
+checked against it.
+
+A binder without a specification is treated in two ways.  An exported
+function gets true argument types and its body is checked.  An unexported
+function, or an instance method, gets a type the solver infers, and when
+nothing in the module calls it the inferred argument types can be `false`,
+under which the body proves anything.  So every unexported function that
+builds a checked type needs a specification, one with no refinements will
+do, and an instance method should be defined as such a function:
+`(<>) = unionNubList` in `NubList`.  Without that the `Semigroup` instance
+of `NubList` passed with `++` in place of the union.
+
+An `assume` for an imported function that liquid-base already specifies,
+such as `++`, is ignored when written in an `_LHAssumptions` companion but
+takes effect written in the verified module itself.
 
 A local group of mutually recursive functions must have a type signature on
-each of them or on none: with a signature on some, the plugin crashes in its
-termination check.  A local function whose inferred type is more general
-than its use, such as a helper on `(a, UpperBound)`, needs a signature too,
-or nothing is known about the component with the type variable.
+each of them or on none: with a signature on some, the pinned plugin crashes
+in its termination check.  This is fixed on a branch of the plugin, rebased
+on develop 91a3d05d and verified against `validateUTF8` without its extra
+signatures; the signatures stay until the fix is upstream.  A local function
+whose inferred type is more general than its use, such as a helper on
+`(a, UpperBound)`, needs a signature too, or nothing is known about the
+component with the type variable.
 
 A refinement on a component of a tuple, `({v:Int | 0 < v}, Bool)`, is not
 related to the measures `fst` and `snd` of a binder of that type, in either
@@ -117,4 +163,7 @@ takes from the class default.
 Check that a module's verification is not vacuous: a `WARNING: Found false`
 line from the plugin means some binder was inferred to be unreachable, and if
 that binder is top level every specification in the module passes trivially.
-Breaking the code on purpose and expecting UNSAFE is the quickest test.
+The line is expected for an argument specified as `false`, such as the
+message of `panic` in `NonEmptySet`, and absent for some vacuous instance
+methods, so breaking the code on purpose and expecting UNSAFE is the only
+reliable test.

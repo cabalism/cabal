@@ -12,11 +12,20 @@ module Distribution.Utils.NubList
 import Distribution.Compat.Prelude
 import Prelude ()
 
-import Distribution.Simple.Utils
+-- The nub functions are imported from the module that defines them rather
+-- than from "Distribution.Simple.Utils", which re-exports them, so that
+-- LiquidHaskell finds the assumptions written for that module.
+import Distribution.Utils.Generic (listUnion, listUnionRight, ordNub, ordNubRight)
 
 import qualified Text.Read as R
 
 -- | NubList : A de-duplicated list that maintains the original order.
+--
+-- The LiquidHaskell specification states the invariant, that the list has no
+-- duplicates.  Every construction in this module is checked against it, in
+-- the smart constructor, in 'unionNubList' and in 'mempty', given what
+-- 'ordNub' and 'listUnion' are assumed to do.
+{-@ newtype NubList a = NubList { fromNubList :: {v:[a] | unique v} } @-}
 newtype NubList a = NubList {fromNubList :: [a]}
   deriving (Eq, Generic)
 
@@ -50,7 +59,20 @@ instance Ord a => Monoid (NubList a) where
   mempty = NubList []
 
 instance Ord a => Semigroup (NubList a) where
-  (NubList xs) <> (NubList ys) = NubList $ xs `listUnion` ys
+  (<>) = unionNubList
+
+-- | The first list followed by the elements of the second that are not in
+-- it.
+--
+-- A function of its own, with a specification, rather than the body of the
+-- instance method.  LiquidHaskell infers the type of an instance method, or
+-- of a function that is not exported, when it has no specification, and
+-- the inferred argument types can be false, which proves the body vacuously.
+-- Exported functions without a specification are given true argument types
+-- and checked.
+{-@ unionNubList :: Ord a => NubList a -> NubList a -> NubList a @-}
+unionNubList :: Ord a => NubList a -> NubList a -> NubList a
+unionNubList (NubList xs) (NubList ys) = NubList (xs `listUnion` ys)
 
 instance Show a => Show (NubList a) where
   show (NubList list) = show list
@@ -78,6 +100,7 @@ instance NFData a => NFData (NubList a) where
 -- ["-XNoFoo", "-XFoo", "-XNoFoo"]@ will result in @["-XFoo", "-XNoFoo"]@,
 -- unlike the normal 'NubList', which is left-biased. Built on top of
 -- 'ordNubRight' and 'listUnionRight'.
+{-@ newtype NubListR a = NubListR { fromNubListR :: {v:[a] | unique v} } @-}
 newtype NubListR a = NubListR {fromNubListR :: [a]}
   deriving (Eq)
 
@@ -93,7 +116,13 @@ instance Ord a => Monoid (NubListR a) where
   mempty = NubListR []
 
 instance Ord a => Semigroup (NubListR a) where
-  (NubListR xs) <> (NubListR ys) = NubListR $ xs `listUnionRight` ys
+  (<>) = unionNubListR
+
+-- | The elements of the first list that are not in the second, followed by
+-- the second list.  See 'unionNubList' for why this is a function.
+{-@ unionNubListR :: Ord a => NubListR a -> NubListR a -> NubListR a @-}
+unionNubListR :: Ord a => NubListR a -> NubListR a -> NubListR a
+unionNubListR (NubListR xs) (NubListR ys) = NubListR (xs `listUnionRight` ys)
 
 instance Show a => Show (NubListR a) where
   show (NubListR list) = show list

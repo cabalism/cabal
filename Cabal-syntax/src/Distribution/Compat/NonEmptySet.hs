@@ -49,7 +49,8 @@ newtype NonEmptySet a = NES (Set.Set a)
 -- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
 -- otherwise.  The set inside is never empty, so 'toNonEmpty' cannot reach
 -- 'panic', and each operation is described by the set it returns, reached
--- through the field @nesSet@ in the logic.
+-- through the field @nesSet@ in the logic.  The operations read the set
+-- through 'toSet', whose specification is assumed, see the comment there.
 {-@ newtype NonEmptySet a = NES { nesSet :: {s:Set.Set a | not (Set_emp s)} } @-}
 {-@ invariant {v:NonEmptySet a | not (Set_emp (nesSet v))} @-}
 
@@ -105,7 +106,7 @@ singleton = NES . Set.singleton
 
 {-@ insert :: Ord a => x:a -> s:NonEmptySet a -> {v:NonEmptySet a | nesSet v == Set_cup (nesSet s) (Set_sng x)} @-}
 insert :: Ord a => a -> NonEmptySet a -> NonEmptySet a
-insert x (NES xs) = NES (Set.insert x xs)
+insert x s = NES (Set.insert x (toSet s))
 
 -------------------------------------------------------------------------------
 -- Deletion
@@ -121,11 +122,11 @@ insert x (NES xs) = NES (Set.insert x xs)
               && (isJust v => nesSet (fromJust v) == Set_dif (nesSet s) (Set_sng x))}
   @-}
 delete :: Ord a => a -> NonEmptySet a -> Maybe (NonEmptySet a)
-delete x (NES xs)
+delete x s
   | Set.null res = Nothing
   | otherwise = Just (NES res)
   where
-    res = Set.delete x xs
+    res = Set.delete x (toSet s)
 
 -- Assumed: LiquidHaskell has no specification for 'Set.filter', and one
 -- written here for it would be taken for this module's 'filter'.
@@ -143,17 +144,21 @@ fromNonEmpty (x :| xs) = NES (Set.fromList (x : xs))
 -- The empty case cannot happen, which LiquidHaskell checks through the
 -- precondition of 'panic'.
 toNonEmpty :: NonEmptySet a -> NonEmpty a
-toNonEmpty (NES s) = case Set.toList s of
+toNonEmpty s = case Set.toList (toSet s) of
   [] -> panic "toNonEmpty"
   x : xs -> x :| xs
 
 -- Going through 'toSet' rather than matching on 'NES' lets LiquidHaskell
--- relate the list to the set; the pattern match is a cast it sees through.
+-- relate the result to the set inside, see 'toSet'.
 {-@ toList :: s:NonEmptySet a -> {xs:[a] | Set.listElts xs == nesSet s} @-}
 toList :: NonEmptySet a -> [a]
 toList = Set.toList . toSet
 
-{-@ toSet :: s:NonEmptySet a -> {v:Set.Set a | v == nesSet s && not (Set_emp v)} @-}
+-- Assumed: matching on the constructor of a newtype with a type parameter
+-- tells LiquidHaskell that the set is not empty but not that it is the set
+-- inside the argument (liquidhaskell issue 2766), so that fact is trusted
+-- here, once, and every other operation reaches the set through 'toSet'.
+{-@ assume toSet :: s:NonEmptySet a -> {v:Set.Set a | v == nesSet s && not (Set_emp v)} @-}
 toSet :: NonEmptySet a -> Set.Set a
 toSet (NES s) = s
 
@@ -163,7 +168,7 @@ toSet (NES s) = s
 
 {-@ member :: Ord a => x:a -> s:NonEmptySet a -> {v:Bool | v <=> Set_mem x (nesSet s)} @-}
 member :: Ord a => a -> NonEmptySet a -> Bool
-member x (NES xs) = Set.member x xs
+member x = Set.member x . toSet
 
 -------------------------------------------------------------------------------
 -- Map
@@ -174,7 +179,7 @@ map
   => (a -> b)
   -> NonEmptySet a
   -> NonEmptySet b
-map f (NES x) = NES (Set.map f x)
+map f = NES . Set.map f . toSet
 
 -------------------------------------------------------------------------------
 -- Internal

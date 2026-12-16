@@ -215,6 +215,11 @@ projectVersionRange (IntersectVersionRanges a b) = IntersectVersionRangesF a b
 -- | Fold 'VersionRange'.
 --
 -- @since 2.2
+--
+-- The recursion schemes recurse through 'fmap' rather than on a smaller
+-- argument, and whether 'hyloVersionRange' terminates depends on its
+-- arguments, so LiquidHaskell is not asked to prove termination for them.
+{-@ lazy cataVersionRange @-}
 cataVersionRange :: (VersionRangeF a -> a) -> VersionRange -> a
 cataVersionRange f = c where c = f . fmap c . projectVersionRange
 
@@ -234,12 +239,14 @@ embedVersionRange (IntersectVersionRangesF a b) = IntersectVersionRanges a b
 -- | Unfold 'VersionRange'.
 --
 -- @since 2.2
+{-@ lazy anaVersionRange @-}
 anaVersionRange :: (a -> VersionRangeF a) -> a -> VersionRange
 anaVersionRange g = a where a = embedVersionRange . fmap a . g
 
 -- | Refold 'VersionRange'.
 --
 -- @since 2.2
+{-@ lazy hyloVersionRange @-}
 hyloVersionRange
   :: (VersionRangeF VersionRange -> VersionRange)
   -> (VersionRange -> VersionRangeF VersionRange)
@@ -353,6 +360,10 @@ instance Parsec VersionRange where
 --   versions, 'PkgConfigVersionRange'.
 --
 -- @since 3.0
+--
+-- The parser recurses through the parsing monad, so LiquidHaskell is not asked
+-- to prove that it terminates.
+{-@ lazy versionRangeParser @-}
 versionRangeParser :: forall m. CabalParsing m => m Int -> CabalSpecVersion -> m VersionRange
 versionRangeParser digitParser csv = expr
   where

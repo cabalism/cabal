@@ -11,9 +11,12 @@
 --
 -- LiquidHaskell ships no specifications for 'NonEmpty'.  The measure 'neLen'
 -- is its length, so that it can be related to the length of a list.
+--
+-- The measure 'unique' holds of a list without duplicates.
 module Distribution.Compat.Prelude_LHAssumptions where
 
 import Data.Maybe_LHAssumptions ()
+import qualified Data.Set as Set
 import Data.Word
 import Distribution.Compat.Prelude
 
@@ -24,5 +27,9 @@ invariant {v:Word64 | 0 <= v}
 
 measure neLen :: NonEmpty a -> Int
   neLen ((:|) x xs) = 1 + len xs
+
+measure unique :: [a] -> Bool
+  unique [] = true
+  unique (x:xs) = unique xs && not (Set_mem x (Set.listElts xs))
 
 @-}

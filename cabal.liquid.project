@@ -29,15 +29,15 @@ package Cabal-liquid
   -- https://github.com/ucsd-progsys/liquidhaskell/issues/2629.
   optimization: False
 
--- The fixes this project needs, liquidhaskell pull request 2700 above all,
--- are merged upstream but not in a Hackage release yet, so the plugin is
--- taken from the upstream repository.  liquid-fixpoint comes from the same
--- clone, as a submodule, because the version develop needs is unreleased
--- too.  Point at Hackage once a release includes them.
+-- The fixes this project needs, liquidhaskell pull requests 2700, 2812 and
+-- 2817 above all, are merged upstream but not in a Hackage release yet, so
+-- the plugin is taken from the upstream repository.  liquid-fixpoint comes
+-- from the same clone, as a submodule, because the version develop needs is
+-- unreleased too.  Point at Hackage once a release includes them.
 source-repository-package
   type: git
   location: https://github.com/ucsd-progsys/liquidhaskell.git
-  tag: 7c809b687388dc837c53b9db29b0a70b7165b716
+  tag: 91a3d05d55a2cc49e4fcd77ab463c659e1e71416
   subdir: . liquidhaskell-boot liquid-fixpoint
 
 -- liquidhaskell-boot depends on the Cabal library with a bound below the

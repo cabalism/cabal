@@ -30,10 +30,12 @@ common liquid
 library assumptions
   import:          liquid
   hs-source-dirs:  assumptions
+  build-depends:   containers
   exposed-modules:
     Distribution.Compat.Prelude_LHAssumptions
     Distribution.Types.Version_LHAssumptions
     Distribution.Types.VersionRange.Internal_LHAssumptions
+    Distribution.Utils.Generic_LHAssumptions
 
 -- Each module under verification is a symbolic link to the module of the same
 -- name in the library that owns it.  Listing a module puts it under
@@ -50,15 +52,13 @@ library intervals
   other-modules:
     Distribution.Types.VersionInterval
 
--- Not built yet: with the pinned liquidhaskell the field of a newtype cannot
--- be related to the set it was built from (liquidhaskell issue 2766), so no
--- specification mentioning the set can be proved.  With release 0.9.14.1.1,
--- which still treated a newtype as its representation, the Data deriving
--- cut and the specifications written against the set itself, the module
--- verified and deliberate bugs were caught.  Flip buildable to try it.
+-- Needs liquidhaskell develop at 91a3d05d or later, where building a newtype
+-- is checked against the refinement of its field.  Matching on the
+-- constructor still does not relate the pattern variable to the argument's
+-- set (liquidhaskell issue 2766), so the module reads the set through an
+-- assumed toSet.
 library nonemptyset
   import:         liquid
-  buildable:      False
   hs-source-dirs: nonemptyset
   build-depends:
     , Cabal-liquid:assumptions
@@ -103,3 +103,27 @@ library legacy
   build-depends:  Cabal-liquid:assumptions
   other-modules:
     Distribution.Types.VersionInterval.Legacy
+
+-- Baseline, no specifications yet.
+library versionrange
+  import:         liquid
+  hs-source-dirs: versionrange
+  build-depends:
+    , Cabal-liquid:assumptions
+    , pretty
+  other-modules:
+    Distribution.Types.VersionRange.Internal
+
+-- A module of the Cabal library.  After its import change it depends only on
+-- Cabal-syntax and base.
+--
+-- Needs liquidhaskell develop at 91a3d05d or later: before pull request 2817
+-- (2026-12-13) building a newtype with a type parameter was not checked
+-- against the refinement of its field, and the module passed with any smart
+-- constructor.
+library nublist
+  import:         liquid
+  hs-source-dirs: nublist
+  build-depends:  Cabal-liquid:assumptions
+  other-modules:
+    Distribution.Utils.NubList

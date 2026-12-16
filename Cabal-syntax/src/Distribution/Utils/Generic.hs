@@ -408,9 +408,22 @@ takeWhileEndLE p = fst . foldr go ([], False)
 -- | Like 'Data.List.nub', but has @O(n log n)@ complexity instead of
 -- @O(n^2)@. Code for 'ordNub' and 'listUnion' taken from Niklas Hambüchen's
 -- <http://github.com/nh2/haskell-ordnub ordnub> package.
-{-@ ordNub :: Ord a => xs:[a] -> {v:[a] | len v <= len xs && Set_sub (Set.listElts v) (Set.listElts xs)} @-}
+{-@ ordNub :: Ord a => xs:[a] -> {v:[a] | unique v && len v <= len xs && Set.listElts v == Set.listElts xs} @-}
 ordNub :: Ord a => [a] -> [a]
-ordNub = ordNubBy id
+ordNub = go Set.empty
+  where
+    -- Not 'ordNubBy id': LiquidHaskell cannot see through a key function to
+    -- show the result has no duplicates, but here the key is the element.
+    {-@ go :: s:Set.Set a -> xs:[a]
+           -> {v:[a] | unique v && len v <= len xs
+                       && Set_emp (Set_cap (Set.listElts v) s)
+                       && Set.listElts v == Set_dif (Set.listElts xs) s} @-}
+    go !_ [] = []
+    go !s (x : xs)
+      | x `Set.member` s = go s xs
+      | otherwise =
+          let !s' = Set.insert x s
+           in x : go s' xs
 
 -- | Like 'ordNub' and 'Data.List.nubBy'. Selects a key for each element and
 -- takes the nub based on that key.
@@ -430,11 +443,31 @@ ordNubBy f l = go Set.empty l
 
 -- | Like "Data.List.union", but has @O(n log n)@ complexity instead of
 -- @O(n^2)@.
-{-@ listUnion :: Ord a => a:[a] -> b:[a] -> {v:[a] | len a <= len v && len v <= len a + len b} @-}
+-- What liquid-base leaves unsaid about '++': the elements of the result, and
+-- that two lists without duplicates and without a common element append to a
+-- list without duplicates.
+{-@ assume (++) :: xs:[a] -> ys:[a]
+      -> {v:[a] | len v == len xs + len ys
+               && Set.listElts v == Set_cup (Set.listElts xs) (Set.listElts ys)
+               && ((unique xs && unique ys && Set_emp (Set_cap (Set.listElts xs) (Set.listElts ys))) => unique v)} @-}
+
+{-@ listUnion :: Ord a => a:[a] -> b:[a]
+      -> {v:[a] | (unique a => unique v) && len a <= len v && len v <= len a + len b
+                  && Set.listElts v == Set_cup (Set.listElts a) (Set.listElts b)} @-}
 listUnion :: Ord a => [a] -> [a] -> [a]
-listUnion a b = a ++ ordNub (filter (`Set.notMember` aSet) b)
-  where
-    aSet = Set.fromList a
+listUnion a b = a ++ ordNub (dropMembers (Set.fromList a) b)
+
+-- | The elements of the list that are not in the set, in their order.
+--
+-- A recursion rather than a 'filter' so that LiquidHaskell can state what is
+-- kept: exactly the elements of the list outside the set.
+{-@ dropMembers :: Ord a => s:Set.Set a -> xs:[a]
+      -> {v:[a] | len v <= len xs && Set.listElts v == Set_dif (Set.listElts xs) s} @-}
+dropMembers :: Ord a => Set.Set a -> [a] -> [a]
+dropMembers _ [] = []
+dropMembers s (x : xs)
+  | x `Set.member` s = dropMembers s xs
+  | otherwise = x : dropMembers s xs
 
 -- | A right-biased version of 'ordNub'.
 --
@@ -445,13 +478,21 @@ listUnion a b = a ++ ordNub (filter (`Set.notMember` aSet) b)
 --
 -- >>> ordNubRight [1,2,1] :: [Int]
 -- [2,1]
+{-@ ordNubRight :: Ord a => xs:[a] -> {v:[a] | unique v && len v <= len xs && Set.listElts v == Set.listElts xs} @-}
 ordNubRight :: Ord a => [a] -> [a]
-ordNubRight = fst . foldr go ([], Set.empty)
+ordNubRight xs = case go xs of (l, _) -> l
   where
-    go x p@(l, s) =
-      if x `Set.member` s
-        then p
-        else (x : l, Set.insert x s)
+    -- A recursion rather than a 'foldr', which LiquidHaskell cannot specify,
+    -- carrying the set of the elements kept so far.
+    {-@ go :: xs:[a]
+           -> (l::{l:[a] | unique l && len l <= len xs && Set.listElts l == Set.listElts xs},
+               {s:Set.Set a | s == Set.listElts l}) @-}
+    go [] = ([], Set.empty)
+    go (x : xs') =
+      let p@(l, s) = go xs'
+       in if x `Set.member` s
+            then p
+            else (x : l, Set.insert x s)
 
 -- | Sort and nub a list
 {-@ sortNub :: Ord a => xs:[a] -> {v:[a] | Set.listElts v == Set.listElts xs} @-}
@@ -467,10 +508,11 @@ sortNub = Set.toList . Set.fromList
 --
 -- >>> listUnionRight [1,2,3,4,3] [2,1,1]
 -- [4,3,2,1,1]
+{-@ listUnionRight :: Ord a => a:[a] -> b:[a]
+      -> {v:[a] | (unique b => unique v) && len b <= len v && len v <= len a + len b
+                  && Set.listElts v == Set_cup (Set.listElts a) (Set.listElts b)} @-}
 listUnionRight :: Ord a => [a] -> [a] -> [a]
-listUnionRight a b = ordNubRight (filter (`Set.notMember` bSet) a) ++ b
-  where
-    bSet = Set.fromList b
+listUnionRight a b = ordNubRight (dropMembers (Set.fromList b) a) ++ b
 
 -- | A total variant of 'head'.
 --
