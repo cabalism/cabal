@@ -15,6 +15,7 @@ import: project-cabal/ghc-latest.config
 packages:
   Cabal-syntax
   Cabal
+  cabal-install-solver
   Cabal-liquid
 
 tests: False

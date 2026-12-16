@@ -32,6 +32,7 @@ library assumptions
   hs-source-dirs:  assumptions
   build-depends:   containers
   exposed-modules:
+    Data.Map.Strict_LHAssumptions
     Distribution.Compat.Prelude_LHAssumptions
     Distribution.Types.Version_LHAssumptions
     Distribution.Types.VersionRange.Internal_LHAssumptions
@@ -130,6 +131,18 @@ library psq
   other-modules:
     Distribution.Solver.Modular.PSQ
 
+-- A module of the cabal-install-solver library.  The library supplies its
+-- imports, and the assumptions a keys-only model of Data.Map.
+library conflictset
+  import:         liquid
+  hs-source-dirs: conflictset
+  build-depends:
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.ConflictSet
+
 -- A module of the cabal-install-solver library, depending on base alone.
 library weightedpsq
   import:         liquid
@@ -140,14 +153,20 @@ library weightedpsq
 
 -- The meaning of a version range, by reflection: withinRange and the stages
 -- of the conversion to intervals are lifted into the logic, and the Theorems
--- module, which is not a Cabal-syntax module, proves facts about them.
+-- modules, which belong to no library, prove facts about them.  The solver's
+-- view of version ranges is verified here too, since its proofs rest on
+-- these; the solver library supplies the rest of its imports, and defines
+-- none of the types whose modules are copied here.
 library semantics
   import:         liquid
   hs-source-dirs: semantics
   build-depends:
     , Cabal-liquid:assumptions
+    , cabal-install-solver
     , containers
   other-modules:
+    Distribution.Solver.Modular.Theorems
+    Distribution.Solver.Modular.Version
     Distribution.Types.VersionInterval
     Distribution.Types.VersionRange
     Distribution.Types.VersionRange.Theorems

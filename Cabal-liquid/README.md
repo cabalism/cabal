@@ -156,6 +156,23 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   the `Internal` module declares the `VersionRange` type with field names
   for the selectors reflection needs.  The folds and queries that recurse
   through a function are marked `lazy`.
+- `Distribution.Solver.Modular.Version`, of the cabal-install-solver
+  library: the solver's view of version ranges.  Its wrappers are reflected
+  and a `Theorems` module of the `semantics` sub-library proves them
+  against `withinRange`: `checkVR` is membership, `anyVR` admits every
+  version, `eqVR v` admits `v` alone, and `.&&.` and `.||.` mean conjunction
+  and disjunction, which follows from the theorem about
+  `simplifyVersionRange`.  The wrappers are written in applied form for
+  reflection; the solver library supplies the module's other imports, so the
+  sub-library depends on it.
+- `Distribution.Solver.Modular.ConflictSet`, of the same library: a conflict
+  set is a set of variables, and each operation is specified by the keys of
+  the map it returns, against a model of `Data.Map.Strict` by its keys alone
+  that the `assumptions` sub-library provides.  `fromList` is a recursion
+  through `insert` rather than `M.fromList` over a comprehension, since the
+  keys of an association list cannot be a measure.  `unions` has no
+  specification, since the variables of a list of conflict sets cannot be a
+  measure either, see below.
 
 ## Theorems
 
@@ -274,6 +291,15 @@ direction, so properties of pairs must be written on the pair with `fst` and
 `snd`.  An abstract refinement can only be placed on a component, which is
 why the recursions in the Legacy interval module cannot be told, in their
 types, which bound their results lie beyond.
+
+A measure over a list must be polymorphic in the elements.  One over a list
+of a particular type, `[ConflictSet]` or `[(k, v)]`, is rejected with a sort
+error when it is attached to the list constructors, which is why the keys of
+an association list and the variables of a list of conflict sets cannot be
+measures.  A measure over a newtype is known only where the constructor is
+visible, and a refinement on the field of a newtype cannot be checked, since
+the accessor is a coercion rather than a selection; so a property of every
+value of a newtype is written out in terms of its accessor instead.
 
 With `{-@ LIQUID "--adt" @-}` the module's data types are declared to the
 solver as data types.  That gives equality of values with equal fields and

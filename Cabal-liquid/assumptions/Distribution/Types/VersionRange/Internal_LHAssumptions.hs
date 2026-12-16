@@ -46,4 +46,8 @@ assume majorUpperBound :: v:Version -> {u:Version | v < u}
 opaque-reflect noVersion
 assume noVersion :: {r:VersionRange | r == EarlierVersion 0}
 
+// The full range is from the first version on.
+opaque-reflect anyVersion
+assume anyVersion :: {r:VersionRange | r == OrLaterVersion 0}
+
 @-}
