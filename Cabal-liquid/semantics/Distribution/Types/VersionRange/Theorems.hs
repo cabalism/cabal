@@ -25,12 +25,16 @@ module Distribution.Types.VersionRange.Theorems
   , withinInterval
   , withinIntervals
   , intervalsWithin
+
+    -- * The meaning of the range of intervals
+  , withinFromIntervals
+  , normalisePreserves
   ) where
 
 import Distribution.Types.Version (Version, version0)
 import Distribution.Types.VersionInterval
 import Distribution.Types.VersionRange (withinRange)
-import Distribution.Types.VersionRange.Internal (VersionRange (..), majorUpperBound)
+import Distribution.Types.VersionRange.Internal (VersionRange (..), majorUpperBound, noVersion)
 
 import qualified Data.Set as Set ()
 
@@ -94,6 +98,61 @@ withinIntervals v (i : is) = withinInterval v i || withinIntervals v is
       -> {u:() | withinRange v r <=> withinIntervals v (stage2and3 (stage1 r))} @-}
 intervalsWithin :: Version -> VersionRange -> ()
 intervalsWithin v r = withinStage1 v r &&& withinStage2and3 v (stage1 r)
+
+-- | The range built back from intervals admits exactly the versions the
+-- intervals do.
+{-@ withinFromIntervals :: v:ValidVersion -> is:VersionIntervals
+      -> {u:() | withinRange v (fromVersionIntervals is) <=> withinIntervals v (viList is)} @-}
+withinFromIntervals :: Version -> VersionIntervals -> ()
+withinFromIntervals v is = case unVersionIntervals is of
+  [] -> emptyRange
+  x : xs -> withinUnionOf v x xs
+
+-- | Normalising a range preserves its meaning.
+{-@ normalisePreserves :: v:ValidVersion -> r:VersionRange
+      -> {u:() | withinRange v (normaliseVersionRange2 r) <=> withinRange v r} @-}
+normalisePreserves :: Version -> VersionRange -> ()
+normalisePreserves v r = withinFromIntervals v (toVersionIntervals r) &&& intervalsWithin v r
+
+-- | Names the empty range, whose assumed specification says what it is.
+{-@ emptyRange :: {u:() | noVersion == EarlierVersion 0} @-}
+emptyRange :: ()
+emptyRange = let _none = noVersion in ()
+
+{-@ withinUnionOf :: v:ValidVersion -> x:VersionInterval -> xs:[VersionInterval]
+      -> {u:() | withinRange v (unionOfIntervals x xs) <=> (withinInterval v x || withinIntervals v xs)} @-}
+withinUnionOf :: Version -> VersionInterval -> [VersionInterval] -> ()
+withinUnionOf v x [] = withinIntervalRange v x
+withinUnionOf v x (y : ys) = withinIntervalRange v x &&& withinUnionOf v y ys
+
+{-@ withinIntervalRange :: v:ValidVersion -> i:VersionInterval
+      -> {u:() | withinRange v (intervalToVersionRange i) <=> withinInterval v i} @-}
+withinIntervalRange :: Version -> VersionInterval -> ()
+withinIntervalRange v (VersionInterval (LowerBound l lb) NoUpperBound) = withinLowerBoundRange v l lb
+withinIntervalRange v (VersionInterval (LowerBound l lb) (UpperBound u ub))
+  | lb == InclusiveBound, ub == InclusiveBound, l == u = ()
+  | otherwise = withinUpperBoundRange v u ub &&& withinWithLowerBound v l lb (upperBoundRange u ub)
+
+{-@ withinLowerBoundRange :: v:Version -> l:Version -> lb:Bound
+      -> {u:() | withinRange v (lowerBoundRange l lb) <=> aboveLower v (LowerBound l lb)} @-}
+withinLowerBoundRange :: Version -> Version -> Bound -> ()
+withinLowerBoundRange _ _ InclusiveBound = ()
+withinLowerBoundRange _ _ ExclusiveBound = ()
+
+{-@ withinUpperBoundRange :: v:Version -> u:Version -> ub:Bound
+      -> {w:() | withinRange v (upperBoundRange u ub) <=> belowUpper v (UpperBound u ub)} @-}
+withinUpperBoundRange :: Version -> Version -> Bound -> ()
+withinUpperBoundRange _ _ InclusiveBound = ()
+withinUpperBoundRange _ _ ExclusiveBound = ()
+
+-- The lower bound is left out when it admits every version, which it does
+-- only because versions are at least the first.
+{-@ withinWithLowerBound :: v:ValidVersion -> l:Version -> lb:Bound -> r:VersionRange
+      -> {u:() | withinRange v (withLowerBound l lb r) <=> (aboveLower v (LowerBound l lb) && withinRange v r)} @-}
+withinWithLowerBound :: Version -> Version -> Bound -> VersionRange -> ()
+withinWithLowerBound v l lb _
+  | isVersion0 l, lb == InclusiveBound = firstVersion
+  | otherwise = withinLowerBoundRange v l lb
 
 -------------------------------------------------------------------------------
 -- Stage 1: the intervals of the leaves

@@ -52,6 +52,11 @@ module Distribution.Types.VersionInterval
   , nonEmptyVI
   , isVersion0
   , zeroLowerBound
+  , unionOfIntervals
+  , intervalToVersionRange
+  , lowerBoundRange
+  , upperBoundRange
+  , withLowerBound
   ) where
 
 import Control.Exception (assert)
@@ -72,6 +77,16 @@ import qualified Data.Set as Set ()
 {-@ opaque-reflect sortBy @-}
 {-@ opaque-reflect version0 @-}
 
+-- The smart constructors of ranges are reflected from their unfoldings,
+-- which cabal.liquid.project asks GHC to expose.
+{-@ reflect thisVersion @-}
+{-@ reflect laterVersion @-}
+{-@ reflect orLaterVersion @-}
+{-@ reflect earlierVersion @-}
+{-@ reflect orEarlierVersion @-}
+{-@ reflect unionVersionRanges @-}
+{-@ reflect intersectVersionRanges @-}
+
 -- To test this module, and to run version range normalisation benchmarks:
 --
 -- cabal run Cabal-tests:unit-tests -- -p Distribution.Version
@@ -88,8 +103,9 @@ import qualified Data.Set as Set ()
 -- of a range admit the same versions as the range.
 
 -- $stages
--- The pieces of 'toVersionIntervals', exported for the proofs in the
--- Cabal-liquid package.  They are not meant for other use.
+-- The pieces of 'toVersionIntervals' and 'fromVersionIntervals', exported
+-- for the proofs in the Cabal-liquid package.  They are not meant for other
+-- use.
 
 -------------------------------------------------------------------------------
 -- Data
@@ -255,9 +271,10 @@ lowerboundCmp (VersionInterval (LowerBound v vb) _) (VersionInterval (LowerBound
 
 -- Post-processing takes a list of ordered version intervals,
 -- but possibly overlapping, and creates 'VersionIntervals'.
+{-@ reflect postprocess @-}
 {-@ postprocess :: xs:[NonEmptyInterval] -> {is:VersionIntervals | viList is == stage2and3 xs} @-}
 postprocess :: [VersionInterval] -> VersionIntervals
-postprocess = checkInvariant . VersionIntervals . stage2and3
+postprocess xs = checkInvariant (VersionIntervals (stage2and3 xs))
 
 {-@ reflect stage2and3 @-}
 {-@ stage2and3 :: [NonEmptyInterval] -> SeparatedIntervals @-}
@@ -423,7 +440,10 @@ invariantVersionIntervals (VersionIntervals intervals) =
 -- LiquidHaskell's specification of 'assert' asks for a proof of its
 -- condition.  The invariant is proven on the list of intervals instead, see
 -- 'stage2and3', so this runtime check is left out of verification.
+-- The check is a function of the logic without a definition there, so that
+-- the conversions that call it can be reflected.
 {-@ ignore checkInvariant @-}
+{-@ opaque-reflect checkInvariant @-}
 {-@ assume checkInvariant :: is:VersionIntervals -> {v:VersionIntervals | v == is} @-}
 checkInvariant :: VersionIntervals -> VersionIntervals
 checkInvariant is = assert (invariantVersionIntervals is) is
@@ -450,48 +470,64 @@ nonEmptyVI (VersionInterval (LowerBound l lb) (UpperBound u ub)) =
 -------------------------------------------------------------------------------
 
 -- | Convert a 'VersionRange' to a sequence of version intervals.
+{-@ reflect toVersionIntervals @-}
 {-@ toVersionIntervals :: r:VersionRange -> {is:VersionIntervals | viList is == stage2and3 (stage1 r)} @-}
 toVersionIntervals :: VersionRange -> VersionIntervals
-toVersionIntervals = postprocess . stage1
+toVersionIntervals r = postprocess (stage1 r)
 
 -- | Convert a 'VersionIntervals' value back into a 'VersionRange' expression
 -- representing the version intervals.
+{-@ reflect fromVersionIntervals @-}
 fromVersionIntervals :: VersionIntervals -> VersionRange
 fromVersionIntervals (VersionIntervals []) = noVersion
-fromVersionIntervals (VersionIntervals (x : xs)) = foldr1 unionVersionRanges (fmap intervalToVersionRange (x :| xs))
+fromVersionIntervals (VersionIntervals (x : xs)) = unionOfIntervals x xs
 
+-- | The union of the ranges of the intervals, nested to the right.
+{-@ reflect unionOfIntervals @-}
+unionOfIntervals :: VersionInterval -> [VersionInterval] -> VersionRange
+unionOfIntervals x [] = intervalToVersionRange x
+unionOfIntervals x (y : ys) = unionVersionRanges (intervalToVersionRange x) (unionOfIntervals y ys)
+
+{-@ reflect intervalToVersionRange @-}
 intervalToVersionRange :: VersionInterval -> VersionRange
 intervalToVersionRange (VersionInterval (LowerBound v vb) upper') = case upper' of
   NoUpperBound ->
-    lowerBound
+    lowerBoundRange v vb
   UpperBound u ub
     | vb == InclusiveBound
     , ub == InclusiveBound
     , v == u ->
         thisVersion v
-  UpperBound u ub -> withLowerBound (makeUpperBound u ub)
-  where
-    lowerBound :: VersionRange
-    lowerBound = case vb of
-      InclusiveBound -> orLaterVersion v
-      ExclusiveBound -> laterVersion v
+  UpperBound u ub -> withLowerBound v vb (upperBoundRange u ub)
 
-    withLowerBound :: VersionRange -> VersionRange
-    withLowerBound vr
-      | isVersion0 v, vb == InclusiveBound = vr
-      | otherwise = intersectVersionRanges lowerBound vr
+-- | The range of a lower bound alone.
+{-@ reflect lowerBoundRange @-}
+lowerBoundRange :: Version -> Bound -> VersionRange
+lowerBoundRange v InclusiveBound = orLaterVersion v
+lowerBoundRange v ExclusiveBound = laterVersion v
 
-    makeUpperBound :: Version -> Bound -> VersionRange
-    makeUpperBound u InclusiveBound = orEarlierVersion u
-    makeUpperBound u ExclusiveBound = earlierVersion u
+-- | The range of an upper bound alone.
+{-@ reflect upperBoundRange @-}
+upperBoundRange :: Version -> Bound -> VersionRange
+upperBoundRange u InclusiveBound = orEarlierVersion u
+upperBoundRange u ExclusiveBound = earlierVersion u
+
+-- | The range with the lower bound added, unless the bound admits every
+-- version.
+{-@ reflect withLowerBound @-}
+withLowerBound :: Version -> Bound -> VersionRange -> VersionRange
+withLowerBound v vb vr
+  | isVersion0 v, vb == InclusiveBound = vr
+  | otherwise = intersectVersionRanges (lowerBoundRange v vb) vr
 
 -------------------------------------------------------------------------------
 -- Normalisation
 -------------------------------------------------------------------------------
 
 -- | Since @Cabal-3.6@ this function.. TODO
+{-@ reflect normaliseVersionRange2 @-}
 normaliseVersionRange2 :: VersionRange -> VersionRange
-normaliseVersionRange2 = fromVersionIntervals . toVersionIntervals
+normaliseVersionRange2 r = fromVersionIntervals (toVersionIntervals r)
 
 -------------------------------------------------------------------------------
 -- Relaxation

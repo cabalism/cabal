@@ -29,6 +29,11 @@ package Cabal-liquid
   -- https://github.com/ucsd-progsys/liquidhaskell/issues/2629.
   optimization: False
 
+-- The proofs reflect the smart constructors of version ranges, which needs
+-- their unfoldings in the interface files.
+package Cabal-syntax
+  ghc-options: -fexpose-all-unfoldings
+
 -- The fixes this project needs, liquidhaskell pull requests 2700, 2812 and
 -- 2817 above all, are merged upstream but not in a Hackage release yet, so
 -- the plugin is taken from the upstream repository.  liquid-fixpoint comes

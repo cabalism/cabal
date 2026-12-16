@@ -41,4 +41,9 @@ data VersionRangeF a
 opaque-reflect majorUpperBound
 assume majorUpperBound :: v:Version -> {u:Version | v < u}
 
+// The empty range is below the first version.  It is a function of the
+// logic too, for the same reason.
+opaque-reflect noVersion
+assume noVersion :: {r:VersionRange | r == EarlierVersion 0}
+
 @-}

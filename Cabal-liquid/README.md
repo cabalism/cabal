@@ -69,7 +69,10 @@ companion are the example.
   plain recursion, with comparisons in place of `compare`, and exported for
   the proofs.  The sort is assumed, as a permutation that leaves the lower
   bounds non-decreasing, and so are the library's append, the wrapping of
-  the result and the accessor that unwraps it.
+  the result and the accessor that unwraps it.  The conversion back,
+  `fromVersionIntervals`, is reflected too, as a recursion in place of the
+  fold over a non-empty list, with the local definitions of
+  `intervalToVersionRange` lifted to the top level.
 - `Distribution.Types.Version`: the packed representation is well formed and
   only used for components that fit it, and `mkVersion` and `versionNumbers`
   are inverses.  What the bit operations do to the four 16-bit fields is
@@ -132,7 +135,9 @@ companion are the example.
   about it: a version is in its own `>=` and `^>=` ranges and not in its
   own `>` range, union and intersection mean disjunction and conjunction,
   and the intervals of a range, the list `asVersionIntervals` is specified
-  to return, admit exactly the versions the range does.  For this
+  to return, admit exactly the versions the range does.  The range built
+  back from intervals admits exactly the versions the intervals do, so
+  `normaliseVersionRange2` preserves the meaning of a range.  For this
   `withinRange` is written by recursion on the range rather than with
   `foldVersionRange`, `majorUpperBound` is an uninterpreted function of the
   logic by opaque reflection, with its assumed bound, and the companion of
@@ -162,7 +167,13 @@ named in a specification must be exported by its module, which is why the
 stages of the conversion are.  The library's `++` and `sortBy` have no
 unfolding in their interface files, so they cannot be reflected; they are
 opaque functions of the logic, and what the proofs need of them is assumed
-in one place each.
+in one place each.  The smart constructors of ranges are reflected from
+their unfoldings, which `cabal.liquid.project` asks GHC to expose for
+Cabal-syntax; without that an imported function cannot be reflected.
+Declaring a function `opaque-reflect` turns its specification into an
+assumption, with a warning, so a function whose specification should stay
+checked is reflected instead, which needs its body in applied rather than
+point-free form.
 
 ## Known limitations of the plugin
 
