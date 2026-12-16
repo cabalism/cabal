@@ -34,6 +34,7 @@ library assumptions
     , cabal-install-solver
     , containers
   exposed-modules:
+    Data.Map_LHAssumptions
     Data.Map.Strict_LHAssumptions
     Distribution.Compat.Prelude_LHAssumptions
     Distribution.Solver.Modular.Dependency_LHAssumptions
@@ -146,6 +147,20 @@ library conflictset
     , containers
   other-modules:
     Distribution.Solver.Modular.ConflictSet
+
+-- A module of the cabal-install-solver library: the index of source
+-- packages, whose buckets are non-empty and sorted by the type of the map.
+library packageindex
+  import:         liquid
+  hs-source-dirs: packageindex
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , Cabal-syntax
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Types.PackageIndex
 
 -- A module of the cabal-install-solver library, depending on base alone.
 library weightedpsq

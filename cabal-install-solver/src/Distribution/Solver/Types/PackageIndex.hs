@@ -64,10 +64,45 @@ import Distribution.Simple.Utils
 
 import qualified Prelude (foldr1)
 
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  They state the part of 'invariant' that does not mention the
+-- key: every bucket is non-empty and strictly ascending by package
+-- identifier, as the type of the map inside the index.  The order is that
+-- of 'comparePkgId', assumed to agree with a rank of each package in the
+-- logic, since the logic cannot compare identifiers itself.  The sort and
+-- the deduplication in 'fixBucket' are assumed to produce such a bucket;
+-- everything else that builds a bucket is checked.
+
+-- | The rank of a package in the order of its identifier, known to the
+-- logic alone.
+{-@ measure pkgKey :: a -> Int @-}
+
+-- | A list of packages strictly ascending by identifier, and a non-empty
+-- one, which is what the index holds.
+{-@ type Sorted a = [a]<{\x y -> pkgKey x < pkgKey y}> @-}
+{-@ type Bucket a = {l:Sorted a | len l > 0} @-}
+
+-- | Compare two packages by identifier.  The recursions that keep buckets
+-- sorted take this as an argument rather than a 'Package' constraint: a
+-- recursive function with a class constraint recurses through a local
+-- binding GHC makes for it, whose type LiquidHaskell infers without the
+-- order, and the check fails.
+{-@ assume comparePkgId :: x:pkg -> y:pkg -> PkgOrdering x y @-}
+comparePkgId :: Package pkg => pkg -> pkg -> Ordering
+comparePkgId x y = compare (packageId x) (packageId y)
+
+-- | The result of comparing two packages by identifier.
+{-@ type PkgOrdering X Y = {o:Ordering | (o == LT <=> pkgKey X < pkgKey Y) && (o == EQ <=> pkgKey X == pkgKey Y) && (o == GT <=> pkgKey X > pkgKey Y)} @-}
+
+-- What the library's filter does to the order of a list.
+{-@ assume filter :: forall <p :: a -> a -> Bool>. (a -> Bool) -> xs:[a]<p> -> {v:[a]<p> | len v <= len xs} @-}
+
 -- | The collection of information about packages from one or more 'PackageDB's.
 --
 -- It can be searched efficiently by package name and version.
 --
+{-@ data PackageIndex pkg = PackageIndex { indexBuckets :: Map PackageName (Bucket pkg) } @-}
 newtype PackageIndex pkg = PackageIndex
   -- This index package names to all the package records matching that package
   -- name case-sensitively. It includes all versions.
@@ -87,7 +122,7 @@ instance Package pkg => Monoid (PackageIndex pkg) where
   mempty  = PackageIndex Map.empty
   --save one (<>) with empty in the common case:
   mconcat [] = mempty
-  mconcat xs = Prelude.foldr1 (<>) xs
+  mconcat xs@(_ : _) = Prelude.foldr1 (<>) xs
 
 instance Binary pkg => Binary (PackageIndex pkg)
 
@@ -107,10 +142,15 @@ invariant (PackageIndex m) = all (uncurry goodBucket) (Map.toList m)
 -- * Internal helpers
 --
 
+{-@ mkPackageIndex :: Map PackageName (Bucket pkg) -> PackageIndex pkg @-}
 mkPackageIndex :: Package pkg => Map PackageName [pkg] -> PackageIndex pkg
 mkPackageIndex index = expensiveAssert (invariant (PackageIndex index))
                                          (PackageIndex index)
 
+-- Trusted: LiquidHaskell would otherwise require every call to be
+-- unreachable, which the comprehension in 'lookupPackageId' cannot show.
+{-@ ignore internalError @-}
+{-@ assume internalError :: String -> a @-}
 internalError :: String -> a
 internalError name = error ("PackageIndex." ++ name ++ ": internal error")
 
@@ -134,15 +174,19 @@ fromList pkgs = mkPackageIndex
               . Map.fromListWith (++)
               $ [ (packageName pkg, [pkg])
                 | pkg <- pkgs ]
-  where
-    fixBucket = -- out of groups of duplicates, later ones mask earlier ones
-                -- but Map.fromListWith (++) constructs groups in reverse order
-                map NE.head
-                -- Eq instance for PackageIdentifier is wrong, so use Ord:
-              . NE.groupBy (\a b -> EQ == comparing packageId a b)
-                -- relies on sortBy being a stable sort so we
-                -- can pick consistently among duplicates
-              . sortBy (comparing packageId)
+
+-- | Sort a bucket and drop the duplicates.  Assumed, as the sort cannot be
+-- stated to LiquidHaskell, to give a bucket when given a non-empty list.
+{-@ assume fixBucket :: {l:[pkg] | len l > 0} -> Bucket pkg @-}
+fixBucket :: Package pkg => [pkg] -> [pkg]
+fixBucket = -- out of groups of duplicates, later ones mask earlier ones
+            -- but Map.fromListWith (++) constructs groups in reverse order
+            map NE.head
+            -- Eq instance for PackageIdentifier is wrong, so use Ord:
+          . NE.groupBy (\a b -> EQ == comparing packageId a b)
+            -- relies on sortBy being a stable sort so we
+            -- can pick consistently among duplicates
+          . sortBy (comparing packageId)
 
 --
 -- * Updates
@@ -156,18 +200,23 @@ fromList pkgs = mkPackageIndex
 merge :: Package pkg => PackageIndex pkg -> PackageIndex pkg -> PackageIndex pkg
 merge i1@(PackageIndex m1) i2@(PackageIndex m2) =
   expensiveAssert (invariant i1 && invariant i2) $
-    mkPackageIndex (Map.unionWith mergeBuckets m1 m2)
+    mkPackageIndex (Map.unionWith (mergeBuckets comparePkgId) m1 m2)
 
 
 -- | Elements in the second list mask those in the first.
-mergeBuckets :: Package pkg => [pkg] -> [pkg] -> [pkg]
-mergeBuckets []     ys     = ys
-mergeBuckets xs     []     = xs
-mergeBuckets xs@(x:xs') ys@(y:ys') =
-      case packageId x `compare` packageId y of
-        GT -> y : mergeBuckets xs  ys'
-        EQ -> y : mergeBuckets xs' ys'
-        LT -> x : mergeBuckets xs' ys
+{-@ mergeBuckets :: (x:pkg -> y:pkg -> PkgOrdering x y) -> xs:Sorted pkg -> ys:Sorted pkg
+      -> {v:Sorted pkg | len v >= len xs && len v >= len ys} / [len xs + len ys] @-}
+mergeBuckets :: (pkg -> pkg -> Ordering) -> [pkg] -> [pkg] -> [pkg]
+mergeBuckets _   []     ys     = ys
+mergeBuckets _   xs     []     = xs
+-- The lists are rebuilt from their parts at the recursive calls, rather
+-- than passed on as bound by the patterns, so that LiquidHaskell can see
+-- that every element of each lies beyond the one taken.
+mergeBuckets cmp (x:xs') (y:ys') =
+      case cmp x y of
+        GT -> y : mergeBuckets cmp (x:xs') ys'
+        EQ -> y : mergeBuckets cmp xs' ys'
+        LT -> x : mergeBuckets cmp xs' (y:ys')
 
 -- | Override-merge of two indexes.
 --
@@ -199,7 +248,7 @@ overrideOrMerge strategy i1@(PackageIndex m1) i2@(PackageIndex m2) =
   where
     overridePkg name l r = case strategy name of
       Override -> r
-      Merge -> mergeBuckets l r
+      Merge -> mergeBuckets comparePkgId l r
 
 -- | Inserts a single package into the index.
 --
@@ -208,14 +257,19 @@ overrideOrMerge strategy i1@(PackageIndex m1) i2@(PackageIndex m2) =
 --
 insert :: Package pkg => pkg -> PackageIndex pkg -> PackageIndex pkg
 insert pkg (PackageIndex index) = mkPackageIndex $
-  Map.insertWith (\_ -> insertNoDup) (packageName pkg) [pkg] index
-  where
-    pkgid = packageId pkg
-    insertNoDup []                = [pkg]
-    insertNoDup pkgs@(pkg':pkgs') = case compare pkgid (packageId pkg') of
-      LT -> pkg  : pkgs
-      EQ -> pkg  : pkgs'
-      GT -> pkg' : insertNoDup pkgs'
+  Map.insertWith (\_ -> insertNoDup comparePkgId pkg) (packageName pkg) [pkg] index
+
+-- | Insert a package into a bucket, replacing the package of the same
+-- identifier if there is one.  A top-level function taking the package,
+-- rather than a local one closing over it, so that LiquidHaskell can see at
+-- the recursive call that the package lies beyond the one passed over.
+{-@ insertNoDup :: (x:pkg -> y:pkg -> PkgOrdering x y) -> pkg -> Sorted pkg -> Bucket pkg @-}
+insertNoDup :: (pkg -> pkg -> Ordering) -> pkg -> [pkg] -> [pkg]
+insertNoDup _   pkg []           = [pkg]
+insertNoDup cmp pkg (pkg':pkgs') = case cmp pkg pkg' of
+  LT -> pkg  : pkg' : pkgs'
+  EQ -> pkg  : pkgs'
+  GT -> pkg' : insertNoDup cmp pkg pkgs'
 
 -- | Internal delete helper.
 --
@@ -226,8 +280,8 @@ delete name p (PackageIndex index) = mkPackageIndex $
   where
     filterBucket = deleteEmptyBucket
                  . filter (not . p)
-    deleteEmptyBucket []        = Nothing
-    deleteEmptyBucket remaining = Just remaining
+    deleteEmptyBucket []                = Nothing
+    deleteEmptyBucket remaining@(_ : _) = Just remaining
 
 -- | Removes a single package from the index.
 --

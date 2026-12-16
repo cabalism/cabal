@@ -193,6 +193,21 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   `++`, and the conflict sets it reports are opaque to the logic.  The
   companions of `Package` and `Dependency` declare `I`, `CI` and
   `PkgComponent` with field names for reflection.
+- `Distribution.Solver.Types.PackageIndex`, of the same library: the part
+  of its `invariant` that does not mention the key, that every bucket is
+  non-empty and strictly ascending by package identifier, is the type of
+  the map inside the index, so `fromList`, `merge`, `override`,
+  `overrideOrMerge`, `insert` and the deletions are checked against it,
+  through a keys-only model of `Data.Map` in the `assumptions` sub-library
+  whose value types carry the refinement.  The logic cannot compare
+  identifiers, so the order is a rank `pkgKey` it knows nothing else
+  about, and `comparePkgId` is assumed to agree with it; the sort and
+  deduplication of `fixBucket` are assumed to give a bucket from a
+  non-empty list, and `internalError` is trusted.  The recursions that
+  keep a bucket sorted take the comparison as an argument rather than a
+  `Package` constraint, rebuild the lists they pass on, and `insertNoDup`
+  is top level with the package as an argument, for the reasons given
+  below.
 
 ## Theorems
 
@@ -320,6 +335,18 @@ measures.  A measure over a newtype is known only where the constructor is
 visible, and a refinement on the field of a newtype cannot be checked, since
 the accessor is a coercion rather than a selection; so a property of every
 value of a newtype is written out in terms of its accessor instead.
+
+A recursive function with a class constraint recurses through a local
+binding that GHC makes for it, which closes over the dictionary.  The
+specification applies to the outer binding only, so the recursive calls are
+checked against an inferred type, and an abstract refinement such as the
+order of a list is not inferred: `mergeBuckets` with a `Package` constraint
+failed at every cons, and verified once the comparison became an argument.
+In the same vein, a list bound by an as-pattern and passed on whole is not
+known to have elements beyond the head just compared, so the recursive
+calls rebuild the list from its parts, and a local function that closes
+over a value cannot have its type instantiated at that value, so
+`insertNoDup` takes the package as an argument.
 
 With `{-@ LIQUID "--adt" @-}` the module's data types are declared to the
 solver as data types.  That gives equality of values with equal fields and
