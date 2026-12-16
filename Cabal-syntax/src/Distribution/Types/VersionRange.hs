@@ -37,6 +37,7 @@ module Distribution.Types.VersionRange
 
     -- ** Modification
   , normaliseVersionRange
+  , normaliseUnion
   , stripParensVersionRange
 
     -- ** Inspection
@@ -118,25 +119,28 @@ foldVersionRange _any this later earlier union intersect = fold
 -- | Normalise 'VersionRange'.
 --
 -- In particular collapse @(== v || > v)@ into @>= v@, and so on.
+--
+-- Written by recursion on the range rather than with 'hyloVersionRange' so
+-- that LiquidHaskell can reflect it.  The ranges below a union are
+-- normalised first, then the union is collapsed where it can be.
+{-@ reflect normaliseVersionRange @-}
 normaliseVersionRange :: VersionRange -> VersionRange
-normaliseVersionRange = hyloVersionRange embed projectVersionRange
-  where
-    -- == v || > v, > v || == v  ==>  >= v
-    embed (UnionVersionRangesF (ThisVersion v) (LaterVersion v'))
-      | v == v' =
-          orLaterVersion v
-    embed (UnionVersionRangesF (LaterVersion v) (ThisVersion v'))
-      | v == v' =
-          orLaterVersion v
-    -- == v || < v, < v || == v  ==>  <= v
-    embed (UnionVersionRangesF (ThisVersion v) (EarlierVersion v'))
-      | v == v' =
-          orEarlierVersion v
-    embed (UnionVersionRangesF (EarlierVersion v) (ThisVersion v'))
-      | v == v' =
-          orEarlierVersion v
-    -- otherwise embed normally
-    embed vr = embedVersionRange vr
+normaliseVersionRange (UnionVersionRanges a b) = normaliseUnion (normaliseVersionRange a) (normaliseVersionRange b)
+normaliseVersionRange (IntersectVersionRanges a b) = intersectVersionRanges (normaliseVersionRange a) (normaliseVersionRange b)
+normaliseVersionRange r = r
+
+-- | The union of two normalised ranges, collapsed to one bound where they
+-- are a version and the versions on one side of it.
+{-@ reflect normaliseUnion @-}
+normaliseUnion :: VersionRange -> VersionRange -> VersionRange
+-- == v || > v, > v || == v  ==>  >= v
+normaliseUnion (ThisVersion v) (LaterVersion v') | v == v' = orLaterVersion v
+normaliseUnion (LaterVersion v) (ThisVersion v') | v == v' = orLaterVersion v
+-- == v || < v, < v || == v  ==>  <= v
+normaliseUnion (ThisVersion v) (EarlierVersion v') | v == v' = orEarlierVersion v
+normaliseUnion (EarlierVersion v) (ThisVersion v') | v == v' = orEarlierVersion v
+-- otherwise embed normally
+normaliseUnion a b = unionVersionRanges a b
 
 -- |  Remove 'VersionRangeParens' constructors.
 --

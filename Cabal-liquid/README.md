@@ -145,10 +145,13 @@ companion are the example.
   and the intervals of a range, the list `asVersionIntervals` is specified
   to return, admit exactly the versions the range does.  The range built
   back from intervals admits exactly the versions the intervals do, so
-  `normaliseVersionRange2` preserves the meaning of a range, and
-  `isAnyVersion` is sound.  For this
+  `normaliseVersionRange2` preserves the meaning of a range, and so does
+  the syntactic `normaliseVersionRange`, and `isAnyVersion` is sound.  With
+  that, every exported query, conversion and simplification of a version
+  range is proved against `withinRange`.  For this
   `withinRange` is written by recursion on the range rather than with
-  `foldVersionRange`, `majorUpperBound` is an uninterpreted function of the
+  `foldVersionRange`, and `normaliseVersionRange` by recursion rather than
+with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   logic by opaque reflection, with its assumed bound, and the companion of
   the `Internal` module declares the `VersionRange` type with field names
   for the selectors reflection needs.  The folds and queries that recurse

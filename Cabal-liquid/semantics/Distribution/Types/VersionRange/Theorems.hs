@@ -20,6 +20,7 @@ module Distribution.Types.VersionRange.Theorems
   , notWithinLater
   , withinUnion
   , withinIntersect
+  , normaliseRangePreserves
 
     -- * The meaning of its intervals
   , withinInterval
@@ -44,7 +45,7 @@ module Distribution.Types.VersionRange.Theorems
 import Distribution.Types.Version (Version, version0)
 import Distribution.Version (isNoVersion, isSpecificVersion, removeLowerBound, removeUpperBound, simplifyVersionRange)
 import Distribution.Types.VersionInterval
-import Distribution.Types.VersionRange (isAnyVersion, withinRange)
+import Distribution.Types.VersionRange (isAnyVersion, normaliseUnion, normaliseVersionRange, withinRange)
 import Distribution.Types.VersionRange.Internal (VersionRange (..), majorUpperBound, noVersion)
 
 import qualified Data.Set as Set ()
@@ -78,6 +79,28 @@ withinUnion _ _ _ = ()
       -> {u:() | withinRange v (IntersectVersionRanges a b) <=> (withinRange v a && withinRange v b)} @-}
 withinIntersect :: Version -> VersionRange -> VersionRange -> ()
 withinIntersect _ _ _ = ()
+
+-- | Normalising the syntax of a range preserves its meaning.
+{-@ normaliseRangePreserves :: v:Version -> r:VersionRange
+      -> {u:() | withinRange v (normaliseVersionRange r) <=> withinRange v r} @-}
+normaliseRangePreserves :: Version -> VersionRange -> ()
+normaliseRangePreserves v (UnionVersionRanges a b) =
+  normaliseRangePreserves v a &&& normaliseRangePreserves v b
+    &&& withinNormaliseUnion v (normaliseVersionRange a) (normaliseVersionRange b)
+normaliseRangePreserves v (IntersectVersionRanges a b) =
+  normaliseRangePreserves v a &&& normaliseRangePreserves v b
+normaliseRangePreserves _ _ = ()
+
+-- The proof mirrors the case analysis of the function, since a guard inside
+-- an alternative is unfolded only once it is decided.
+{-@ withinNormaliseUnion :: v:Version -> a:VersionRange -> b:VersionRange
+      -> {u:() | withinRange v (normaliseUnion a b) <=> (withinRange v a || withinRange v b)} @-}
+withinNormaliseUnion :: Version -> VersionRange -> VersionRange -> ()
+withinNormaliseUnion _ (ThisVersion x) (LaterVersion y) | x == y = ()
+withinNormaliseUnion _ (LaterVersion x) (ThisVersion y) | x == y = ()
+withinNormaliseUnion _ (ThisVersion x) (EarlierVersion y) | x == y = ()
+withinNormaliseUnion _ (EarlierVersion x) (ThisVersion y) | x == y = ()
+withinNormaliseUnion _ _ _ = ()
 
 -------------------------------------------------------------------------------
 -- The meaning of intervals
