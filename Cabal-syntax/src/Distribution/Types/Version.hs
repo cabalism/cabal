@@ -81,16 +81,21 @@ data Version
 {-@ measure fld2 :: Word64 -> Int @-}
 {-@ measure fld3 :: Word64 -> Int @-}
 {-@ measure fld4 :: Word64 -> Int @-}
+
+-- A value of a 16-bit field.
+{-@ predicate InWord16 X = 0 <= X && X <= 65535 @-}
+
+-- The four fields of a packed word.
+{-@ predicate Packed W A B C D = fld1 W == A && fld2 W == B && fld3 W == C && fld4 W == D @-}
+
 {-@ invariant {w:Word64 |
-      0 <= fld1 w && fld1 w <= 65535
-        && 0 <= fld2 w && fld2 w <= 65535
-        && 0 <= fld3 w && fld3 w <= 65535
-        && 0 <= fld4 w && fld4 w <= 65535
-        && (w == 0 => fld1 w == 0 && fld2 w == 0 && fld3 w == 0 && fld4 w == 0)}
+      InWord16 (fld1 w) && InWord16 (fld2 w) && InWord16 (fld3 w) && InWord16 (fld4 w)
+        && (w == 0 => Packed w 0 0 0 0)}
   @-}
 
 -- A component that fits a 16-bit field once incremented.
 {-@ predicate InField X = 0 <= X && X <= 65534 @-}
+{-@ type Field = {n:Int | InField n} @-}
 
 -- Components that fit the packed representation: at most four, each in a
 -- field.
@@ -309,19 +314,19 @@ inWord16VerRep4 x1 x2 x3 x4 =
 
 -- The packed representation of components that fit, see 'inWord16VerRep1'
 -- and friends.
-{-@ mkWord64VerRep1 :: y1:{Int | InField y1} -> {w:Word64 | fld1 w == y1 + 1 && fld2 w == 0 && fld3 w == 0 && fld4 w == 0} @-}
+{-@ mkWord64VerRep1 :: y1:Field -> {w:Word64 | Packed w (y1 + 1) 0 0 0} @-}
 mkWord64VerRep1 :: Int -> Word64
 mkWord64VerRep1 y1 = mkWord64VerRep (y1 + 1) 0 0 0
 
-{-@ mkWord64VerRep2 :: y1:{Int | InField y1} -> y2:{Int | InField y2} -> {w:Word64 | fld1 w == y1 + 1 && fld2 w == y2 + 1 && fld3 w == 0 && fld4 w == 0} @-}
+{-@ mkWord64VerRep2 :: y1:Field -> y2:Field -> {w:Word64 | Packed w (y1 + 1) (y2 + 1) 0 0} @-}
 mkWord64VerRep2 :: Int -> Int -> Word64
 mkWord64VerRep2 y1 y2 = mkWord64VerRep (y1 + 1) (y2 + 1) 0 0
 
-{-@ mkWord64VerRep3 :: y1:{Int | InField y1} -> y2:{Int | InField y2} -> y3:{Int | InField y3} -> {w:Word64 | fld1 w == y1 + 1 && fld2 w == y2 + 1 && fld3 w == y3 + 1 && fld4 w == 0} @-}
+{-@ mkWord64VerRep3 :: y1:Field -> y2:Field -> y3:Field -> {w:Word64 | Packed w (y1 + 1) (y2 + 1) (y3 + 1) 0} @-}
 mkWord64VerRep3 :: Int -> Int -> Int -> Word64
 mkWord64VerRep3 y1 y2 y3 = mkWord64VerRep (y1 + 1) (y2 + 1) (y3 + 1) 0
 
-{-@ mkWord64VerRep4 :: y1:{Int | InField y1} -> y2:{Int | InField y2} -> y3:{Int | InField y3} -> y4:{Int | InField y4} -> {w:Word64 | fld1 w == y1 + 1 && fld2 w == y2 + 1 && fld3 w == y3 + 1 && fld4 w == y4 + 1} @-}
+{-@ mkWord64VerRep4 :: y1:Field -> y2:Field -> y3:Field -> y4:Field -> {w:Word64 | Packed w (y1 + 1) (y2 + 1) (y3 + 1) (y4 + 1)} @-}
 mkWord64VerRep4 :: Int -> Int -> Int -> Int -> Word64
 mkWord64VerRep4 y1 y2 y3 y4 = mkWord64VerRep (y1 + 1) (y2 + 1) (y3 + 1) (y4 + 1)
 
@@ -335,11 +340,11 @@ version0 = mkVersion [0]
 -- Each component goes into a 16-bit field, the first component in the most
 -- significant one.
 {-@ assume mkWord64VerRep
-      :: v1:{Int | 0 <= v1 && v1 <= 65535}
-      -> v2:{Int | 0 <= v2 && v2 <= 65535}
-      -> v3:{Int | 0 <= v3 && v3 <= 65535}
-      -> v4:{Int | 0 <= v4 && v4 <= 65535}
-      -> {w:Word64 | fld1 w == v1 && fld2 w == v2 && fld3 w == v3 && fld4 w == v4}
+      :: v1:{Int | InWord16 v1}
+      -> v2:{Int | InWord16 v2}
+      -> v3:{Int | InWord16 v3}
+      -> v4:{Int | InWord16 v4}
+      -> {w:Word64 | Packed w v1 v2 v3 v4}
   @-}
 {-# INLINE mkWord64VerRep #-}
 mkWord64VerRep :: Int -> Int -> Int -> Int -> Word64
