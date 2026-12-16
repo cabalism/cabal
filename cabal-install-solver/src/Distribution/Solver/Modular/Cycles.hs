@@ -13,38 +13,42 @@ import Distribution.Solver.Modular.Dependency
 import Distribution.Solver.Modular.Flag
 import Distribution.Solver.Modular.Tree
 import qualified Distribution.Solver.Modular.ConflictSet as CS
+import qualified Distribution.Solver.Modular.PSQ as P
 import Distribution.Solver.Types.ComponentDeps (Component)
 import Distribution.Solver.Types.PackagePath
 
 -- | Find and reject any nodes with cyclic dependencies
+--
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  The traversal recurses through the maps over the queues,
+-- where LiquidHaskell cannot see a decreasing argument, so it is not
+-- checked for termination.  Only check children of choice nodes.
+{-@ lazy detectCyclesPhase @-}
 detectCyclesPhase :: Tree d c -> Tree d c
-detectCyclesPhase = go
-  where
-    -- Only check children of choice nodes.
-    go :: Tree d c -> Tree d c
-    go (PChoice qpn rdm gr                         cs) =
-        PChoice qpn rdm gr     $ fmap (checkChild qpn . go) cs
-    go (FChoice qfn@(FN qpn _) rdm gr w m d cs) =
-        FChoice qfn rdm gr w m d $ fmap (checkChild qpn . go) cs
-    go (SChoice qsn@(SN qpn _) rdm gr w     cs) =
-        SChoice qsn rdm gr w   $ fmap (checkChild qpn . go) cs
-    go (GoalChoice rdm cs) = GoalChoice rdm (fmap go cs)
-    go x@(Fail _ _) = x
-    go x@(Done _ _) = x
+detectCyclesPhase (PChoice qpn rdm gr                         cs) =
+    PChoice qpn rdm gr     $ fmap (checkChild qpn . detectCyclesPhase) cs
+detectCyclesPhase (FChoice qfn@(FN qpn _) rdm gr w m d cs) =
+    FChoice qfn rdm gr w m d $ fmap (checkChild qpn . detectCyclesPhase) cs
+detectCyclesPhase (SChoice qsn@(SN qpn _) rdm gr w     cs) =
+    SChoice qsn rdm gr w   $ fmap (checkChild qpn . detectCyclesPhase) cs
+detectCyclesPhase (GoalChoice rdm cs) = GoalChoice rdm (P.map detectCyclesPhase cs)
+detectCyclesPhase x@(Fail _ _) = x
+detectCyclesPhase x@(Done _ _) = x
 
-    checkChild :: QPN -> Tree d c -> Tree d c
-    checkChild qpn x@(PChoice _  rdm _       _) = failIfCycle qpn rdm x
-    checkChild qpn x@(FChoice _  rdm _ _ _ _ _) = failIfCycle qpn rdm x
-    checkChild qpn x@(SChoice _  rdm _ _     _) = failIfCycle qpn rdm x
-    checkChild qpn x@(GoalChoice rdm         _) = failIfCycle qpn rdm x
-    checkChild _   x@(Fail _ _)                 = x
-    checkChild qpn x@(Done       rdm _)         = failIfCycle qpn rdm x
+checkChild :: QPN -> Tree d c -> Tree d c
+checkChild qpn x@(PChoice _  rdm _       _) = failIfCycle qpn rdm x
+checkChild qpn x@(FChoice _  rdm _ _ _ _ _) = failIfCycle qpn rdm x
+checkChild qpn x@(SChoice _  rdm _ _     _) = failIfCycle qpn rdm x
+checkChild qpn x@(GoalChoice rdm         _) = failIfCycle qpn rdm x
+checkChild _   x@(Fail _ _)                 = x
+checkChild qpn x@(Done       rdm _)         = failIfCycle qpn rdm x
 
-    failIfCycle :: QPN -> RevDepMap -> Tree d c -> Tree d c
-    failIfCycle qpn rdm x =
-      case findCycles qpn rdm of
-        Nothing     -> x
-        Just relSet -> Fail relSet CyclicDependencies
+failIfCycle :: QPN -> RevDepMap -> Tree d c -> Tree d c
+failIfCycle qpn rdm x =
+  case findCycles qpn rdm of
+    Nothing     -> x
+    Just relSet -> Fail relSet CyclicDependencies
 
 -- | Given the reverse dependency map from a node in the tree, check
 -- if the solution is cyclic. If it is, return the conflict set containing
@@ -90,23 +94,33 @@ findCycles pkg rdm =
     else Nothing
   where
     hasCycle :: Bool
-    hasCycle = pkg `S.member` closure (neighbors pkg)
+    hasCycle = pkg `S.member` closure rdm (neighbors rdm pkg)
 
-    closure :: [QPN] -> S.Set QPN
-    closure = foldl go S.empty
-      where
-        go :: S.Set QPN -> QPN -> S.Set QPN
-        go s x =
-            if x `S.member` s
-            then s
-            else foldl go (S.insert x s) $ neighbors x
+-- | The packages reachable from the given ones in the reverse dependency
+-- map.  The search ends when it finds no new package, which LiquidHaskell
+-- cannot see, so it is not checked for termination.
+{-@ lazy closure @-}
+closure :: RevDepMap -> [QPN] -> S.Set QPN
+closure rdm = foldl go S.empty
+  where
+    go :: S.Set QPN -> QPN -> S.Set QPN
+    go s x =
+        if x `S.member` s
+        then s
+        else foldl go (S.insert x s) $ neighbors rdm x
 
-    neighbors :: QPN -> [QPN]
-    neighbors x = case x `M.lookup` rdm of
+neighbors :: RevDepMap -> QPN -> [QPN]
+neighbors rdm x = case x `M.lookup` rdm of
                     Nothing -> findCyclesError "cannot find node"
                     Just xs -> map snd xs
 
-    findCyclesError = error . ("Distribution.Solver.Modular.Cycles.findCycles: " ++)
+-- | An internal error in the cycle search.  Assumed to have its plain
+-- type, since LiquidHaskell takes a call of 'error' for unreachable, and
+-- its body not checked.
+{-@ ignore findCyclesError @-}
+{-@ assume findCyclesError :: String -> a @-}
+findCyclesError :: String -> a
+findCyclesError = error . ("Distribution.Solver.Modular.Cycles.findCycles: " ++)
 
 data RevDepMapNode = RevDepMapNode QPN [(Component, QPN)]
 

@@ -20,10 +20,12 @@ module Distribution.Solver.Modular.PSQ
     , null
     , prefer
     , preferByKeys
+    , sequence
     , snoc
     , sortBy
     , sortByKeys
     , toList
+    , traverse
     , union
     ) where
 
@@ -43,8 +45,8 @@ import qualified Data.List as S
 -- modules that import Data.Set.
 import qualified Data.Set as Set ()
 import Data.Ord (comparing)
-import Data.Traversable
-import Prelude hiding (foldr, length, lookup, filter, null, map)
+import qualified Data.Traversable as T
+import Prelude hiding (foldr, length, lookup, filter, null, map, sequence, traverse)
 
 -- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
 -- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
@@ -196,6 +198,19 @@ firstOnly :: PSQ k a -> PSQ k a
 firstOnly q = case toList q of
   [] -> PSQ []
   x : _ -> PSQ [x]
+
+-- | 'T.traverse' over the values of a queue.  Assumed to keep the length,
+-- which LiquidHaskell cannot follow through the derived instance.
+{-@ assume traverse :: Applicative f => (a -> f b) -> q:PSQ k a -> f (SameLength k b q) @-}
+traverse :: Applicative f => (a -> f b) -> PSQ k a -> f (PSQ k b)
+traverse = T.traverse
+
+-- | 'T.sequence' over the values of a queue, through 'traverse' so that
+-- its specification follows from the one assumed there.
+{- HLINT ignore sequence "Use sequenceA" -}
+{-@ sequence :: Applicative f => q:PSQ k (f a) -> f (SameLength k a q) @-}
+sequence :: Applicative f => PSQ k (f a) -> f (PSQ k a)
+sequence = traverse id
 
 {-@ union :: q:PSQ k a -> q':PSQ k a -> {r:PSQ k a | len (psqList r) == len (psqList q) + len (psqList q')} @-}
 union :: PSQ k a -> PSQ k a -> PSQ k a

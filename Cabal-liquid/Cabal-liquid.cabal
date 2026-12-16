@@ -39,6 +39,7 @@ library assumptions
     Distribution.Compat.Prelude_LHAssumptions
     Distribution.Solver.Modular.Dependency_LHAssumptions
     Distribution.Solver.Modular.Package_LHAssumptions
+    Distribution.Solver.Modular.PSQ_LHAssumptions
     Distribution.Types.Version_LHAssumptions
     Distribution.Types.VersionRange.Internal_LHAssumptions
     Distribution.Utils.Generic_LHAssumptions
@@ -147,6 +148,23 @@ library conflictset
     , containers
   other-modules:
     Distribution.Solver.Modular.ConflictSet
+
+-- Modules of the cabal-install-solver library: the search tree, whose goal
+-- choice nodes hold a non-empty queue by the type of that field, and the
+-- tree transformations that rebuild those nodes.
+library tree
+  import:         liquid
+  hs-source-dirs: tree
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+    , transformers
+  other-modules:
+    Distribution.Solver.Modular.Cycles
+    Distribution.Solver.Modular.Preference
+    Distribution.Solver.Modular.Tree
 
 -- A module of the cabal-install-solver library: the index of source
 -- packages, whose buckets are non-empty and sorted by the type of the map.

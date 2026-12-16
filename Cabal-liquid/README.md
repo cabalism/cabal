@@ -208,6 +208,32 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   `Package` constraint, rebuild the lists they pass on, and `insertNoDup`
   is top level with the package as an argument, for the reasons given
   below.
+- `Distribution.Solver.Modular.Tree`, of the same library: the first
+  documented invariant of `GoalChoice`, that its queue of goals is never
+  empty, is the type of that field in `Tree` and in `TreeF`, so every
+  construction of a goal choice node is checked against it.  The
+  companion of `PSQ` restates what that module proves about the lengths of
+  the queues its operations return, and `PSQ` gains a `traverse` and a
+  `sequence`, assumed to keep the length, which `innM` uses in place of
+  the derived ones.  The recursion schemes are not checked for termination,
+  since they recurse through `fmap`.
+- `Distribution.Solver.Modular.Preference`, of the same library, in the
+  same sub-library: the transformations that rebuild goal choice nodes,
+  `sortGoals`, `firstGoal`, `preferBaseGoalChoice`, `deferSetupExeChoices`,
+  `deferWeakFlagChoices` and `preferReallyEasyGoalChoices`, are checked to
+  keep the queue non-empty, which is where `filterIfAny` returning a
+  non-empty queue for a non-empty one earns its keep.  The weight that
+  ranks a version among the options divides by the number of options,
+  which LiquidHaskell cannot see is not zero, so that quotient is an
+  assumed `ratio`; the traversal enforcing the single instance restriction
+  is top level and not checked for termination.
+- `Distribution.Solver.Modular.Cycles`, of the same library, in the same
+  sub-library: the cycle detection rebuilds goal choice nodes with the
+  queue's own `map`, and is checked to keep them non-empty.  Its traversal
+  and the closure of the reverse dependencies are not checked for
+  termination, and its internal error is trusted.  `Explore`, which takes
+  a goal from every goal choice node and so needs the invariant, cannot be
+  compiled under the plugin, see below.
 
 ## Theorems
 
@@ -347,6 +373,25 @@ known to have elements beyond the head just compared, so the recursive
 calls rebuild the list from its parts, and a local function that closes
 over a value cannot have its type instantiated at that value, so
 `insertNoDup` takes the package as an argument.
+
+The plugin dies on a parameterised data type whose fields recurse through a
+synonym of a synonym, once the type is used at an argument: it prints
+`Stack space overflow` and GHC either exits or sits for ever at no CPU.
+The solver's `FlaggedDep`, whose fields are `TrueFlaggedDeps qpn` and
+`FalseFlaggedDeps qpn` over `FlaggedDeps qpn`, is such a type, so no module
+that names it, or a type that mentions it such as `Index`, can be verified:
+`Builder`, `Dependency`, `Explore`, `Index`, `IndexConversion`, `Linking`
+and `Validate` are out of reach until the plugin is fixed, which is why
+`merge` lives in a module of its own.  Reported upstream with a reproduction
+of eleven lines.
+
+Two verified modules can share a sub-library only when neither imports a
+library module that mentions a type the other defines.  `Explore` imports
+`Message`, which mentions `FailReason` from `Tree`; in a sub-library with
+`Tree` it would see two `FailReason` types, the sub-library's and the
+library's, and not compile.  A module in that position gets a sub-library of
+its own, and the invariant it relies on is restated in a companion for the
+module that defines it.
 
 With `{-@ LIQUID "--adt" @-}` the module's data types are declared to the
 solver as data types.  That gives equality of values with equal fields and

@@ -73,6 +73,21 @@ addWeight f = addWeights [f]
 version :: POption -> Ver
 version (POption (I v _) _) = v
 
+-- | The quotient of two counts as a weight.
+--
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  LiquidHaskell's division wants a divisor it can see is not
+-- zero, which for a 'Double' is stricter than Haskell, where dividing by
+-- zero gives an infinity or a NaN.  The divisor here counts the options of
+-- the node being weighted, among them the one being weighted, so it is not
+-- zero, but that is a fact about the callers, so this function is assumed
+-- and its body not checked.
+{-@ ignore ratio @-}
+{-@ assume ratio :: Int -> Int -> Weight @-}
+ratio :: Int -> Int -> Weight
+ratio n d = fromIntegral n / fromIntegral d
+
 -- | Prefer to link packages whenever possible.
 preferLinked :: EndoTreeTrav d c
 preferLinked = addWeight (const (const linked))
@@ -117,7 +132,7 @@ preferPackagePreferences pcs =
     latest sortedVersions opt =
       let l = length sortedVersions
           index = fromMaybe l $ L.findIndex (<= version opt) sortedVersions
-      in  fromIntegral index / fromIntegral l
+      in  ratio index l
 
     -- Prefer packages with lower version numbers over packages with
     -- higher version numbers.
@@ -468,34 +483,37 @@ type EnforceSIR = Reader (Map (PI PN) QPN)
 -- goal resolving to that instance (there may be other goals _linking_ to that
 -- instance however).
 enforceSingleInstanceRestriction :: Tree d c -> Tree d c
-enforceSingleInstanceRestriction = (`runReader` M.empty) . go
-  where
-    go :: Tree d c -> EnforceSIR (Tree d c)
+enforceSingleInstanceRestriction = (`runReader` M.empty) . enforceSIR
 
-    -- We just verify package choices.
-    go (PChoice qpn rdm gr cs) =
-      PChoice qpn rdm gr <$> sequenceA (W.mapWithKey (goP qpn) (fmap go cs))
-    go (FChoice qfn rdm y t m d ts) =
-      FChoice qfn rdm y t m d <$> traverse go ts
-    go (SChoice qsn rdm y t ts) =
-      SChoice qsn rdm y t <$> traverse go ts
-    go (GoalChoice rdm ts) =
-      GoalChoice rdm <$> traverse go ts
-    go x@(Fail _ _) = return x
-    go x@(Done _ _) = return x
+-- The traversal recurses through the traversals of the queues, where
+-- LiquidHaskell cannot see a decreasing argument, so it is not checked for
+-- termination.
+{-@ lazy enforceSIR @-}
+enforceSIR :: Tree d c -> EnforceSIR (Tree d c)
+-- We just verify package choices.
+enforceSIR (PChoice qpn rdm gr cs) =
+  PChoice qpn rdm gr <$> sequenceA (W.mapWithKey (checkSingleInstance qpn) (fmap enforceSIR cs))
+enforceSIR (FChoice qfn rdm y t m d ts) =
+  FChoice qfn rdm y t m d <$> traverse enforceSIR ts
+enforceSIR (SChoice qsn rdm y t ts) =
+  SChoice qsn rdm y t <$> traverse enforceSIR ts
+enforceSIR (GoalChoice rdm ts) =
+  GoalChoice rdm <$> P.traverse enforceSIR ts
+enforceSIR x@(Fail _ _) = return x
+enforceSIR x@(Done _ _) = return x
 
-    -- The check proper
-    goP :: QPN -> POption -> EnforceSIR (Tree d c) -> EnforceSIR (Tree d c)
-    goP qpn@(Q _ pn) (POption i linkedTo) r = do
-      let inst = PI pn i
-      env <- ask
-      case (linkedTo, M.lookup inst env) of
-        (Just _, _) ->
-          -- For linked nodes we don't check anything
-          r
-        (Nothing, Nothing) ->
-          -- Not linked, not already used
-          local (M.insert inst qpn) r
-        (Nothing, Just qpn') -> do
-          -- Not linked, already used. This is an error
-          return $ Fail (CS.union (varToConflictSet (P qpn)) (varToConflictSet (P qpn'))) MultipleInstances
+-- | The check proper, for one option of a package choice.
+checkSingleInstance :: QPN -> POption -> EnforceSIR (Tree d c) -> EnforceSIR (Tree d c)
+checkSingleInstance qpn@(Q _ pn) (POption i linkedTo) r = do
+  let inst = PI pn i
+  env <- ask
+  case (linkedTo, M.lookup inst env) of
+    (Just _, _) ->
+      -- For linked nodes we don't check anything
+      r
+    (Nothing, Nothing) ->
+      -- Not linked, not already used
+      local (M.insert inst qpn) r
+    (Nothing, Just qpn') -> do
+      -- Not linked, already used. This is an error
+      return $ Fail (CS.union (varToConflictSet (P qpn)) (varToConflictSet (P qpn'))) MultipleInstances

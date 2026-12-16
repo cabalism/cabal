@@ -26,6 +26,7 @@ import Distribution.Solver.Modular.Dependency
 import Distribution.Solver.Modular.Flag
 import Distribution.Solver.Modular.Package
 import Distribution.Solver.Modular.PSQ (PSQ)
+import qualified Distribution.Solver.Modular.PSQ as P
 import Distribution.Solver.Modular.Version
 import Distribution.Solver.Modular.WeightedPSQ (WeightedPSQ)
 import qualified Distribution.Solver.Modular.WeightedPSQ as W
@@ -48,6 +49,22 @@ type Weight = Double
 --
 -- TODO: The weight type should be changed from [Double] to Double to avoid
 -- giving too much weight to preferences that are applied later.
+--
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  The first invariant of 'GoalChoice' below, that its queue is
+-- never empty, is the type of that field, in both 'Tree' and 'TreeF', so
+-- every construction of a goal choice node is checked against it.  The
+-- field names exist only in the logic.
+{-@
+data Tree d c
+  = PChoice { pChoiceGoal :: QPN, pChoiceRevDeps :: RevDepMap, pChoiceInfo :: c, pChoiceOptions :: WeightedPSQ [Weight] POption (Tree d c) }
+  | FChoice { fChoiceGoal :: QFN, fChoiceRevDeps :: RevDepMap, fChoiceInfo :: c, fChoiceWeak :: WeakOrTrivial, fChoiceType :: FlagType, fChoiceDefault :: Bool, fChoiceOptions :: WeightedPSQ [Weight] Bool (Tree d c) }
+  | SChoice { sChoiceGoal :: QSN, sChoiceRevDeps :: RevDepMap, sChoiceInfo :: c, sChoiceWeak :: WeakOrTrivial, sChoiceOptions :: WeightedPSQ [Weight] Bool (Tree d c) }
+  | GoalChoice { goalChoiceRevDeps :: RevDepMap, goalChoices :: {q:PSQ (Goal QPN) (Tree d c) | len (psqList q) > 0} }
+  | Done { doneRevDeps :: RevDepMap, doneInfo :: d }
+  | Fail { failConflicts :: ConflictSet, failReason :: FailReason }
+@-}
 data Tree d c =
     -- | Choose a version for a package (or choose to link)
     PChoice QPN RevDepMap c (WeightedPSQ [Weight] POption (Tree d c))
@@ -137,6 +154,15 @@ data ConflictingDep = ConflictingDep (DependencyReason QPN) (PkgComponent QPN) C
 
 -- | Functor for the tree type. 'a' is the type of nodes' children. 'd' and 'c'
 -- have the same meaning as in 'Tree'.
+{-@
+data TreeF d c a
+  = PChoiceF { pChoiceGoalF :: QPN, pChoiceRevDepsF :: RevDepMap, pChoiceInfoF :: c, pChoiceOptionsF :: WeightedPSQ [Weight] POption a }
+  | FChoiceF { fChoiceGoalF :: QFN, fChoiceRevDepsF :: RevDepMap, fChoiceInfoF :: c, fChoiceWeakF :: WeakOrTrivial, fChoiceTypeF :: FlagType, fChoiceDefaultF :: Bool, fChoiceOptionsF :: WeightedPSQ [Weight] Bool a }
+  | SChoiceF { sChoiceGoalF :: QSN, sChoiceRevDepsF :: RevDepMap, sChoiceInfoF :: c, sChoiceWeakF :: WeakOrTrivial, sChoiceOptionsF :: WeightedPSQ [Weight] Bool a }
+  | GoalChoiceF { goalChoiceRevDepsF :: RevDepMap, goalChoicesF :: {q:PSQ (Goal QPN) a | len (psqList q) > 0} }
+  | DoneF { doneRevDepsF :: RevDepMap, doneInfoF :: d }
+  | FailF { failConflictsF :: ConflictSet, failReasonF :: FailReason }
+@-}
 data TreeF d c a =
     PChoiceF    QPN RevDepMap c                             (WeightedPSQ [Weight] POption a)
   | FChoiceF    QFN RevDepMap c WeakOrTrivial FlagType Bool (WeightedPSQ [Weight] Bool    a)
@@ -166,7 +192,7 @@ innM :: Monad m => TreeF d c (m (Tree d c)) -> m (Tree d c)
 innM (PChoiceF    p s i       ts) = PChoice    p s i       <$> sequence ts
 innM (FChoiceF    p s i b m d ts) = FChoice    p s i b m d <$> sequence ts
 innM (SChoiceF    p s i b     ts) = SChoice    p s i b     <$> sequence ts
-innM (GoalChoiceF   s         ts) = GoalChoice   s         <$> sequence ts
+innM (GoalChoiceF   s         ts) = GoalChoice   s         <$> P.sequence ts
 innM (DoneF       x s           ) = return $ Done     x s
 innM (FailF       c x           ) = return $ Fail     c x
 
@@ -184,6 +210,13 @@ zeroOrOneChoices (SChoice    _ _ _ _     ts) = W.isZeroOrOne (W.filter active ts
 zeroOrOneChoices (GoalChoice _           _ ) = True
 zeroOrOneChoices (Done       _ _           ) = True
 zeroOrOneChoices (Fail       _ _           ) = True
+
+-- The recursion schemes recurse through 'fmap', where LiquidHaskell cannot
+-- see a decreasing argument, and 'ana' need not terminate at all, so none
+-- of them is checked for termination.
+{-@ lazy cata @-}
+{-@ lazy para @-}
+{-@ lazy ana @-}
 
 -- | Catamorphism on trees.
 cata :: (TreeF d c a -> a) -> Tree d c -> a
