@@ -12,8 +12,9 @@
 -- LiquidHaskell ships no specifications for 'NonEmpty'.  The measure 'neLen'
 -- is its length, so that it can be related to the length of a list.
 --
--- The measure 'unique' holds of a list without duplicates.  @NubOf@ is the
--- type of a list with the elements of another and no duplicates, and
+-- The measure 'unique' holds of a list without duplicates and @Unique@ is
+-- the type of one.  @NubOf@ is the type of a list with the elements of
+-- another and no duplicates, and
 -- @LeftUnionOf@ and @RightUnionOf@ the type of a union of two lists that
 -- keeps the first or the second whole, so that the specifications of
 -- "Distribution.Utils.Generic" and its assumptions companion share them.
@@ -36,7 +37,9 @@ measure unique :: [a] -> Bool
   unique [] = true
   unique (x:xs) = unique xs && not (Set_mem x (Set.listElts xs))
 
-type NubOf a XS = {v:[a] | unique v && len v <= len XS && Set.listElts v == Set.listElts XS}
+type Unique a = {v:[a] | unique v}
+
+type NubOf a XS = {v:Unique a | len v <= len XS && Set.listElts v == Set.listElts XS}
 
 predicate UnionElems V XS YS = len V <= len XS + len YS && Set.listElts V == Set_cup (Set.listElts XS) (Set.listElts YS)
 

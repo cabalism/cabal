@@ -25,7 +25,7 @@ import qualified Text.Read as R
 -- duplicates.  Every construction in this module is checked against it, in
 -- the smart constructor, in 'unionNubList' and in 'mempty', given what
 -- 'ordNub' and 'listUnion' are assumed to do.
-{-@ newtype NubList a = NubList { fromNubList :: {v:[a] | unique v} } @-}
+{-@ newtype NubList a = NubList { fromNubList :: Unique a } @-}
 newtype NubList a = NubList {fromNubList :: [a]}
   deriving (Eq, Generic)
 
@@ -100,7 +100,7 @@ instance NFData a => NFData (NubList a) where
 -- ["-XNoFoo", "-XFoo", "-XNoFoo"]@ will result in @["-XFoo", "-XNoFoo"]@,
 -- unlike the normal 'NubList', which is left-biased. Built on top of
 -- 'ordNubRight' and 'listUnionRight'.
-{-@ newtype NubListR a = NubListR { fromNubListR :: {v:[a] | unique v} } @-}
+{-@ newtype NubListR a = NubListR { fromNubListR :: Unique a } @-}
 newtype NubListR a = NubListR {fromNubListR :: [a]}
   deriving (Eq)
 
