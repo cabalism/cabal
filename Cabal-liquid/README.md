@@ -120,6 +120,29 @@ companion are the example.
   abstract refinements, and `filter` through a stronger assumption about
   the list library's `filter`.  The operations read the list through an
   assumed `toList`.
+- `Distribution.Types.VersionRange`: `withinRange`, the meaning of a
+  range, is reflected into the logic, and the `Theorems` module of the
+  `semantics` sub-library, which is not a Cabal-syntax module, proves facts
+  about it: a version is in its own `>=` and `^>=` ranges and not in its
+  own `>` range, and union and intersection mean disjunction and
+  conjunction.  For this `withinRange` is written by recursion on the range
+  rather than with `foldVersionRange`, `majorUpperBound` is an uninterpreted
+  function of the logic by opaque reflection, with its assumed bound, and
+  the companion of the `Internal` module declares the `VersionRange` type
+  with field names for the selectors reflection needs.  The folds and
+  queries that recurse through a function are marked `lazy`.
+
+## Theorems
+
+A theorem is a function whose specification is the statement and whose body
+is the proof, returning `()`.  With `--reflection` the definition of a
+reflected function is available in the logic, and with `--ple` the plugin
+unfolds it as far as needed, so a theorem that follows from the definitions
+has `()` for its proof.  A fact that comes from an assumed specification,
+such as the bound on `majorUpperBound`, enters the proof by naming the value
+in a `let`, as `withinMajorBound` does.  Reflection needs the data type to
+have a declaration in the logic with field names, which the companion of
+`Distribution.Types.VersionRange.Internal` provides for `VersionRange`.
 
 ## Known limitations of the plugin
 

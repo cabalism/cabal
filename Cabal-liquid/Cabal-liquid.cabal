@@ -144,3 +144,14 @@ library weightedpsq
   build-depends:  containers
   other-modules:
     Distribution.Solver.Modular.WeightedPSQ
+
+-- The meaning of a version range, by reflection: withinRange is lifted into
+-- the logic and the Theorems module, which is not a Cabal-syntax module,
+-- proves facts about it.
+library semantics
+  import:         liquid
+  hs-source-dirs: semantics
+  build-depends:  Cabal-liquid:assumptions
+  other-modules:
+    Distribution.Types.VersionRange
+    Distribution.Types.VersionRange.Theorems

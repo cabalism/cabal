@@ -68,6 +68,12 @@ import Distribution.Types.VersionInterval
 import Distribution.Types.VersionRange.Internal
 import Prelude ()
 
+{-@ LIQUID "--reflection" @-}
+
+-- The major upper bound is a function of the logic too, without a
+-- definition there, so that reflected code may mention it.
+{-@ opaque-reflect majorUpperBound @-}
+
 -- | Fold over the basic syntactic structure of a 'VersionRange'.
 --
 -- This provides a syntactic view of the expression defining the version range.
@@ -75,6 +81,11 @@ import Prelude ()
 -- in terms of the other basic syntax.
 --
 -- For a semantic view use 'asVersionIntervals'.
+--
+-- The fold recurses through 'cataVersionRange' and the queries below
+-- through the function they pass themselves, which LiquidHaskell's
+-- termination check cannot follow, so they are marked lazy.
+{-@ lazy foldVersionRange @-}
 foldVersionRange
   :: a
   -- ^ @\"-any\"@ version
@@ -142,15 +153,22 @@ stripParensVersionRange = id
 -- | Does this version fall within the given range?
 --
 -- This is the evaluation function for the 'VersionRange' type.
+--
+-- Written by recursion on the range rather than with 'foldVersionRange' so
+-- that LiquidHaskell can reflect it into its logic, where the Cabal-liquid
+-- package proves facts about it.  The @{-\@ ... \@-}@ comments are
+-- LiquidHaskell specifications, checked by building that package, see
+-- @cabal.liquid.project@, and inert otherwise.
+{-@ reflect withinRange @-}
 withinRange :: Version -> VersionRange -> Bool
-withinRange v =
-  foldVersionRange
-    True
-    (\v' -> v == v')
-    (\v' -> v > v')
-    (\v' -> v < v')
-    (||)
-    (&&)
+withinRange v (ThisVersion v') = v == v'
+withinRange v (LaterVersion v') = v > v'
+withinRange v (OrLaterVersion v') = v >= v'
+withinRange v (EarlierVersion v') = v < v'
+withinRange v (OrEarlierVersion v') = v <= v'
+withinRange v (MajorBoundVersion v') = v >= v' && v < majorUpperBound v'
+withinRange v (UnionVersionRanges a b) = withinRange v a || withinRange v b
+withinRange v (IntersectVersionRanges a b) = withinRange v a && withinRange v b
 
 -- | Does this 'VersionRange' place any restriction on the 'Version' or is it
 -- in fact equivalent to 'AnyVersion'.
@@ -226,6 +244,7 @@ hasLowerBound =
 --
 -- >>> forM ["< 1", "<= 1", ">= 0 && < 1", ">= 0 || < 1", ">= 0 && <= 1", ">= 0 || <= 1", "^>= 4.20.0.0"] (fmap hasLEUpperBound . simpleParsec)
 -- Just [False,True,False,False,True,True,False]
+{-@ lazy hasLEUpperBound @-}
 hasLEUpperBound :: VersionRange -> Bool
 hasLEUpperBound = queryVersionRange (\case LEUpperBound -> True; _ -> False) hasLEUpperBound
 
@@ -233,6 +252,7 @@ hasLEUpperBound = queryVersionRange (\case LEUpperBound -> True; _ -> False) has
 --
 -- >>> forM ["< 1", ">= 0 && < 1", ">= 0 || < 1", "> 0 && < 1", "> 0 || < 1", "^>= 4.20.0.0"] (fmap hasGTLowerBound . simpleParsec)
 -- Just [False,False,False,True,True,False]
+{-@ lazy hasGTLowerBound @-}
 hasGTLowerBound :: VersionRange -> Bool
 hasGTLowerBound = queryVersionRange (\case GTLowerBound -> True; _ -> False) hasGTLowerBound
 
@@ -240,9 +260,11 @@ hasGTLowerBound = queryVersionRange (\case GTLowerBound -> True; _ -> False) has
 --
 -- >>> forM ["< 1", "< 1.1", "< 1.0", "< 1.1.0", "^>= 4.20.0.0"] (fmap hasTrailingZeroUpperBound . simpleParsec)
 -- Just [False,False,True,True,False]
+{-@ lazy hasTrailingZeroUpperBound @-}
 hasTrailingZeroUpperBound :: VersionRange -> Bool
 hasTrailingZeroUpperBound = queryVersionRange (\case TZUpperBound -> True; _ -> False) hasTrailingZeroUpperBound
 
+{-@ lazy queryVersionRange @-}
 queryVersionRange :: (VersionRangeF VersionRange -> Bool) -> (VersionRange -> Bool) -> VersionRange -> Bool
 queryVersionRange pf p (projectVersionRange -> v) =
   let f = queryVersionRange pf p

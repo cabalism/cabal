@@ -9,9 +9,21 @@ import Distribution.Types.Version_LHAssumptions ()
 
 {-@
 
-// The versions in a version range are valid.  Nothing enforces this at
+// The versions in a version range are valid, in the range and in its base
+// functor alike.  The declaration of the range also gives reflected
+// functions over it, such as withinRange, their field selectors.  Nothing enforces this at
 // construction, but it is the contract the parser upholds and the one the
 // runtime invariant check on version intervals already relies on.
+data VersionRange
+  = ThisVersion { thisVersionV :: ValidVersion }
+  | LaterVersion { laterVersionV :: ValidVersion }
+  | OrLaterVersion { orLaterVersionV :: ValidVersion }
+  | EarlierVersion { earlierVersionV :: ValidVersion }
+  | OrEarlierVersion { orEarlierVersionV :: ValidVersion }
+  | MajorBoundVersion { majorBoundVersionV :: ValidVersion }
+  | UnionVersionRanges { unionLeft :: VersionRange, unionRight :: VersionRange }
+  | IntersectVersionRanges { intersectLeft :: VersionRange, intersectRight :: VersionRange }
+
 data VersionRangeF a
   = ThisVersionF { thisVersionF :: ValidVersion }
   | LaterVersionF { laterVersionF :: ValidVersion }
