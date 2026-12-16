@@ -29,11 +29,22 @@ module Distribution.Types.VersionRange.Theorems
     -- * The meaning of the range of intervals
   , withinFromIntervals
   , normalisePreserves
+
+    -- * The queries and simplifications
+  , simplifyPreserves
+  , anyVersionSound
+  , noVersionSound
+  , specificVersionSound
+  , relaxLastEnlarges
+  , relaxHeadEnlarges
+  , removeUpperBoundEnlarges
+  , removeLowerBoundEnlarges
   ) where
 
 import Distribution.Types.Version (Version, version0)
+import Distribution.Version (isNoVersion, isSpecificVersion, removeLowerBound, removeUpperBound, simplifyVersionRange)
 import Distribution.Types.VersionInterval
-import Distribution.Types.VersionRange (withinRange)
+import Distribution.Types.VersionRange (isAnyVersion, withinRange)
 import Distribution.Types.VersionRange.Internal (VersionRange (..), majorUpperBound, noVersion)
 
 import qualified Data.Set as Set ()
@@ -113,6 +124,76 @@ withinFromIntervals v is = case unVersionIntervals is of
       -> {u:() | withinRange v (normaliseVersionRange2 r) <=> withinRange v r} @-}
 normalisePreserves :: Version -> VersionRange -> ()
 normalisePreserves v r = withinFromIntervals v (toVersionIntervals r) &&& intervalsWithin v r
+
+-------------------------------------------------------------------------------
+-- The queries and simplifications
+-------------------------------------------------------------------------------
+
+-- | Simplifying a range preserves its meaning.
+{-@ simplifyPreserves :: v:ValidVersion -> r:VersionRange
+      -> {u:() | withinRange v (simplifyVersionRange r) <=> withinRange v r} @-}
+simplifyPreserves :: Version -> VersionRange -> ()
+simplifyPreserves v r = case unVersionIntervals (toVersionIntervals r) of
+  [] -> ()
+  _ : _ -> normalisePreserves v r
+
+-- | A range that admits any version admits every valid one.
+{-@ anyVersionSound :: v:ValidVersion -> r:{VersionRange | isAnyVersion r} -> {u:() | withinRange v r} @-}
+anyVersionSound :: Version -> VersionRange -> ()
+anyVersionSound v r = let _is = asVersionIntervals r in firstVersion &&& intervalsWithin v r
+
+-- | A range that admits no version admits no valid one.
+{-@ noVersionSound :: v:ValidVersion -> r:{VersionRange | isNoVersion r} -> {u:() | not (withinRange v r)} @-}
+noVersionSound :: Version -> VersionRange -> ()
+noVersionSound v r = let _is = asVersionIntervals r in intervalsWithin v r
+
+-- | A range found to be a specific version admits that version alone.
+{-@ specificVersionSound :: v:ValidVersion -> r:{VersionRange | isJust (isSpecificVersion r)}
+      -> {u:() | withinRange v r <=> v == fromJust (isSpecificVersion r)} @-}
+specificVersionSound :: Version -> VersionRange -> ()
+specificVersionSound v r = case asVersionIntervals r of
+  [VersionInterval (LowerBound l InclusiveBound) (UpperBound u InclusiveBound)]
+    | l == u -> intervalsWithin v r
+  _ -> intervalsWithin v r
+
+-- | Removing the last upper bound admits every version the intervals did.
+{-@ relaxLastEnlarges :: v:Version -> is:VersionIntervals
+      -> {u:() | withinIntervals v (viList is) => withinIntervals v (viList (relaxLastInterval is))} @-}
+relaxLastEnlarges :: Version -> VersionIntervals -> ()
+relaxLastEnlarges v is = relaxLastEnlargesList v (unVersionIntervals is)
+
+{-@ relaxLastEnlargesList :: v:Version -> xs:[VersionInterval]
+      -> {u:() | withinIntervals v xs => withinIntervals v (relaxLast xs)} @-}
+relaxLastEnlargesList :: Version -> [VersionInterval] -> ()
+relaxLastEnlargesList _ [] = ()
+relaxLastEnlargesList _ [VersionInterval _ _] = ()
+relaxLastEnlargesList v (_ : xs@(_ : _)) = relaxLastEnlargesList v xs
+
+-- | Removing the first lower bound admits every version the intervals did.
+{-@ relaxHeadEnlarges :: v:ValidVersion -> is:VersionIntervals
+      -> {u:() | withinIntervals v (viList is) => withinIntervals v (viList (relaxHeadInterval is))} @-}
+relaxHeadEnlarges :: Version -> VersionIntervals -> ()
+relaxHeadEnlarges _ is = case unVersionIntervals is of
+  [] -> ()
+  VersionInterval _ _ : _ -> firstVersion
+
+-- | Removing the upper bound of a range admits every version it did.
+{-@ removeUpperBoundEnlarges :: v:ValidVersion -> r:VersionRange
+      -> {u:() | withinRange v r => withinRange v (removeUpperBound r)} @-}
+removeUpperBoundEnlarges :: Version -> VersionRange -> ()
+removeUpperBoundEnlarges v r =
+  intervalsWithin v r &&& relaxLastEnlarges v is &&& withinFromIntervals v (relaxLastInterval is)
+  where
+    is = toVersionIntervals r
+
+-- | Removing the lower bound of a range admits every version it did.
+{-@ removeLowerBoundEnlarges :: v:ValidVersion -> r:VersionRange
+      -> {u:() | withinRange v r => withinRange v (removeLowerBound r)} @-}
+removeLowerBoundEnlarges :: Version -> VersionRange -> ()
+removeLowerBoundEnlarges v r =
+  intervalsWithin v r &&& relaxHeadEnlarges v is &&& withinFromIntervals v (relaxHeadInterval is)
+  where
+    is = toVersionIntervals r
 
 -- | Names the empty range, whose assumed specification says what it is.
 {-@ emptyRange :: {u:() | noVersion == EarlierVersion 0} @-}

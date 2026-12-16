@@ -173,6 +173,7 @@ withinRange v (IntersectVersionRanges a b) = withinRange v a && withinRange v b
 -- the following is @True@ (for all @v@).
 --
 -- > isAnyVersion (EarlierVersion v `UnionVersionRanges` orLaterVersion v)
+{-@ reflect isAnyVersion @-}
 isAnyVersion :: VersionRange -> Bool
 isAnyVersion vr = case asVersionIntervals vr of
   [VersionInterval (LowerBound v InclusiveBound) NoUpperBound] -> v == version0

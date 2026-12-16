@@ -57,6 +57,8 @@ module Distribution.Types.VersionInterval
   , lowerBoundRange
   , upperBoundRange
   , withLowerBound
+  , relaxLast
+  , relaxHead
   ) where
 
 import Control.Exception (assert)
@@ -70,12 +72,11 @@ import qualified Data.Set as Set ()
 
 {-@ LIQUID "--reflection" @-}
 
--- The library's append and sort, and the first version, are functions of the
--- logic without definitions there.  What the proofs need of them is assumed,
--- in 'stage2' and in the Theorems module of Cabal-liquid.
+-- The library's append and sort are functions of the logic without
+-- definitions there.  What the proofs need of them is assumed, in 'stage2'
+-- and in the Theorems module of Cabal-liquid.
 {-@ opaque-reflect ++ @-}
 {-@ opaque-reflect sortBy @-}
-{-@ opaque-reflect version0 @-}
 
 -- The smart constructors of ranges are reflected from their unfoldings,
 -- which cabal.liquid.project asks GHC to expose.
@@ -129,7 +130,9 @@ newtype VersionIntervals = VersionIntervals [VersionInterval]
 -- | Inspect the list of version intervals.
 -- Matching on the constructor does not relate the pattern variable to the
 -- argument's list (liquidhaskell issue 2766), so this one accessor is
--- assumed and the specifications of the others go through it.
+-- assumed and the specifications of the others go through it.  It is a
+-- function of the logic too, so that functions calling it can be reflected.
+{-@ opaque-reflect unVersionIntervals @-}
 {-@ assume unVersionIntervals :: is:VersionIntervals -> {v:[VersionInterval] | v == viList is} @-}
 unVersionIntervals :: VersionIntervals -> [VersionInterval]
 unVersionIntervals (VersionIntervals is) = is
@@ -395,9 +398,10 @@ unionBound _ _ = InclusiveBound
 -- >       ,UpperBound v' InclusiveBound)] <- asVersionIntervals vr
 -- >    , v == v'   = Just v
 -- >    | otherwise = Nothing
+{-@ reflect asVersionIntervals @-}
 {-@ asVersionIntervals :: r:VersionRange -> {is:[VersionInterval] | is == stage2and3 (stage1 r)} @-}
 asVersionIntervals :: VersionRange -> [VersionInterval]
-asVersionIntervals = unVersionIntervals . toVersionIntervals
+asVersionIntervals r = unVersionIntervals (toVersionIntervals r)
 
 -------------------------------------------------------------------------------
 -- Helpers
@@ -533,15 +537,23 @@ normaliseVersionRange2 r = fromVersionIntervals (toVersionIntervals r)
 -- Relaxation
 -------------------------------------------------------------------------------
 
+{-@ reflect relaxLastInterval @-}
 relaxLastInterval :: VersionIntervals -> VersionIntervals
-relaxLastInterval (VersionIntervals xs) = VersionIntervals (relaxLastInterval' xs)
-  where
-    relaxLastInterval' [] = []
-    relaxLastInterval' [VersionInterval l _] = [VersionInterval l NoUpperBound]
-    relaxLastInterval' (i : is) = i : relaxLastInterval' is
+relaxLastInterval (VersionIntervals xs) = VersionIntervals (relaxLast xs)
 
+-- | The intervals with the upper bound of the last one removed.
+{-@ reflect relaxLast @-}
+relaxLast :: [VersionInterval] -> [VersionInterval]
+relaxLast [] = []
+relaxLast [VersionInterval l _] = [VersionInterval l NoUpperBound]
+relaxLast (i : is) = i : relaxLast is
+
+{-@ reflect relaxHeadInterval @-}
 relaxHeadInterval :: VersionIntervals -> VersionIntervals
-relaxHeadInterval (VersionIntervals xs) = VersionIntervals (relaxHeadInterval' xs)
-  where
-    relaxHeadInterval' [] = []
-    relaxHeadInterval' (VersionInterval _ u : is) = VersionInterval zeroLowerBound u : is
+relaxHeadInterval (VersionIntervals xs) = VersionIntervals (relaxHead xs)
+
+-- | The intervals with the lower bound of the first one removed.
+{-@ reflect relaxHead @-}
+relaxHead :: [VersionInterval] -> [VersionInterval]
+relaxHead [] = []
+relaxHead (VersionInterval _ u : is) = VersionInterval zeroLowerBound u : is

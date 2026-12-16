@@ -101,6 +101,14 @@ import Distribution.Types.Version
 import Distribution.Types.VersionInterval
 import Distribution.Types.VersionRange
 
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  The queries and the simplifications are reflected into
+-- LiquidHaskell's logic, which is why they are written by cases and
+-- application rather than with 'null' and composition, so that the Theorems
+-- module of Cabal-liquid can prove them sound.
+{-@ LIQUID "--reflection" @-}
+
 -------------------------------------------------------------------------------
 -- Utilities on VersionRange requiring VersionInterval
 -------------------------------------------------------------------------------
@@ -115,6 +123,7 @@ import Distribution.Types.VersionRange
 --
 -- >>> isNoVersion <$> [noVersion, anyVersion]
 -- [True,False]
+{-@ reflect isNoVersion @-}
 isNoVersion :: VersionRange -> Bool
 isNoVersion vr = case asVersionIntervals vr of
   [] -> True
@@ -127,6 +136,7 @@ isNoVersion vr = case asVersionIntervals vr of
 --
 -- >>> isSpecificVersion (orLaterVersion (mkVersion [3]) `intersectVersionRanges` orEarlierVersion (mkVersion [3]))
 -- Just (mkVersion [3])
+{-@ reflect isSpecificVersion @-}
 isSpecificVersion :: VersionRange -> Maybe Version
 isSpecificVersion vr = case asVersionIntervals vr of
   [VersionInterval (LowerBound v InclusiveBound) (UpperBound v' InclusiveBound)]
@@ -159,26 +169,29 @@ isSpecificVersion vr = case asVersionIntervals vr of
 -- > ==> simplifyVersionRange r = simplifyVersionRange r'
 -- >  || isNoVersion r
 -- >  || isNoVersion r'
+{-@ reflect simplifyVersionRange @-}
 simplifyVersionRange :: VersionRange -> VersionRange
-simplifyVersionRange vr
+simplifyVersionRange vr = case unVersionIntervals vi of
   -- If the version range is inconsistent then we just return the
   -- original since that has more information than ">1 && < 1", which
   -- is the canonical inconsistent version range.
-  | null (unVersionIntervals vi) = vr
-  | otherwise = fromVersionIntervals vi
+  [] -> vr
+  _ -> fromVersionIntervals vi
   where
     vi = toVersionIntervals vr
 
 -- | Given a version range, remove the highest upper bound. Example: @(>= 1 && <
 -- 3) || (>= 4 && < 5)@ is converted to @(>= 1 && < 3) || (\>= 4)@.
+{-@ reflect removeUpperBound @-}
 removeUpperBound :: VersionRange -> VersionRange
-removeUpperBound = fromVersionIntervals . relaxLastInterval . toVersionIntervals
+removeUpperBound r = fromVersionIntervals (relaxLastInterval (toVersionIntervals r))
 
 -- | Given a version range, remove the lowest lower bound.
 -- Example: @(>= 1 && < 3) || (\>= 4 && < 5)@ is converted to
 -- @(>= 0 && < 3) || (\>= 4 && < 5)@.
+{-@ reflect removeLowerBound @-}
 removeLowerBound :: VersionRange -> VersionRange
-removeLowerBound = fromVersionIntervals . relaxHeadInterval . toVersionIntervals
+removeLowerBound r = fromVersionIntervals (relaxHeadInterval (toVersionIntervals r))
 
 -- | Rewrite @^>= x.y.z@ into @>= x.y.z && < x.(y+1)@ with explicit lower bound
 -- and upper bound. It has the same effect as:
@@ -189,6 +202,9 @@ removeLowerBound = fromVersionIntervals . relaxHeadInterval . toVersionIntervals
 -- [>=1.2.3.4 && <1.3,>=1.2.3 && <1.3,>=1.2 && <1.3,>=1 && <1.1]
 --
 -- @since 3.6.0.0
+-- The caret transformations recurse through 'hyloVersionRange', which
+-- LiquidHaskell's termination check cannot follow, so they are marked lazy.
+{-@ lazy transformCaret @-}
 transformCaret :: VersionRange -> VersionRange
 transformCaret = hyloVersionRange embed projectVersionRange
   where
@@ -203,6 +219,7 @@ transformCaret = hyloVersionRange embed projectVersionRange
 -- [>=1.2.3.4,>=1.2.3,>=1.2,>=1]
 --
 -- @since 3.6.0.0
+{-@ lazy transformCaretUpper @-}
 transformCaretUpper :: VersionRange -> VersionRange
 transformCaretUpper = hyloVersionRange embed projectVersionRange
   where
@@ -219,6 +236,7 @@ transformCaretUpper = hyloVersionRange embed projectVersionRange
 -- [<1.2,<1.2,<1.2,<1.1]
 --
 -- @since 3.6.0.0
+{-@ lazy transformCaretLower @-}
 transformCaretLower :: VersionRange -> VersionRange
 transformCaretLower = hyloVersionRange embed projectVersionRange
   where

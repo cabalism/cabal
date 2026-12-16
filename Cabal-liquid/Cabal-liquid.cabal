@@ -151,3 +151,4 @@ library semantics
     Distribution.Types.VersionInterval
     Distribution.Types.VersionRange
     Distribution.Types.VersionRange.Theorems
+    Distribution.Version

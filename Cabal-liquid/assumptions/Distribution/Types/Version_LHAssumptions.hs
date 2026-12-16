@@ -16,6 +16,9 @@ embed Version as int
 
 type ValidVersion = {v:Version | v >= 0}
 
+// The first version is a function of the logic too, without a definition
+// there, so that reflected code may mention it.
+opaque-reflect version0
 assume version0 :: {v:Version | v == 0}
 
 // A valid version has no negative components, so it is at least version0.
