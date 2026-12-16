@@ -127,3 +127,12 @@ library nublist
   build-depends:  Cabal-liquid:assumptions
   other-modules:
     Distribution.Utils.NubList
+
+-- A module of the cabal-install-solver library.  It depends on base alone,
+-- so the solver package need not join the plan.
+library psq
+  import:         liquid
+  hs-source-dirs: psq
+  build-depends:  containers
+  other-modules:
+    Distribution.Solver.Modular.PSQ

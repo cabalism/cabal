@@ -39,62 +39,108 @@ import Control.Arrow (first, second)
 import qualified Data.Foldable as F
 import Data.Function
 import qualified Data.List as S
+-- Imported for LiquidHaskell's listElts measure, which it only loads for
+-- modules that import Data.Set.
+import qualified Data.Set as Set ()
 import Data.Ord (comparing)
 import Data.Traversable
 import Prelude hiding (foldr, length, lookup, filter, null, map)
 
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  Each operation is described by the length of the queue it
+-- returns, reached through the field @psqList@ in the logic, and the sorts
+-- and preferences by its entries too.  The functions that take a first or
+-- least entry require a non-empty queue.  The operations read the list
+-- through 'toList', whose specification is assumed, see the comment there.
+{-@ newtype PSQ k v = PSQ { psqList :: [(k, v)] } @-}
 newtype PSQ k v = PSQ [(k, v)]
   deriving (Eq, Show, Functor, F.Foldable, Traversable) -- Qualified Foldable to avoid issues with FTP
 
+-- A queue with as many entries as another, with the same entries, and with
+-- no more entries than another.
+{-@ type SameLength k v Q = {r:PSQ k v | len (psqList r) == len (psqList Q)} @-}
+{-@ type Permutation k v Q = {r:PSQ k v | len (psqList r) == len (psqList Q) && Set.listElts (psqList r) == Set.listElts (psqList Q)} @-}
+{-@ type NotLonger k v Q = {r:PSQ k v | len (psqList r) <= len (psqList Q)} @-}
+
+-- What liquid-base leaves unsaid about the list functions used here.
+{-@ assume S.sortBy :: (a -> a -> Ordering) -> xs:[a] -> {v:[a] | len v == len xs && Set.listElts v == Set.listElts xs} @-}
+{-@ assume S.partition :: (a -> Bool) -> xs:[a] -> (p::[a], {c:[a] | len p + len c == len xs}) @-}
+{-@ assume S.minimumBy :: Foldable t => (a -> a -> Ordering) -> {xs:t a | len xs > 0} -> a @-}
+
+-- Assumed: matching on the constructor of a newtype with a type parameter
+-- does not tell LiquidHaskell that the list is the one inside the argument
+-- (liquidhaskell issue 2766), so that fact is trusted here, once, and every
+-- other operation reaches the list through 'toList'.
+{-@ assume toList :: q:PSQ k a -> {xs:[(k, a)] | xs == psqList q} @-}
+toList :: PSQ k a -> [(k, a)]
+toList (PSQ xs) = xs
+
+-- The list functions below are 'S.map' rather than 'fmap', whose length
+-- LiquidHaskell does not know.
+{-@ keys :: q:PSQ k v -> {ks:[k] | len ks == len (psqList q)} @-}
 keys :: PSQ k v -> [k]
-keys (PSQ xs) = fmap fst xs
+keys = S.map fst . toList
 
 lookup :: Eq k => k -> PSQ k v -> Maybe v
-lookup k (PSQ xs) = S.lookup k xs
+lookup k = S.lookup k . toList
 
+{-@ map :: (v1 -> v2) -> q:PSQ k v1 -> SameLength k v2 q @-}
 map :: (v1 -> v2) -> PSQ k v1 -> PSQ k v2
-map f (PSQ xs) = PSQ (fmap (second f) xs)
+map f = PSQ . S.map (second f) . toList
 
+{-@ mapKeys :: (k1 -> k2) -> q:PSQ k1 v -> SameLength k2 v q @-}
 mapKeys :: (k1 -> k2) -> PSQ k1 v -> PSQ k2 v
-mapKeys f (PSQ xs) = PSQ (fmap (first f) xs)
+mapKeys f = PSQ . S.map (first f) . toList
 
+{-@ mapWithKey :: (k -> a -> b) -> q:PSQ k a -> SameLength k b q @-}
 mapWithKey :: (k -> a -> b) -> PSQ k a -> PSQ k b
-mapWithKey f (PSQ xs) = PSQ (fmap (\ (k, v) -> (k, f k v)) xs)
+mapWithKey f = PSQ . S.map (\ (k, v) -> (k, f k v)) . toList
 
+{-@ fromList :: xs:[(k, a)] -> {q:PSQ k a | psqList q == xs} @-}
 fromList :: [(k, a)] -> PSQ k a
 fromList = PSQ
 
+{-@ cons :: k -> a -> q:PSQ k a -> {r:PSQ k a | len (psqList r) == len (psqList q) + 1} @-}
 cons :: k -> a -> PSQ k a -> PSQ k a
-cons k x (PSQ xs) = PSQ ((k, x) : xs)
+cons k x q = PSQ ((k, x) : toList q)
 
+{-@ snoc :: q:PSQ k a -> k -> a -> {r:PSQ k a | len (psqList r) == len (psqList q) + 1} @-}
 snoc :: PSQ k a -> k -> a -> PSQ k a
-snoc (PSQ xs) k x = PSQ (xs ++ [(k, x)])
+snoc q k x = PSQ (toList q ++ [(k, x)])
 
+{-@ casePSQ :: q:PSQ k a -> r -> (k -> a -> {rest:PSQ k a | len (psqList rest) == len (psqList q) - 1} -> r) -> r @-}
 casePSQ :: PSQ k a -> r -> (k -> a -> PSQ k a -> r) -> r
-casePSQ (PSQ xs) n c =
-  case xs of
+casePSQ q n c =
+  case toList q of
     []          -> n
     (k, v) : ys -> c k v (PSQ ys)
 
+{-@ sortBy :: (a -> a -> Ordering) -> q:PSQ k a -> Permutation k a q @-}
 sortBy :: (a -> a -> Ordering) -> PSQ k a -> PSQ k a
-sortBy cmp (PSQ xs) = PSQ (S.sortBy (cmp `on` snd) xs)
+sortBy cmp = PSQ . S.sortBy (cmp `on` snd) . toList
 
+{-@ sortByKeys :: (k -> k -> Ordering) -> q:PSQ k a -> Permutation k a q @-}
 sortByKeys :: (k -> k -> Ordering) -> PSQ k a -> PSQ k a
-sortByKeys cmp (PSQ xs) = PSQ (S.sortBy (cmp `on` fst) xs)
+sortByKeys cmp = PSQ . S.sortBy (cmp `on` fst) . toList
 
+{-@ maximumBy :: (k -> Int) -> {q:PSQ k a | len (psqList q) > 0} -> (k, a) @-}
 maximumBy :: (k -> Int) -> PSQ k a -> (k, a)
-maximumBy sel (PSQ xs) =
-  S.minimumBy (flip (comparing (sel . fst))) xs
+maximumBy sel =
+  S.minimumBy (flip (comparing (sel . fst))) . toList
 
+{-@ minimumBy :: (a -> Int) -> {q:PSQ k a | len (psqList q) > 0} -> {r:PSQ k a | len (psqList r) == 1} @-}
 minimumBy :: (a -> Int) -> PSQ k a -> PSQ k a
-minimumBy sel (PSQ xs) =
-  PSQ [snd (S.minimumBy (comparing fst) (S.map (\ x -> (sel (snd x), x)) xs))]
+minimumBy sel q =
+  PSQ [snd (S.minimumBy (comparing fst) (S.map (\ x -> (sel (snd x), x)) (toList q)))]
 
 -- | Sort the list so that values satisfying the predicate are first.
+{-@ prefer :: (a -> Bool) -> q:PSQ k a -> Permutation k a q @-}
 prefer :: (a -> Bool) -> PSQ k a -> PSQ k a
 prefer p = sortBy $ flip (comparing p)
 
 -- | Sort the list so that keys satisfying the predicate are first.
+{-@ preferByKeys :: (k -> Bool) -> q:PSQ k a -> Permutation k a q @-}
 preferByKeys :: (k -> Bool) -> PSQ k a -> PSQ k a
 preferByKeys p = sortByKeys $ flip (comparing p)
 
@@ -103,46 +149,54 @@ preferByKeys p = sortByKeys $ flip (comparing p)
 -- the elements satisfying the predicate are returned.
 -- Otherwise, the rest is returned.
 --
+{-@ filterIfAny :: (a -> Bool) -> q:PSQ k a -> {r:NotLonger k a q | len (psqList q) > 0 => len (psqList r) > 0} @-}
 filterIfAny :: (a -> Bool) -> PSQ k a -> PSQ k a
-filterIfAny p (PSQ xs) =
+filterIfAny p q =
   let
-    (pro, con) = S.partition (p . snd) xs
+    (pro, con) = S.partition (p . snd) (toList q)
   in
     if S.null pro then PSQ con else PSQ pro
 
 -- | Variant of 'filterIfAny' that takes a predicate on the keys
 -- rather than on the values.
 --
+{-@ filterIfAnyByKeys :: (k -> Bool) -> q:PSQ k a -> {r:NotLonger k a q | len (psqList q) > 0 => len (psqList r) > 0} @-}
 filterIfAnyByKeys :: (k -> Bool) -> PSQ k a -> PSQ k a
-filterIfAnyByKeys p (PSQ xs) =
+filterIfAnyByKeys p q =
   let
-    (pro, con) = S.partition (p . fst) xs
+    (pro, con) = S.partition (p . fst) (toList q)
   in
     if S.null pro then PSQ con else PSQ pro
 
+{-@ filterKeys :: (k -> Bool) -> q:PSQ k a -> NotLonger k a q @-}
 filterKeys :: (k -> Bool) -> PSQ k a -> PSQ k a
-filterKeys p (PSQ xs) = PSQ (S.filter (p . fst) xs)
+filterKeys p = PSQ . S.filter (p . fst) . toList
 
+{-@ filter :: (a -> Bool) -> q:PSQ k a -> NotLonger k a q @-}
 filter :: (a -> Bool) -> PSQ k a -> PSQ k a
-filter p (PSQ xs) = PSQ (S.filter (p . snd) xs)
+filter p = PSQ . S.filter (p . snd) . toList
 
+{-@ length :: q:PSQ k a -> {n:Int | n == len (psqList q)} @-}
 length :: PSQ k a -> Int
-length (PSQ xs) = S.length xs
+length = S.length . toList
 
+{-@ null :: q:PSQ k a -> {b:Bool | b <=> len (psqList q) == 0} @-}
 null :: PSQ k a -> Bool
-null (PSQ xs) = S.null xs
+null = S.null . toList
 
+{-@ isZeroOrOne :: q:PSQ k a -> {b:Bool | b <=> len (psqList q) <= 1} @-}
 isZeroOrOne :: PSQ k a -> Bool
-isZeroOrOne (PSQ [])  = True
-isZeroOrOne (PSQ [_]) = True
-isZeroOrOne _         = False
+isZeroOrOne q = case toList q of
+  [] -> True
+  [_] -> True
+  _ -> False
 
+{-@ firstOnly :: q:PSQ k a -> {r:NotLonger k a q | len (psqList r) <= 1 && (len (psqList q) > 0 => len (psqList r) == 1)} @-}
 firstOnly :: PSQ k a -> PSQ k a
-firstOnly (PSQ [])      = PSQ []
-firstOnly (PSQ (x : _)) = PSQ [x]
+firstOnly q = case toList q of
+  [] -> PSQ []
+  x : _ -> PSQ [x]
 
-toList :: PSQ k a -> [(k, a)]
-toList (PSQ xs) = xs
-
+{-@ union :: q:PSQ k a -> q':PSQ k a -> {r:PSQ k a | len (psqList r) == len (psqList q) + len (psqList q')} @-}
 union :: PSQ k a -> PSQ k a -> PSQ k a
-union (PSQ xs) (PSQ ys) = PSQ (xs ++ ys)
+union q q' = PSQ (toList q ++ toList q')

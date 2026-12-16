@@ -102,6 +102,14 @@ companion are the example.
   `Distribution.Utils.Generic` were proved to do.  The instance methods are
   defined as functions with specifications, see the inference paragraph
   below.
+- `Distribution.Solver.Modular.PSQ`, of the cabal-install-solver library:
+  each operation is described by the length of the queue it returns, the
+  sorts and preferences return the same entries, `filterIfAny` and its
+  key-based variant return a non-empty queue for a non-empty one, and the
+  operations that take a first or least entry require a non-empty queue.
+  What `sortBy`, `partition` and `minimumBy` of the list library do is
+  assumed in the module, and the operations read the list through an
+  assumed `toList` and `map` instead of `fmap`, for the reasons given below.
 
 ## Known limitations of the plugin
 
@@ -119,7 +127,7 @@ gives `s` the refinement of the field but not `s == nesSet arg`, so a
 specification that speaks of the argument's set cannot be proved through a
 pattern match (issue 2766).  `NonEmptySet` therefore reads its set through
 `toSet`, whose specification is assumed, once, and the other operations are
-checked against it.
+checked against it; `PSQ` does the same through `toList`.
 
 A binder without a specification is treated in two ways.  An exported
 function gets true argument types and its body is checked.  An unexported
