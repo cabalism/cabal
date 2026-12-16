@@ -144,7 +144,9 @@ wrapText =
 -- | Wraps a list of words to a list of lines of words of a particular width.
 --
 -- No line is empty.
-{-@ wrapLine :: Int -> [String] -> [{l:[String] | len l > 0}] @-}
+{-@ type NonEmptyList a = {l:[a] | len l > 0} @-}
+
+{-@ wrapLine :: Int -> [String] -> [NonEmptyList String] @-}
 wrapLine :: Int -> [String] -> [[String]]
 wrapLine width = wrap 0 []
   where
@@ -154,7 +156,7 @@ wrapLine width = wrap 0 []
     {-@ wrap :: col:Nat
              -> line:{[String] | col == 0 || len line > 0}
              -> ws:[String]
-             -> [{l:[String] | len l > 0}] / [len ws, col + len line] @-}
+             -> [NonEmptyList String] / [len ws, col + len line] @-}
     wrap :: Int -> [String] -> [String] -> [[String]]
     wrap 0 [] (w : ws)
       | length w + 1 > width =
@@ -271,7 +273,10 @@ toUTF8LBS = TL.encodeUtf8 . TL.pack
 -- | Check that strict 'ByteString' is valid UTF8. Returns 'Just offset' if it's not.
 --
 -- The offset is that of a byte of the input.
-{-@ validateUTF8 :: bs:SBS.ByteString -> Maybe {i:Int | 0 <= i && i < SBS.bslen bs} @-}
+-- An offset among N positions starting at OFF.
+{-@ type OffsetWithin OFF N = {i:Int | OFF <= i && i < OFF + N} @-}
+
+{-@ validateUTF8 :: bs:SBS.ByteString -> Maybe (OffsetWithin 0 (SBS.bslen bs)) @-}
 validateUTF8 :: SBS.ByteString -> Maybe Int
 validateUTF8 = go 0
   where
@@ -283,7 +288,7 @@ validateUTF8 = go 0
     -- Each of the three has a type signature: with a signature on only one
     -- of them the LiquidHaskell plugin crashes in its termination check.
     {-@ go :: off:Nat -> bs:SBS.ByteString
-           -> Maybe {i:Int | off <= i && i < off + SBS.bslen bs}
+           -> Maybe (OffsetWithin off (SBS.bslen bs))
            / [SBS.bslen bs, 0] @-}
     go :: Int -> SBS.ByteString -> Maybe Int
     go off bs = case SBS.uncons bs of
@@ -299,7 +304,7 @@ validateUTF8 = go 0
         | otherwise -> Just off
 
     {-@ twoBytes :: off:Nat -> _ -> bs:SBS.ByteString
-                 -> Maybe {i:Int | off <= i && i < off + 1 + SBS.bslen bs}
+                 -> Maybe (OffsetWithin off (1 + SBS.bslen bs))
                  / [SBS.bslen bs, 0] @-}
     twoBytes :: Int -> Word8 -> SBS.ByteString -> Maybe Int
     twoBytes off c0 bs = case SBS.uncons bs of
@@ -314,7 +319,7 @@ validateUTF8 = go 0
           d = (fromIntegral (c0 .&. 0x1F) `shiftL` 6) .|. fromIntegral (c1 .&. 0x3F)
 
     {-@ moreBytes :: off:Nat -> n:{Int | 1 <= n} -> Int -> bs:SBS.ByteString -> Int
-                  -> Maybe {i:Int | off <= i && i < off + 1 + SBS.bslen bs}
+                  -> Maybe (OffsetWithin off (1 + SBS.bslen bs))
                   / [SBS.bslen bs, n] @-}
     moreBytes :: Int -> Int -> Int -> SBS.ByteString -> Int -> Maybe Int
     moreBytes off 1 overlong cs' acc
@@ -427,11 +432,13 @@ ordNub = go Set.empty
 
 -- | Like 'ordNub' and 'Data.List.nubBy'. Selects a key for each element and
 -- takes the nub based on that key.
-{-@ ordNubBy :: Ord b => (a -> b) -> xs:[a] -> {v:[a] | len v <= len xs && Set_sub (Set.listElts v) (Set.listElts xs)} @-}
+{-@ type SubListOf a XS = {v:[a] | len v <= len XS && Set_sub (Set.listElts v) (Set.listElts XS)} @-}
+
+{-@ ordNubBy :: Ord b => (a -> b) -> xs:[a] -> SubListOf a xs @-}
 ordNubBy :: Ord b => (a -> b) -> [a] -> [a]
 ordNubBy f l = go Set.empty l
   where
-    {-@ go :: Set.Set b -> xs:[a] -> {v:[a] | len v <= len xs && Set_sub (Set.listElts v) (Set.listElts xs)} @-}
+    {-@ go :: Set.Set b -> xs:[a] -> SubListOf a xs @-}
     go !_ [] = []
     go !s (x : xs)
       | y `Set.member` s = go s xs
