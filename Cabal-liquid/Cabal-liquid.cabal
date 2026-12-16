@@ -136,3 +136,11 @@ library psq
   build-depends:  containers
   other-modules:
     Distribution.Solver.Modular.PSQ
+
+-- A module of the cabal-install-solver library, depending on base alone.
+library weightedpsq
+  import:         liquid
+  hs-source-dirs: weightedpsq
+  build-depends:  containers
+  other-modules:
+    Distribution.Solver.Modular.WeightedPSQ

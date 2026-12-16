@@ -110,6 +110,16 @@ companion are the example.
   What `sortBy`, `partition` and `minimumBy` of the list library do is
   assumed in the module, and the operations read the list through an
   assumed `toList` and `map` instead of `fmap`, for the reasons given below.
+- `Distribution.Solver.Modular.WeightedPSQ`, of the same library: the
+  documented invariant, that the entries are sorted by weight, is the type
+  of the list inside, so every construction is checked against it.  The
+  sort itself is assumed, as the one thing LiquidHaskell cannot state about
+  `sortBy`, and so are the two maps over values, whose preservation of the
+  weights it cannot follow through `map` or `traverse`.  The prefix taken
+  by `takeUntil` is proved to stay sorted through a polymorphic helper with
+  abstract refinements, and `filter` through a stronger assumption about
+  the list library's `filter`.  The operations read the list through an
+  assumed `toList`.
 
 ## Known limitations of the plugin
 
@@ -127,7 +137,17 @@ gives `s` the refinement of the field but not `s == nesSet arg`, so a
 specification that speaks of the argument's set cannot be proved through a
 pattern match (issue 2766).  `NonEmptySet` therefore reads its set through
 `toSet`, whose specification is assumed, once, and the other operations are
-checked against it; `PSQ` does the same through `toList`.
+checked against it; `PSQ` and `WeightedPSQ` do the same through `toList`.
+
+An `assume` on a function defined in the module replaces its type but does
+not stop the plugin checking the obligations inside its body, such as a
+construction against a field refinement.  Add `ignore` for that, as on the
+value maps of `WeightedPSQ`.
+
+An abstract refinement cannot be applied to a tuple type, `(w, k, v)<p>` is
+read as the tuple's own refinement parameters, so a helper that must keep
+an element refinement is written over a type variable instead:
+`takeThrough` in `WeightedPSQ`.
 
 A binder without a specification is treated in two ways.  An exported
 function gets true argument types and its body is checked.  An unexported
