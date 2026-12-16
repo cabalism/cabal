@@ -60,6 +60,14 @@ another, its companion repeats the specifications proved there, so that the
 importer can rely on what was checked: `Distribution.Utils.Generic` and its
 companion are the example.
 
+A reflected function that matches on a type from another module needs that
+type declared in the logic with field names, in the companion of the module
+that defines it; without the declaration the plugin invents selectors that
+the module importing the reflected function cannot see.  A module's own
+types get the declaration in the module.  After adding a companion, force
+the modules that reflect over the type to recompile, since their sources
+are unchanged.
+
 ## Modules under verification
 
 - `Distribution.Types.VersionInterval`: the list of intervals built by
@@ -173,6 +181,18 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   keys of an association list cannot be a measure.  `unions` has no
   specification, since the variables of a list of conflict sets cannot be a
   measure either, see below.
+- `Distribution.Solver.Modular.MergedPkgDep`, of the same library: the
+  constraint that the dependencies seen so far place on a package, and the
+  merging of a further dependency into it, split out of `Validate` because
+  the plugin hangs on that module.  `merge` and the functions that say
+  what a constraint admits are reflected, and the `Theorems` module proves
+  that a merge that succeeds admits exactly the instances the constraint
+  and the dependency both admitted, and that one that fails does so because
+  no instance satisfies both.  For this the inner loop of `merge` is a
+  top-level function, the origins are appended by a recursion rather than
+  `++`, and the conflict sets it reports are opaque to the logic.  The
+  companions of `Package` and `Dependency` declare `I`, `CI` and
+  `PkgComponent` with field names for reflection.
 
 ## Theorems
 

@@ -62,6 +62,7 @@ library
     Distribution.Solver.Modular.LabeledGraph
     Distribution.Solver.Modular.Linking
     Distribution.Solver.Modular.Log
+    Distribution.Solver.Modular.MergedPkgDep
     Distribution.Solver.Modular.Message
     Distribution.Solver.Modular.MessageUtils
     Distribution.Solver.Modular.Package

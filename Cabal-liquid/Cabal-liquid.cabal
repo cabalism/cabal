@@ -30,10 +30,14 @@ common liquid
 library assumptions
   import:          liquid
   hs-source-dirs:  assumptions
-  build-depends:   containers
+  build-depends:
+    , cabal-install-solver
+    , containers
   exposed-modules:
     Data.Map.Strict_LHAssumptions
     Distribution.Compat.Prelude_LHAssumptions
+    Distribution.Solver.Modular.Dependency_LHAssumptions
+    Distribution.Solver.Modular.Package_LHAssumptions
     Distribution.Types.Version_LHAssumptions
     Distribution.Types.VersionRange.Internal_LHAssumptions
     Distribution.Utils.Generic_LHAssumptions
@@ -165,6 +169,7 @@ library semantics
     , cabal-install-solver
     , containers
   other-modules:
+    Distribution.Solver.Modular.MergedPkgDep
     Distribution.Solver.Modular.Theorems
     Distribution.Solver.Modular.Version
     Distribution.Types.VersionInterval

@@ -1,0 +1,15 @@
+{-# OPTIONS_GHC -Wno-unused-imports #-}
+
+-- | LiquidHaskell declarations for "Distribution.Solver.Modular.Package".
+-- Reflection needs a data type declared in the logic with field names for
+-- the selectors it generates.
+module Distribution.Solver.Modular.Package_LHAssumptions where
+
+import Distribution.Solver.Modular.Package
+import Distribution.Types.Version (Version)
+
+{-@
+
+data I = I { instanceVersion :: Version, instanceLoc :: Loc }
+
+@-}

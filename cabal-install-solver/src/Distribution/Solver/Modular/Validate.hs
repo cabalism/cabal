@@ -9,7 +9,6 @@ module Distribution.Solver.Modular.Validate (validateTree) where
 import Control.Monad (foldM, mzero, liftM2)
 import Control.Monad.Reader (MonadReader, Reader, runReader, local, asks)
 import Data.Either (lefts)
-import Data.Function (on)
 
 import qualified Data.List as L
 import qualified Data.Set as S
@@ -24,9 +23,9 @@ import qualified Distribution.Solver.Modular.ConflictSet as CS
 import Distribution.Solver.Modular.Dependency
 import Distribution.Solver.Modular.Flag
 import Distribution.Solver.Modular.Index
+import Distribution.Solver.Modular.MergedPkgDep
 import Distribution.Solver.Modular.Package
 import Distribution.Solver.Modular.Tree
-import Distribution.Solver.Modular.Version
 import qualified Distribution.Solver.Modular.WeightedPSQ as W
 
 import Distribution.Solver.Types.PackagePath
@@ -125,28 +124,9 @@ data PreAssignment = PA PPreAssignment FAssignment SAssignment
 -- are associated with MergedPkgDeps.
 type PPreAssignment = Map QPN MergedPkgDep
 
--- | A dependency on a component, including its DependencyReason.
-data PkgDep = PkgDep (DependencyReason QPN) (PkgComponent QPN) CI
-
 -- | Map from component name to one of the reasons that the component is
 -- required.
 type ComponentDependencyReasons = Map ExposedComponent (DependencyReason QPN)
-
--- | MergedPkgDep records constraints about the instances that can still be
--- chosen, and in the extreme case fixes a concrete instance. Otherwise, it is a
--- list of version ranges paired with the goals / variables that introduced
--- them. It also records whether a package is a build-tool dependency, for each
--- reason that it was introduced.
---
--- It is important to store the component name with the version constraint, for
--- error messages, because whether something is a build-tool dependency affects
--- its qualifier, which affects which constraint is applied.
-data MergedPkgDep =
-    MergedDepFixed ExposedComponent (DependencyReason QPN) I
-  | MergedDepConstrained [VROrigin]
-
--- | Version ranges paired with origins.
-type VROrigin = (VR, ExposedComponent, DependencyReason QPN)
 
 -- | The information needed to create a 'Fail' node.
 type Conflict = (ConflictSet, FailReason)
@@ -424,97 +404,6 @@ extendWithPackageChoice (PI qpn i) ppa =
                               -- FailReason, because it is redundant.
                               Left (c, NewPackageDoesNotMatchExistingConstraint d)
         Right x            -> Right x
-
--- | Merge constrained instances. We currently adopt a lazy strategy for
--- merging, i.e., we only perform actual checking if one of the two choices
--- is fixed. If the merge fails, we return a conflict set indicating the
--- variables responsible for the failure, as well as the two conflicting
--- fragments.
---
--- Note that while there may be more than one conflicting pair of version
--- ranges, we only return the first we find.
---
--- The ConflictingDeps are returned in order, i.e., the first describes the
--- conflicting part of the MergedPkgDep, and the second describes the PkgDep.
---
--- TODO: Different pairs might have different conflict sets. We're
--- obviously interested to return a conflict that has a "better" conflict
--- set in the sense the it contains variables that allow us to backjump
--- further. We might apply some heuristics here, such as to change the
--- order in which we check the constraints.
-merge :: MergedPkgDep -> PkgDep -> Either (ConflictSet, (ConflictingDep, ConflictingDep)) MergedPkgDep
-merge (MergedDepFixed comp1 vs1 i1) (PkgDep vs2 (PkgComponent p comp2) ci@(Fixed i2))
-  | i1 == i2  = Right $ MergedDepFixed comp1 vs1 i1
-  | otherwise =
-      Left ( (CS.union `on` dependencyReasonToConflictSet) vs1 vs2
-           , ( ConflictingDep vs1 (PkgComponent p comp1) (Fixed i1)
-             , ConflictingDep vs2 (PkgComponent p comp2) ci ) )
-
-merge (MergedDepFixed comp1 vs1 i@(I v _)) (PkgDep vs2 (PkgComponent p comp2) ci@(Constrained vr))
-  | checkVR vr v = Right $ MergedDepFixed comp1 vs1 i
-  | otherwise    =
-      Left ( createConflictSetForVersionConflict p v vs1 vr vs2
-           , ( ConflictingDep vs1 (PkgComponent p comp1) (Fixed i)
-             , ConflictingDep vs2 (PkgComponent p comp2) ci ) )
-
-merge (MergedDepConstrained vrOrigins) (PkgDep vs2 (PkgComponent p comp2) ci@(Fixed i@(I v _))) =
-    go vrOrigins -- I tried "reverse vrOrigins" here, but it seems to slow things down ...
-  where
-    go :: [VROrigin] -> Either (ConflictSet, (ConflictingDep, ConflictingDep)) MergedPkgDep
-    go [] = Right (MergedDepFixed comp2 vs2 i)
-    go ((vr, comp1, vs1) : vros)
-       | checkVR vr v = go vros
-       | otherwise    =
-           Left ( createConflictSetForVersionConflict p v vs2 vr vs1
-                , ( ConflictingDep vs1 (PkgComponent p comp1) (Constrained vr)
-                  , ConflictingDep vs2 (PkgComponent p comp2) ci ) )
-
-merge (MergedDepConstrained vrOrigins) (PkgDep vs2 (PkgComponent _ comp2) (Constrained vr)) =
-    Right (MergedDepConstrained $
-
-    -- TODO: This line appends the new version range, to preserve the order used
-    -- before a refactoring. Consider prepending the version range, if there is
-    -- no negative performance impact.
-    vrOrigins ++ [(vr, comp2, vs2)])
-
--- | Creates a conflict set representing a conflict between a version constraint
--- and the fixed version chosen for a package.
-createConflictSetForVersionConflict :: QPN
-                                    -> Ver
-                                    -> DependencyReason QPN
-                                    -> VR
-                                    -> DependencyReason QPN
-                                    -> ConflictSet
-createConflictSetForVersionConflict pkg
-                                    conflictingVersion
-                                    versionDR@(DependencyReason p1 _ _)
-                                    conflictingVersionRange
-                                    versionRangeDR@(DependencyReason p2 _ _) =
-  let hasFlagsOrStanzas (DependencyReason _ fs ss) = not (M.null fs) || not (S.null ss)
-  in
-    -- The solver currently only optimizes the case where there is a conflict
-    -- between the version chosen for a package and a version constraint that
-    -- is not under any flags or stanzas. Here is how we check for this case:
-    --
-    --   (1) Choosing a specific version for a package foo is implemented as
-    --       adding a dependency from foo to that version of foo (See
-    --       extendWithPackageChoice), so we check that the DependencyReason
-    --       contains the current package and no flag or stanza choices.
-    --
-    --   (2) We check that the DependencyReason for the version constraint also
-    --       contains no flag or stanza choices.
-    --
-    -- When these criteria are not met, we fall back to calling
-    -- dependencyReasonToConflictSet.
-    if p1 == pkg && not (hasFlagsOrStanzas versionDR) && not (hasFlagsOrStanzas versionRangeDR)
-    then let cs1 = dependencyReasonToConflictSetWithVersionConflict
-                   p2
-                   (CS.OrderedVersionRange conflictingVersionRange)
-                   versionDR
-             cs2 = dependencyReasonToConflictSetWithVersionConstraintConflict
-                   pkg conflictingVersion versionRangeDR
-         in cs1 `CS.union` cs2
-    else dependencyReasonToConflictSet versionRangeDR `CS.union` dependencyReasonToConflictSet versionDR
 
 -- | Takes a list of new dependencies and uses it to try to update the map of
 -- known component dependencies. It returns a failure when a new dependency
