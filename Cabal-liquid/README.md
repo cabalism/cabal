@@ -189,6 +189,34 @@ point-free form.  A reflected function with a guard inside a case
 alternative, such as `isSpecificVersion`, is unfolded only when the proof
 mirrors its case analysis, pattern and guard alike.
 
+### Why the folds became recursions
+
+`withinRange`, `stage1` and `normaliseVersionRange` were written with
+`foldVersionRange`, `cataVersionRange` and `hyloVersionRange`, and are now
+plain recursions on the range.  Three things in the recursion schemes stand
+in the way of reflecting them as they were, and only the first is a matter
+of annotation.  The algebra passed to the fold is a local function, and
+reflection lifts top-level functions only, so it would have had to move to
+the top level in any case.  The schemes recurse through `fmap`, the derived
+`Functor` method of the base functor, which no annotation can lift into the
+logic.  And a hylomorphism terminates only for a coalgebra that shrinks its
+argument, which the termination check cannot see, while a reflected
+function must pass that check because the proof engine unfolds its
+equations.  Specifying the fold instead of reflecting it does not help
+either: the statements quantify over every version, and a refinement
+carries no quantifier, so the specification would be the theorem assumed.
+
+A rewrite that keeps the fold style is open.  `cataVersionRange` written by
+explicit recursion over the eight constructors, without `fmap`, is
+structural and reflectable, and with the algebras lifted to the top level
+the three functions could be folds again, the proofs unfolding through the
+scheme.  That moves the change into the Internal module rather than
+removing it, and it does not reach `hyloVersionRange`, whose only use here
+has `projectVersionRange` as its coalgebra and so is a catamorphism in all
+but name.  The direct recursions were chosen as the smaller change; the
+fold-preserving route is the alternative to offer if the maintainers prefer
+the schemes kept in use.
+
 ## Known limitations of the plugin
 
 The helper package is built without optimisation because LiquidHaskell cannot
