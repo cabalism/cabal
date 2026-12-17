@@ -123,6 +123,11 @@ of every sub-library, not only the one being worked on.
   no specifications yet.  The recursion schemes and the parser are marked
   `lazy`, since they do not recurse on a smaller argument.  Under the
   integer model of `Version` little else here is provable.
+- `Distribution.Utils.String`: `trim` only ever shortens.  The plugin
+  ships that fact about `dropWhile` but not about `dropWhileEnd`, which the
+  module assumes.  `Distribution.Utils.ShortText`, the other small utility
+  module, is a synonym for `Text` on this branch, about which the plugin
+  ships nothing, so there is nothing to check there.
 - `Distribution.Utils.NubList`, of the Cabal library: the list has no
   duplicates, as the type of the field of each newtype, and the smart
   constructors, the unions behind the `Semigroup` instances and `mempty` are

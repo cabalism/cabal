@@ -90,6 +90,13 @@ library version
   other-modules:
     Distribution.Types.Version
 
+-- A module of the Cabal-syntax library, depending on base alone.
+library string
+  import:         liquid
+  hs-source-dirs: string
+  other-modules:
+    Distribution.Utils.String
+
 library generic
   import:         liquid
   hs-source-dirs: generic
