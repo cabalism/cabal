@@ -12,4 +12,6 @@ import Distribution.Types.Version (Version)
 
 data I = I { instanceVersion :: Version, instanceLoc :: Loc }
 
+data PI qpn = PI { piPackage :: qpn, piInstance :: I }
+
 @-}

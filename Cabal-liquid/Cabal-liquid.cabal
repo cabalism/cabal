@@ -38,6 +38,7 @@ library assumptions
     Data.Map.Strict_LHAssumptions
     Distribution.Compat.Prelude_LHAssumptions
     Distribution.Solver.Modular.Dependency_LHAssumptions
+    Distribution.Solver.Modular.LabeledGraph_LHAssumptions
     Distribution.Solver.Modular.Package_LHAssumptions
     Distribution.Solver.Modular.PSQ_LHAssumptions
     Distribution.Types.Version_LHAssumptions
@@ -165,6 +166,21 @@ library tree
     Distribution.Solver.Modular.Cycles
     Distribution.Solver.Modular.Preference
     Distribution.Solver.Modular.Tree
+
+-- A module of the cabal-install-solver library: the conversion of a
+-- solution into configured packages, whose lookups are total given that
+-- the assignment covers the reverse dependency map.
+library assignment
+  import:         liquid
+  hs-source-dirs: assignment
+  build-depends:
+    , array
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.Assignment
 
 -- A module of the cabal-install-solver library: the index of source
 -- packages, whose buckets are non-empty and sorted by the type of the map.

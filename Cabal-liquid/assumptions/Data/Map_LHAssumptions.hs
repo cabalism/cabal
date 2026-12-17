@@ -32,7 +32,8 @@ assume findWithDefault :: Ord k => v -> k -> Map k v -> v
 assume keysSet :: m:Map k v -> {s:Set.Set k | s == keySet m}
 assume keys :: m:Map k v -> {l:[k] | Set.listElts l == keySet m}
 assume elems :: Map k v -> [v]
-assume toList :: Map k v -> [(k, v)]
+assume toList :: m:Map k v -> [({key:k | Set_mem key (keySet m)}, v)]
+assume (!) :: Ord k => m:Map k v -> {key:k | Set_mem key (keySet m)} -> v
 assume size :: m:Map k v -> {n:Int | n >= 0}
 
 @-}

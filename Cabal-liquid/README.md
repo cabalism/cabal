@@ -234,6 +234,18 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   termination, and its internal error is trusted.  `Explore`, which takes
   a goal from every goal choice node and so needs the invariant, cannot be
   compiled under the plugin, see below.
+- `Distribution.Solver.Modular.Assignment`, of the same library: `toCPs`
+  carried a `fromJust` marked `TODO: why this is safe?`, and two lookups in
+  the package assignment that could fail the same way.  Its specification
+  answers: given that every package in the reverse dependency map has an
+  instance in the assignment, which is the precondition, the packages
+  `toCPs` handles are the keys of a graph built from the map's entries, so
+  each is in the map, has an instance, and is found again by the graph's
+  lookup.  The graph module cannot be verified, as the plugin has no model
+  of arrays, so its companion assumes that `graphFromEdges` keeps the keys
+  it is given, as an abstract refinement, and the `Data.Map` companion gains
+  `!` and the keys of `toList`.  Removing the precondition, or either half
+  of the assumption about the graph, is caught.
 
 ## Theorems
 

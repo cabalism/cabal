@@ -37,6 +37,11 @@ type FAssignment    = Map QFN Bool
 type SAssignment    = Map QSN Bool
 
 -- | A (partial) assignment of variables.
+--
+-- The @{-\@ ... \@-}@ comments are LiquidHaskell specifications, checked by
+-- building the Cabal-liquid package, see @cabal.liquid.project@, and inert
+-- otherwise.  The field names exist only in the logic.
+{-@ data Assignment = A { assignedPackages :: PAssignment, assignedFlags :: FAssignment, assignedStanzas :: SAssignment } @-}
 data Assignment = A PAssignment FAssignment SAssignment
   deriving (Show, Eq)
 
@@ -46,6 +51,13 @@ data Assignment = A PAssignment FAssignment SAssignment
 -- w.r.t. unqualification. There might be several different instances
 -- of one package version chosen by the solver, which will lead to
 -- clashes.
+--
+-- Every package in the reverse dependency map must have an instance in the
+-- assignment, which the solver's 'Done' nodes guarantee.  Given that, the
+-- lookups below are total: the packages come from the vertices of a graph
+-- built from the map's entries, so each is a key of the map, has an
+-- instance, and is found again by the graph's lookup.
+{-@ toCPs :: a:Assignment -> {rdm:RevDepMap | Set_sub (M.keySet rdm) (M.keySet (assignedPackages a))} -> [CP QPN] @-}
 toCPs :: Assignment -> RevDepMap -> [CP QPN]
 toCPs (A pa fa sa) rdm =
   let
@@ -79,7 +91,7 @@ toCPs (A pa fa sa) rdm =
     -- Dependencies per package.
     depp :: QPN -> [(Component, PI QPN)]
     depp qpn = let v :: Vertex
-                   v   = fromJust (cvm qpn) -- TODO: why this is safe?
+                   v   = fromJust (cvm qpn) -- safe, see the comment on toCPs
                    dvs :: [(Component, Vertex)]
                    dvs = tg A.! v
                in L.map (\ (comp, dv) -> case vm dv of (_, x, _) -> (comp, PI x (pa M.! x))) dvs
