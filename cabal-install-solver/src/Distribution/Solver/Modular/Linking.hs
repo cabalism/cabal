@@ -12,10 +12,9 @@ import Control.Monad (forM_, zipWithM_)
 import Control.Monad.Reader (Reader, runReader, local, ask)
 import Control.Monad.State (MonadState, StateT, get, put, modify, execStateT)
 import Control.Monad.Trans (lift)
-import Data.Map ((!))
 import qualified Data.Map         as M
+import qualified Distribution.Solver.Modular.PSQ as P
 import qualified Data.Set         as S
-import qualified Data.Traversable as T
 
 import Distribution.Client.Utils.Assertion
 import Distribution.Solver.Modular.Assignment
@@ -76,6 +75,15 @@ type Validate = Reader ValidateState
 -- * Linked dependencies,
 -- * Equal flag assignments
 -- * Equal stanza assignments
+-- | A lookup whose key is present by construction: the link groups have an
+-- entry for every package already chosen, and the saved dependencies
+-- likewise.  The plugin cannot see that, so the lookup is assumed total here
+-- rather than at each use.
+{-@ ignore present @-}
+present :: Ord k => Map k v -> k -> v
+present m k = m M.! k
+
+{-@ lazy validateLinking @-}
 validateLinking :: Index -> Tree d c -> Tree d c
 validateLinking index = (`runReader` initVS) . go
   where
@@ -89,7 +97,7 @@ validateLinking index = (`runReader` initVS) . go
       SChoice qsn rdm gr t     <$> W.traverseWithKey (goS qsn) (fmap go cs)
 
     -- For the other nodes we just recurse
-    go (GoalChoice rdm           cs) = GoalChoice rdm <$> T.traverse go cs
+    go (GoalChoice rdm           cs) = GoalChoice rdm <$> P.traverse go cs
     go (Done revDepMap s)            = return $ Done revDepMap s
     go (Fail conflictSet failReason) = return $ Fail conflictSet failReason
 
@@ -191,7 +199,7 @@ pickLink qpn@(Q _pp pn) i pp' deps = do
     -- groups for concrete instances, this link group must exist (and must
     -- in fact already have a canonical member).
     let target   = Q pp' pn
-        lgTarget = vsLinks vs ! target
+        lgTarget = present (vsLinks vs) target
 
     -- Verify here that the member we add is in fact for the same package and
     -- matches the version of the canonical instance. However, violations of
@@ -230,6 +238,7 @@ makeCanonical lg qpn@(Q pp _) i =
 -- because having the direct dependencies in a link group means that we must
 -- have already made or will make sooner or later a link choice for one of these
 -- as well, and cover their dependencies at that point.
+{-@ lazy linkDeps @-}
 linkDeps :: QPN -> FlaggedDeps QPN -> UpdateState ()
 linkDeps target = \deps -> do
     -- linkDeps is called in two places: when we first link one package to
@@ -241,39 +250,54 @@ linkDeps target = \deps -> do
     go deps rdeps
   where
     go :: FlaggedDeps QPN -> FlaggedDeps QPN -> UpdateState ()
-    go = zipWithM_ go1
+    go deps' rdeps' = zipWithM_ go1 deps' rdeps'
 
+    -- The requalified dependency has the shape of the original, so each
+    -- match on it has one live alternative.
     go1 :: FlaggedDep QPN -> FlaggedDep QPN -> UpdateState ()
-    go1 dep rdep = case (dep, rdep) of
-      (Simple (LDep dr1 (Dep (PkgComponent qpn _) _)) _, ~(Simple (LDep dr2 (Dep (PkgComponent qpn' _) _)) _)) -> do
-        vs <- get
-        let lg   = M.findWithDefault (lgSingleton qpn  Nothing) qpn  $ vsLinks vs
-            lg'  = M.findWithDefault (lgSingleton qpn' Nothing) qpn' $ vsLinks vs
-        lg'' <- lift' $ lgMerge ((CS.union `on` dependencyReasonToConflictSet) dr1 dr2) lg lg'
-        updateLinkGroup lg''
-      (Flagged fn _ t f, ~(Flagged _ _ t' f')) -> do
-        vs <- get
-        case M.lookup fn (vsFlags vs) of
-          Nothing    -> return () -- flag assignment not yet known
-          Just True  -> go t t'
-          Just False -> go f f'
-      (Stanza sn t, ~(Stanza _ t')) -> do
-        vs <- get
-        case M.lookup sn (vsStanzas vs) of
-          Nothing    -> return () -- stanza assignment not yet known
-          Just True  -> go t t'
-          Just False -> return () -- stanza not enabled; no new deps
+    go1 dep rdep = case dep of
+      Simple (LDep dr1 (Dep (PkgComponent qpn _) _)) _ -> case rdep of
+        Simple (LDep dr2 (Dep (PkgComponent qpn' _) _)) _ -> do
+          vs <- get
+          let lg   = M.findWithDefault (lgSingleton qpn  Nothing) qpn  $ vsLinks vs
+              lg'  = M.findWithDefault (lgSingleton qpn' Nothing) qpn' $ vsLinks vs
+          lg'' <- lift' $ lgMerge ((CS.union `on` dependencyReasonToConflictSet) dr1 dr2) lg lg'
+          updateLinkGroup lg''
+        _ -> otherShape
+      Flagged fn _ t f -> case rdep of
+        Flagged _ _ t' f' -> do
+          vs <- get
+          case M.lookup fn (vsFlags vs) of
+            Nothing    -> return () -- flag assignment not yet known
+            Just True  -> go t t'
+            Just False -> go f f'
+        _ -> otherShape
+      Stanza sn t -> case rdep of
+        Stanza _ t' -> do
+          vs <- get
+          case M.lookup sn (vsStanzas vs) of
+            Nothing    -> return () -- stanza assignment not yet known
+            Just True  -> go t t'
+            Just False -> return () -- stanza not enabled; no new deps
+        _ -> otherShape
     -- For extensions and language dependencies, there is nothing to do.
     -- No choice is involved, just checking, so there is nothing to link.
     -- The same goes for pkg-config constraints.
-      (Simple (LDep _ (Ext  _))   _, _) -> return ()
-      (Simple (LDep _ (Lang _))   _, _) -> return ()
-      (Simple (LDep _ (Pkg  _ _)) _, _) -> return ()
+      Simple (LDep _ (Ext  _))   _ -> return ()
+      Simple (LDep _ (Lang _))   _ -> return ()
+      Simple (LDep _ (Pkg  _ _)) _ -> return ()
 
     requalify :: FlaggedDeps QPN -> UpdateState (FlaggedDeps QPN)
     requalify deps = do
       vs <- get
       return $ qualifyDeps (vsQualifyOptions vs) target (unqualifyDeps deps)
+
+-- | A requalified dependency of another shape than its original.  This is an
+-- internal error that 'linkDeps' cannot reach, so the plugin does not check
+-- it.
+{-@ ignore otherShape @-}
+otherShape :: UpdateState a
+otherShape = error "linkDeps: a requalified dependency has another shape"
 
 pickFlag :: QFN -> Bool -> UpdateState ()
 pickFlag qfn b = do
@@ -294,12 +318,13 @@ pickStanza qsn b = do
 -- non-trivial link group, then these new dependencies have to be linked as
 -- well. In linkNewDeps, we compute such new dependencies and make sure they are
 -- linked.
+{-@ lazy linkNewDeps @-}
 linkNewDeps :: Var QPN -> Bool -> UpdateState ()
 linkNewDeps var b = do
     vs <- get
     let qpn@(Q pp pn)           = varPN var
-        qdeps                   = vsSaved vs ! qpn
-        lg                      = vsLinks vs ! qpn
+        qdeps                   = present (vsSaved vs) qpn
+        lg                      = present (vsLinks vs) qpn
         newDeps                 = findNewDeps vs qdeps
         linkedTo                = S.delete pp (lgMembers lg)
     forM_ (S.toList linkedTo) $ \pp' -> linkDeps (Q pp' pn) newDeps
@@ -360,13 +385,13 @@ verifyFlag :: QFN -> UpdateState ()
 verifyFlag (FN qpn@(Q _pp pn) fn) = do
     vs <- get
     -- We can only pick a flag after picking an instance; link group must exist
-    verifyFlag' (FN pn fn) (vsLinks vs ! qpn)
+    verifyFlag' (FN pn fn) (present (vsLinks vs) qpn)
 
 verifyStanza :: QSN -> UpdateState ()
 verifyStanza (SN qpn@(Q _pp pn) sn) = do
     vs <- get
     -- We can only pick a stanza after picking an instance; link group must exist
-    verifyStanza' (SN pn sn) (vsLinks vs ! qpn)
+    verifyStanza' (SN pn sn) (present (vsLinks vs) qpn)
 
 -- | Verify that all packages in the link group agree on flag assignments
 --

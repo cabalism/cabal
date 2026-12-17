@@ -225,6 +225,33 @@ library validate
   other-modules:
     Distribution.Solver.Modular.Validate
 
+-- A module of the cabal-install-solver library: the index the search tree
+-- is built from.
+library index
+  import:         liquid
+  hs-source-dirs: index
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.Index
+
+-- A module of the cabal-install-solver library: the validation of the
+-- linked packages of the search tree.
+library linking
+  import:         liquid
+  hs-source-dirs: linking
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+    , mtl
+  other-modules:
+    Distribution.Solver.Modular.Linking
+
 -- A module of the cabal-install-solver library: the construction of the
 -- search tree, where goal choice nodes are made.
 library builder

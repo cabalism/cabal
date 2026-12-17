@@ -30,7 +30,8 @@ type Index = Map PN (Map I PInfo)
 -- index holds, so neither lookup can fail.  Modules that take an instance
 -- from the tree and look it up go through this, so that the invariant is
 -- stated once; LiquidHaskell checks those modules against the lookups being
--- total and cannot see into the lookups themselves.
+-- total and takes this definition on trust.
+{-@ ignore instanceInfo @-}
 instanceInfo :: Index -> PN -> I -> PInfo
 instanceInfo idx pn i = idx M.! pn M.! i
 

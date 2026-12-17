@@ -329,9 +329,28 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   `Explore`.  `addChildren` is marked `lazy` and the internal error of
   linking is not checked.  Dropping the guard on open goals, or an element
   in `splits`, is caught.  The plugin reports `Found false` for the record
-  updates `bs { next = ... }` inside the clauses, which a top-level setter
-  avoids; the code keeps the updates, since nothing in those clauses is
-  specified, and the finding is noted for upstream.
+  updates `bs { next = ... }` inside the clauses.  A failing check placed
+  inside one of them is still caught, so the report is about the recorded
+  type and not the checking; a top-level setter avoids it, the code keeps
+  the updates, and the finding is noted for upstream.
+
+- `Distribution.Solver.Modular.Index`, of the same library: the index the
+  tree is built from.  Nothing is specified; `instanceInfo`, the lookup of
+  a chosen instance that `Explore`, `Validate` and `Linking` share, is
+  marked `ignore`, the one place the index invariant is taken on trust.
+  Without the mark the two lookups in it are reported, as they should be.
+
+- `Distribution.Solver.Modular.Linking`, of the same library: the
+  validation of linked packages.  Nothing is specified beyond totality.
+  The lookups of a link group and of the saved dependencies go through
+  `present`, an assumed total lookup as in `Validate`; the index lookup
+  goes through `instanceInfo`.  The walk over a dependency and its
+  requalified copy matched the pair with irrefutable patterns, which GHC
+  desugars to a pattern error the totality check reports; it now matches
+  the copy by a case whose other alternative is `otherShape`, an internal
+  error the plugin does not check.  The traversals are marked `lazy` and
+  the goal choice is rebuilt with the queue's `traverse`.  Without the
+  mark on `otherShape` its `error` is reported.
 
 ## Theorems
 
