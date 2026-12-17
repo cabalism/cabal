@@ -320,6 +320,19 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   precondition, or emptying the queue in `assign`, is caught.
 
 
+- `Distribution.Solver.Modular.Builder`, of the same library: where goal
+  choice nodes are made.  A node is built only when there are open goals,
+  from `splits` of the goal list, which is specified to keep the length,
+  so the queue is non-empty by construction; with the companion's
+  declaration of the tree this is checked.  The invariant is thereby proved
+  at its source, kept through `Preference` and `Cycles`, and consumed in
+  `Explore`.  `addChildren` is marked `lazy` and the internal error of
+  linking is not checked.  Dropping the guard on open goals, or an element
+  in `splits`, is caught.  The plugin reports `Found false` for the record
+  updates `bs { next = ... }` inside the clauses, which a top-level setter
+  avoids; the code keeps the updates, since nothing in those clauses is
+  specified, and the finding is noted for upstream.
+
 ## Theorems
 
 A theorem is a function whose specification is the statement and whose body

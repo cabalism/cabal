@@ -225,6 +225,19 @@ library validate
   other-modules:
     Distribution.Solver.Modular.Validate
 
+-- A module of the cabal-install-solver library: the construction of the
+-- search tree, where goal choice nodes are made.
+library builder
+  import:         liquid
+  hs-source-dirs: builder
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.Builder
+
 -- A module of the cabal-install-solver library: the exploration of the
 -- search tree, which takes a goal from every goal choice node.
 library explore

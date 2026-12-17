@@ -126,6 +126,7 @@ build = ana go
     go :: Linker BuildState -> TreeF () QGoalReason (Linker BuildState)
     go s = addLinking (linkingState s) $ addChildren (buildState s)
 
+{-@ lazy addChildren @-}
 addChildren :: BuildState -> TreeF () QGoalReason BuildState
 
 -- If we have a choice between many goals, we just record the choice in
@@ -239,6 +240,8 @@ linkChoices related (Q _pp pn) (weight, POption i Nothing, subtree) =
 linkChoices _ _ (_, POption _ (Just _), _) =
     alreadyLinked
 
+-- An internal error, so the plugin does not check its definition.
+{-@ ignore alreadyLinked @-}
 alreadyLinked :: a
 alreadyLinked = error "addLinking called on tree that already contains linked nodes"
 
@@ -287,9 +290,11 @@ close (PkgGoal    qpn       gr) = Goal (P qpn) gr
 
 -- | Pairs each element of a list with the list resulting from removal of that
 -- element from the original list.
+{-@ splits :: xs:[a] -> {v:[(a, [a])] | len v == len xs} @-}
 splits :: [a] -> [(a, [a])]
 splits = go id
   where
+    {-@ go :: ([a] -> [a]) -> xs:[a] -> {v:[(a, [a])] | len v == len xs} @-}
     go :: ([a] -> [a]) -> [a] -> [(a, [a])]
     go _ [] = []
     go f (x : xs) = (x, f xs) : go (f . (x :)) xs

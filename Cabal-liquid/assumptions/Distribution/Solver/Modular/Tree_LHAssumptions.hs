@@ -30,6 +30,8 @@ data Tree d c
   | Done { doneRevDeps :: RevDepMap, doneInfo :: d }
   | Fail { failConflicts :: ConflictSet, failReason :: FailReason }
 
+data POption = POption { pOptionInstance :: I, pOptionLink :: Maybe PackagePath }
+
 data TreeF d c a
   = PChoiceF { pChoiceGoalF :: QPN, pChoiceRevDepsF :: RevDepMap, pChoiceInfoF :: c, pChoiceOptionsF :: WeightedPSQ [Weight] POption a }
   | FChoiceF { fChoiceGoalF :: QFN, fChoiceRevDepsF :: RevDepMap, fChoiceInfoF :: c, fChoiceWeakF :: WeakOrTrivial, fChoiceTypeF :: FlagType, fChoiceDefaultF :: Bool, fChoiceOptionsF :: WeightedPSQ [Weight] Bool a }
