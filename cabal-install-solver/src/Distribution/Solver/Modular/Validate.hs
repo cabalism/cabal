@@ -121,6 +121,7 @@ data ValidateState = VS {
 newtype Validate a = Validate (Reader ValidateState a)
   deriving (Functor, Applicative, Monad, MonadReader ValidateState)
 
+{-@ runValidate :: Validate a -> ValidateState -> a @-}
 runValidate :: Validate a -> ValidateState -> a
 runValidate (Validate r) = runReader r
 
@@ -151,6 +152,7 @@ present = (!)
 validate :: Tree d c -> Validate (Tree d c)
 validate = go
   where
+    {-@ go :: Tree d c -> Validate (Tree d c) @-}
     go :: Tree d c -> Validate (Tree d c)
 
     go (PChoice qpn rdm gr       ts) = PChoice qpn rdm gr <$> W.traverseWithKey (\k -> goP qpn k . go) ts
@@ -185,6 +187,7 @@ validate = go
     go (Fail    c fr               ) = pure (Fail c fr)
 
     -- What to do for package nodes ...
+    {-@ goP :: QPN -> POption -> Validate (Tree d c) -> Validate (Tree d c) @-}
     goP :: QPN -> POption -> Validate (Tree d c) -> Validate (Tree d c)
     goP qpn@(Q _pp pn) (POption i _) r = do
       PA ppa pfa psa <- asks pa    -- obtain current preassignment
@@ -229,6 +232,7 @@ validate = go
                                                         }) r
 
     -- What to do for flag nodes ...
+    {-@ goF :: QFN -> Bool -> Validate (Tree d c) -> Validate (Tree d c) @-}
     goF :: QFN -> Bool -> Validate (Tree d c) -> Validate (Tree d c)
     goF qfn@(FN qpn _f) b r = do
       PA ppa pfa psa <- asks pa -- obtain current preassignment
@@ -259,6 +263,7 @@ validate = go
             local (\ s -> s { pa = PA nppa npfa psa, requiredComponents = rComps' }) r
 
     -- What to do for stanza nodes (similar to flag nodes) ...
+    {-@ goS :: QSN -> Bool -> Validate (Tree d c) -> Validate (Tree d c) @-}
     goS :: QSN -> Bool -> Validate (Tree d c) -> Validate (Tree d c)
     goS qsn@(SN qpn _f) b r = do
       PA ppa pfa psa <- asks pa -- obtain current preassignment
@@ -291,6 +296,10 @@ validate = go
 -- | Check that a newly chosen package instance contains all components that
 -- are required from that package so far. The components must also be visible
 -- and buildable.
+{-@ checkComponentsInNewPackage :: ComponentDependencyReasons
+                            -> QPN
+                            -> Map ExposedComponent ComponentInfo
+                            -> Either Conflict () @-}
 checkComponentsInNewPackage :: ComponentDependencyReasons
                             -> QPN
                             -> Map ExposedComponent ComponentInfo
@@ -378,6 +387,12 @@ extractNewDeps v b fa sa = go
 --
 -- Either returns a witness of the conflict that would arise during the merge,
 -- or the successfully extended assignment.
+{-@ extend :: (Extension -> Bool)
+       -> (Language  -> Bool)
+       -> Maybe (PkgconfigName -> PkgconfigVersionRange -> Bool)
+       -> [LDep QPN]
+       -> PPreAssignment
+       -> Either Conflict PPreAssignment @-}
 extend :: (Extension -> Bool)            -- ^ is a given extension supported
        -> (Language  -> Bool)            -- ^ is a given language supported
        -> Maybe (PkgconfigName -> PkgconfigVersionRange -> Bool) -- ^ is a given pkg-config requirement satisfiable
@@ -412,6 +427,7 @@ extend extSupported langSupported pkgPresent newactives ppa = foldM extendSingle
 -- main library. That isn't correct, because foo might only be needed as a build
 -- tool dependency. The implementation may need to change when we support
 -- component-based dependency solving.
+{-@ extendWithPackageChoice :: PI QPN -> PPreAssignment -> Either Conflict PPreAssignment @-}
 extendWithPackageChoice :: PI QPN -> PPreAssignment -> Either Conflict PPreAssignment
 extendWithPackageChoice (PI qpn i) ppa =
   let mergedDep = M.findWithDefault (MergedDepConstrained []) qpn ppa
@@ -428,6 +444,11 @@ extendWithPackageChoice (PI qpn i) ppa =
 -- known component dependencies. It returns a failure when a new dependency
 -- requires a component that is missing, private, or unbuildable in a previously
 -- chosen package.
+{-@ extendRequiredComponents :: QPN
+                         -> Map QPN (Map ExposedComponent ComponentInfo)
+                         -> Map QPN ComponentDependencyReasons
+                         -> [LDep QPN]
+                         -> Either Conflict (Map QPN ComponentDependencyReasons) @-}
 extendRequiredComponents :: QPN -- ^ package we extend
                          -> Map QPN (Map ExposedComponent ComponentInfo)
                          -> Map QPN ComponentDependencyReasons

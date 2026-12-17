@@ -57,6 +57,15 @@ import Distribution.Types.VersionRange (anyVersion)
 -- can be skipped, the function returns a new conflict set to be merged with the
 -- previous conflict set.
 --
+{-@ backjump :: Maybe Int
+         -> EnableBackjumping
+         -> FineGrainedConflicts
+         -> (k -> S.Set CS.Conflict -> Maybe ConflictSet)
+         -> (k -> ConflictSet -> ExploreState -> ConflictSetLog a)
+         -> Var QPN
+         -> ConflictSet
+         -> W.WeightedPSQ w k (ExploreState -> ConflictSetLog a)
+         -> ExploreState -> ConflictSetLog a @-}
 backjump :: forall w k a . Maybe Int
          -> EnableBackjumping
          -> FineGrainedConflicts
@@ -130,6 +139,7 @@ backjump mbj enableBj fineGrainedConflicts couldResolveConflicts
 -- | Creates a failing ConflictSetLog representing a backjump. It inserts a
 -- "backjumping" message, checks whether the backjump limit has been reached,
 -- and increments the backjump count.
+{-@ logBackjump :: Maybe Int -> ConflictSet -> ExploreState -> ConflictSetLog a @-}
 logBackjump :: Maybe Int -> ConflictSet -> ExploreState -> ConflictSetLog a
 logBackjump mbj cs es =
     failWith (Failure cs Backjump) $
@@ -143,6 +153,9 @@ logBackjump mbj cs es =
 
 -- | Like 'retry', except that it only applies the input function when the
 -- backjump limit has not been reached.
+{-@ retryNoSolution :: ConflictSetLog a
+                -> (ConflictSet -> ExploreState -> ConflictSetLog a)
+                -> ConflictSetLog a @-}
 retryNoSolution :: ConflictSetLog a
                 -> (ConflictSet -> ExploreState -> ConflictSetLog a)
                 -> ConflictSetLog a
@@ -180,6 +193,7 @@ getFirstGoal ts =
     (k, v) : _ -> (k, v)  -- commit to the first goal choice
     [] -> error "getFirstGoal: empty goal choice" -- unreachable, see the precondition
 
+{-@ updateCM :: ConflictSet -> ConflictMap -> ConflictMap @-}
 updateCM :: ConflictSet -> ConflictMap -> ConflictMap
 updateCM cs cm =
   L.foldl' (\ cmc k -> M.insertWith (+) k 1 cmc) cm (CS.toList cs)
@@ -345,6 +359,7 @@ exploreLog mbj enableBj fineGrainedConflicts (CountConflicts countConflicts) idx
 -- current variable, the goal reason of the current node will be added to the
 -- conflict set.
 --
+{-@ avoidSet :: Var QPN -> QGoalReason -> ConflictSet @-}
 avoidSet :: Var QPN -> QGoalReason -> ConflictSet
 avoidSet var@(P qpn) gr =
   CS.union (CS.singleton var) (goalReasonToConflictSetWithConflict qpn gr)

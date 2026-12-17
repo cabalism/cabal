@@ -49,6 +49,7 @@ import qualified Distribution.Solver.Modular.WeightedPSQ as W
 -- children's versions, and package option. 'addWeights' prepends the new
 -- weights to the existing weights, which gives precedence to preferences that
 -- are applied later.
+{-@ addWeights :: [PN -> [Ver] -> POption -> Weight] -> EndoTreeTrav d c @-}
 addWeights :: [PN -> [Ver] -> POption -> Weight] -> EndoTreeTrav d c
 addWeights fs = go
   where
@@ -67,9 +68,11 @@ addWeights fs = go
              W.mapWeightsWithKey (\k w -> weights k ++ w) cs)
     go x                            = x
 
+{-@ addWeight :: (PN -> [Ver] -> POption -> Weight) -> EndoTreeTrav d c @-}
 addWeight :: (PN -> [Ver] -> POption -> Weight) -> EndoTreeTrav d c
 addWeight f = addWeights [f]
 
+{-@ version :: POption -> Ver @-}
 version :: POption -> Ver
 version (POption (I v _) _) = v
 
@@ -165,6 +168,7 @@ preferPackagePreferences pcs =
 -- Further, even when we can have multiple versions of the same package,
 -- the build plan will be more efficient if we can attempt to keep
 -- stanza preferences aligned at all levels.
+{-@ preferPackageStanzaPreferences :: (PN -> PackagePreferences) -> EndoTreeTrav d c @-}
 preferPackageStanzaPreferences :: (PN -> PackagePreferences) -> EndoTreeTrav d c
 preferPackageStanzaPreferences pcs = go
   where
@@ -186,6 +190,12 @@ preferPackageStanzaPreferences pcs = go
 -- given instance for a P-node. Translates the constraint into a
 -- tree-transformer that either leaves the subtree untouched, or replaces it
 -- with an appropriate failure node.
+{-@ processPackageConstraintP :: QPN
+                          -> ConflictSet
+                          -> I
+                          -> LabeledPackageConstraint
+                          -> Tree d c
+                          -> Tree d c @-}
 processPackageConstraintP :: forall d c. QPN
                           -> ConflictSet
                           -> I
@@ -216,6 +226,13 @@ processPackageConstraintP qpn c i (LabeledPackageConstraint (PackageConstraint s
 -- given flag setting for an F-node. Translates the constraint into a
 -- tree-transformer that either leaves the subtree untouched, or replaces it
 -- with an appropriate failure node.
+{-@ processPackageConstraintF :: QPN
+                          -> Flag
+                          -> ConflictSet
+                          -> Bool
+                          -> LabeledPackageConstraint
+                          -> Tree d c
+                          -> Tree d c @-}
 processPackageConstraintF :: forall d c. QPN
                           -> Flag
                           -> ConflictSet
@@ -240,6 +257,13 @@ processPackageConstraintF qpn f c b' (LabeledPackageConstraint (PackageConstrain
 -- given flag setting for an F-node. Translates the constraint into a
 -- tree-transformer that either leaves the subtree untouched, or replaces it
 -- with an appropriate failure node.
+{-@ processPackageConstraintS :: QPN
+                          -> OptionalStanza
+                          -> ConflictSet
+                          -> Bool
+                          -> LabeledPackageConstraint
+                          -> Tree d c
+                          -> Tree d c @-}
 processPackageConstraintS :: forall d c. QPN
                           -> OptionalStanza
                           -> ConflictSet
@@ -503,6 +527,7 @@ enforceSIR x@(Fail _ _) = return x
 enforceSIR x@(Done _ _) = return x
 
 -- | The check proper, for one option of a package choice.
+{-@ checkSingleInstance :: QPN -> POption -> EnforceSIR (Tree d c) -> EnforceSIR (Tree d c) @-}
 checkSingleInstance :: QPN -> POption -> EnforceSIR (Tree d c) -> EnforceSIR (Tree d c)
 checkSingleInstance qpn@(Q _ pn) (POption i linkedTo) r = do
   let inst = PI pn i

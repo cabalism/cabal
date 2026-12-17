@@ -78,6 +78,17 @@ and was unverifiable from the commit that added the `Data.Map` companion
 until the two were made one.  A change to a companion calls for a rebuild
 of every sub-library, not only the one being worked on.
 
+Every function a verified module does not export has a specification,
+even if it only restates the Haskell type.  Without one the plugin infers a
+type for the function from its uses, which can cost hundreds of times the
+constraints: `Linking` went from 92822 constraints to 40, `Validate` from
+47251 to 22, `IndexConversion` from 117038 to none, and `Builder` from
+23839 to 42, each by adding such specifications, those of `Validate` on
+the where-bound traversal.  The inferred types also print as `Found false`
+for consistent code, as the entry for `Builder` describes.  Exported
+functions without a specification get their Haskell type and are not
+affected.
+
 ## Modules under verification
 
 - `Distribution.Types.VersionInterval`: the list of intervals built by

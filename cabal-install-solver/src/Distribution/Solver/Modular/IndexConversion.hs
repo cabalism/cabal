@@ -66,6 +66,7 @@ convPIs os arch comp constraints sip strfl solveExes iidx sidx =
 
 -- | Convert a Cabal installed package index to the simpler,
 -- more uniform index format of the solver.
+{-@ convIPI' :: ShadowPkgs -> SI.InstalledPackageIndex -> [(PN, I, PInfo)] @-}
 convIPI' :: ShadowPkgs -> SI.InstalledPackageIndex -> [(PN, I, PInfo)]
 convIPI' (ShadowPkgs sip) idx =
     -- apply shadowing whenever there are multiple installed packages with
@@ -83,6 +84,7 @@ convIPI' (ShadowPkgs sip) idx =
     shadow x                                     = x
 
 -- | Extract/recover the package ID from an installed package info, and convert it to a solver's I.
+{-@ convId :: IPI.InstalledPackageInfo -> (PN, I) @-}
 convId :: IPI.InstalledPackageInfo -> (PN, I)
 convId ipi = (pn, I ver $ Inst $ IPI.installedUnitId ipi)
   where MungedPackageId mpn ver = mungedId ipi
@@ -90,6 +92,7 @@ convId ipi = (pn, I ver $ Inst $ IPI.installedUnitId ipi)
         pn = encodeCompatPackageName mpn
 
 -- | Convert a single installed package into the solver-specific format.
+{-@ convIP :: SI.InstalledPackageIndex -> IPI.InstalledPackageInfo -> (PN, I, PInfo) @-}
 convIP :: SI.InstalledPackageIndex -> IPI.InstalledPackageInfo -> (PN, I, PInfo)
 convIP idx ipi =
   case traverse (convIPId (DependencyReason pn M.empty S.empty) comp idx) (IPI.depends ipi) of
@@ -144,6 +147,7 @@ convIP idx ipi =
 -- May return Nothing if the package can't be found in the index. That
 -- indicates that the original package having this dependency is broken
 -- and should be ignored.
+{-@ convIPId :: DependencyReason PN -> Component -> SI.InstalledPackageIndex -> UnitId -> Either UnitId (FlaggedDep PN) @-}
 convIPId :: DependencyReason PN -> Component -> SI.InstalledPackageIndex -> UnitId -> Either UnitId (FlaggedDep PN)
 convIPId dr comp idx ipid =
   case SI.lookupUnitId idx ipid of
@@ -156,6 +160,9 @@ convIPId dr comp idx ipid =
 
 -- | Convert a cabal-install source package index to the simpler,
 -- more uniform index format of the solver.
+{-@ convSPI' :: OS -> Arch -> CompilerInfo -> Map PN [LabeledPackageConstraint]
+         -> StrongFlags -> SolveExecutables
+         -> CI.PackageIndex (SourcePackage loc) -> [(PN, I, PInfo)] @-}
 convSPI' :: OS -> Arch -> CompilerInfo -> Map PN [LabeledPackageConstraint]
          -> StrongFlags -> SolveExecutables
          -> CI.PackageIndex (SourcePackage loc) -> [(PN, I, PInfo)]
@@ -163,6 +170,8 @@ convSPI' os arch cinfo constraints strfl solveExes =
     L.map (convSP os arch cinfo constraints strfl solveExes) . CI.allPackages
 
 -- | Convert a single source package into the solver-specific format.
+{-@ convSP :: OS -> Arch -> CompilerInfo -> Map PN [LabeledPackageConstraint]
+       -> StrongFlags -> SolveExecutables -> SourcePackage loc -> (PN, I, PInfo) @-}
 convSP :: OS -> Arch -> CompilerInfo -> Map PN [LabeledPackageConstraint]
        -> StrongFlags -> SolveExecutables -> SourcePackage loc -> (PN, I, PInfo)
 convSP os arch cinfo constraints strfl solveExes (SourcePackage (PackageIdentifier pn pv) gpd _ _pl) =
@@ -175,6 +184,9 @@ convSP os arch cinfo constraints strfl solveExes (SourcePackage (PackageIdentifi
 -- want to keep the condition tree, but simplify much of the test.
 
 -- | Convert a generic package description to a solver-specific 'PInfo'.
+{-@ convGPD :: OS -> Arch -> CompilerInfo -> [LabeledPackageConstraint]
+        -> StrongFlags -> SolveExecutables -> PN -> GenericPackageDescription
+        -> PInfo @-}
 convGPD :: OS -> Arch -> CompilerInfo -> [LabeledPackageConstraint]
         -> StrongFlags -> SolveExecutables -> PN -> GenericPackageDescription
         -> PInfo
@@ -249,6 +261,13 @@ convGPD os arch cinfo constraints strfl solveExes pn
 -- before dependency solving. Additionally, this function only considers flags
 -- that are set by unqualified flag constraints, and it doesn't check the
 -- intra-package dependencies of a component.
+{-@ testConditionForComponent :: OS
+                          -> Arch
+                          -> CompilerInfo
+                          -> [LabeledPackageConstraint]
+                          -> (a -> Bool)
+                          -> CondTree ConfVar a
+                          -> Maybe Bool @-}
 testConditionForComponent :: OS
                           -> Arch
                           -> CompilerInfo
@@ -311,6 +330,8 @@ testConditionForComponent os arch cinfo constraints p tree =
 -- | Create a flagged dependency tree from a list @fds@ of flagged
 -- dependencies, using @f@ to form the tree node (@f@ will be
 -- something like @Stanza sn@).
+{-@ prefix :: (FlaggedDeps qpn -> FlaggedDep qpn)
+       -> [FlaggedDeps qpn] -> FlaggedDeps qpn @-}
 prefix :: (FlaggedDeps qpn -> FlaggedDep qpn)
        -> [FlaggedDeps qpn] -> FlaggedDeps qpn
 prefix _ []  = []
@@ -318,6 +339,7 @@ prefix f fds = [f (concat fds)]
 
 -- | Convert flag information. Automatic flags are now considered weak
 -- unless strong flags have been selected explicitly.
+{-@ flagInfo :: StrongFlags -> [PackageFlag] -> FlagInfo @-}
 flagInfo :: StrongFlags -> [PackageFlag] -> FlagInfo
 flagInfo (StrongFlags strfl) =
     M.fromList . L.map (\ (MkPackageFlag fn _ b m) -> (fn, FInfo b (flagType m) (weak m)))
@@ -385,6 +407,7 @@ data SimpleFlaggedDepValue qpn = SimpleFlaggedDepValue (DependencyReason qpn) VR
 -- introduces pkg <5, the merged dependency would mean that
 -- +/-flagA and +/-flagB introduce pkg >=2 && <5, which would incorrectly imply
 -- that +/-flagA excludes pkg-6.
+{-@ mergeSimpleDeps :: Ord qpn => FlaggedDeps qpn -> FlaggedDeps qpn @-}
 mergeSimpleDeps :: Ord qpn => FlaggedDeps qpn -> FlaggedDeps qpn
 mergeSimpleDeps deps = L.map (uncurry toFlaggedDep) (M.toList merged) ++ unmerged
   where
@@ -551,22 +574,26 @@ convBranch flags dr pkg os arch cinfo pn fds comp getInfo solveExes (CondBranch 
         ]
 
 -- | Merge DependencyReasons by unioning their variables.
+{-@ unionDRs :: DependencyReason pn -> DependencyReason pn -> DependencyReason pn @-}
 unionDRs :: DependencyReason pn -> DependencyReason pn -> DependencyReason pn
 unionDRs (DependencyReason pn' fs1 ss1) (DependencyReason _ fs2 ss2) =
     DependencyReason pn' (M.union fs1 fs2) (S.union ss1 ss2)
 
 -- | Convert a Cabal dependency on a set of library components (from a single
 -- package) to solver-specific dependencies.
+{-@ convLibDeps :: DependencyReason PN -> Dependency -> [LDep PN] @-}
 convLibDeps :: DependencyReason PN -> Dependency -> [LDep PN]
 convLibDeps dr (Dependency pn vr libs) =
     [ LDep dr $ Dep (PkgComponent pn (ExposedLib lib)) (Constrained vr)
     | lib <- NonEmptySet.toList libs ]
 
 -- | Convert a Cabal dependency on an executable (build-tools) to a solver-specific dependency.
+{-@ convExeDep :: DependencyReason PN -> ExeDependency -> LDep PN @-}
 convExeDep :: DependencyReason PN -> ExeDependency -> LDep PN
 convExeDep dr (ExeDependency pn exe vr) = LDep dr $ Dep (PkgComponent pn (ExposedExe exe)) (Constrained vr)
 
 -- | Convert setup dependencies
+{-@ convSetupBuildInfo :: PN -> SetupBuildInfo -> FlaggedDeps PN @-}
 convSetupBuildInfo :: PN -> SetupBuildInfo -> FlaggedDeps PN
 convSetupBuildInfo pn nfo =
     [ D.Simple singleDep ComponentSetup

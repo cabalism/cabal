@@ -60,6 +60,7 @@ type LinkingState = M.Map (PN, I) [PackagePath]
 --
 -- We also adjust the map of overall goals, and keep track of the
 -- reverse dependencies of each of the goals.
+{-@ extendOpen :: QPN -> [FlaggedDep QPN] -> BuildState -> BuildState @-}
 extendOpen :: QPN -> [FlaggedDep QPN] -> BuildState -> BuildState
 extendOpen qpn' gs s@(BS { rdeps = gs', open = o' }) = go gs' o' gs
   where
@@ -99,6 +100,8 @@ extendOpen qpn' gs s@(BS { rdeps = gs', open = o' }) = go gs' o' gs
 
 -- | Given the current scope, qualify all the package names in the given set of
 -- dependencies and then extend the set of open goals accordingly.
+{-@ scopedExtendOpen :: QPN -> FlaggedDeps PN -> FlagInfo ->
+                    BuildState -> BuildState @-}
 scopedExtendOpen :: QPN -> FlaggedDeps PN -> FlagInfo ->
                     BuildState -> BuildState
 scopedExtendOpen qpn fdeps fdefs s = extendOpen qpn gs s
@@ -120,6 +123,7 @@ data BuildType =
   | OneGoal OpenGoal   -- ^ build a node for this goal
   | Instance QPN PInfo -- ^ build a tree for a concrete instance
 
+{-@ build :: Linker BuildState -> Tree () QGoalReason @-}
 build :: Linker BuildState -> Tree () QGoalReason
 build = ana go
   where
@@ -217,6 +221,7 @@ addChildren bs@(BS { next = Instance qpn (PInfo fdeps _ fdefs _) }) =
 -- exploration of the tree. Instead, we only copy the 'BuildState', which is
 -- relatively small, while the tree is being constructed. See
 -- https://github.com/haskell/cabal/issues/2899
+{-@ addLinking :: LinkingState -> TreeF () c a -> TreeF () c (Linker a) @-}
 addLinking :: LinkingState -> TreeF () c a -> TreeF () c (Linker a)
 -- The only nodes of interest are package nodes
 addLinking ls (PChoiceF qpn@(Q pp pn) rdm gr cs) =
@@ -233,6 +238,10 @@ addLinking ls (PChoiceF qpn@(Q pp pn) rdm gr cs) =
   in PChoiceF qpn rdm gr allCs
 addLinking ls t = fmap (`Linker` ls) t
 
+{-@ linkChoices :: LinkingState
+            -> QPN
+            -> (w, POption, a)
+            -> [(w, POption, a)] @-}
 linkChoices :: forall a w . LinkingState
             -> QPN
             -> (w, POption, a)
@@ -284,6 +293,7 @@ data OpenGoal =
 
 -- | Closes a goal, i.e., removes all the extraneous information that we
 -- need only during the build phase.
+{-@ close :: OpenGoal -> Goal QPN @-}
 close :: OpenGoal -> Goal QPN
 close (FlagGoal   qfn _ _ _ gr) = Goal (F qfn) gr
 close (StanzaGoal qsn _     gr) = Goal (S qsn) gr

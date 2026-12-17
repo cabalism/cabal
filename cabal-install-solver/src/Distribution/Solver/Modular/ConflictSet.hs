@@ -108,6 +108,7 @@ showCSSortedByFrequency = showCS False
 showCSWithFrequency :: ConflictMap -> ConflictSet -> String
 showCSWithFrequency = showCS True
 
+{-@ showCS :: Bool -> ConflictMap -> ConflictSet -> String @-}
 showCS :: Bool -> ConflictMap -> ConflictSet -> String
 showCS showCount cm =
     intercalate ", " . map showWithFrequency . indexByFrequency

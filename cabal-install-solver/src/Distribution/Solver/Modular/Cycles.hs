@@ -36,6 +36,7 @@ detectCyclesPhase (GoalChoice rdm cs) = GoalChoice rdm (P.map detectCyclesPhase 
 detectCyclesPhase x@(Fail _ _) = x
 detectCyclesPhase x@(Done _ _) = x
 
+{-@ checkChild :: QPN -> Tree d c -> Tree d c @-}
 checkChild :: QPN -> Tree d c -> Tree d c
 checkChild qpn x@(PChoice _  rdm _       _) = failIfCycle qpn rdm x
 checkChild qpn x@(FChoice _  rdm _ _ _ _ _) = failIfCycle qpn rdm x
@@ -44,6 +45,7 @@ checkChild qpn x@(GoalChoice rdm         _) = failIfCycle qpn rdm x
 checkChild _   x@(Fail _ _)                 = x
 checkChild qpn x@(Done       rdm _)         = failIfCycle qpn rdm x
 
+{-@ failIfCycle :: QPN -> RevDepMap -> Tree d c -> Tree d c @-}
 failIfCycle :: QPN -> RevDepMap -> Tree d c -> Tree d c
 failIfCycle qpn rdm x =
   case findCycles qpn rdm of
@@ -55,6 +57,7 @@ failIfCycle qpn rdm x =
 -- all decisions that could potentially break the cycle.
 --
 -- TODO: The conflict set should also contain flag and stanza variables.
+{-@ findCycles :: QPN -> RevDepMap -> Maybe ConflictSet @-}
 findCycles :: QPN -> RevDepMap -> Maybe ConflictSet
 findCycles pkg rdm =
     -- This function has two parts: a faster cycle check that is called at every
@@ -109,6 +112,7 @@ closure rdm = foldl go S.empty
         then s
         else foldl go (S.insert x s) $ neighbors rdm x
 
+{-@ neighbors :: RevDepMap -> QPN -> [QPN] @-}
 neighbors :: RevDepMap -> QPN -> [QPN]
 neighbors rdm x = case x `M.lookup` rdm of
                     Nothing -> findCyclesError "cannot find node"
@@ -129,6 +133,7 @@ instance G.IsNode RevDepMapNode where
   nodeKey (RevDepMapNode qpn _) = qpn
   nodeNeighbors (RevDepMapNode _ ns) = ordNub $ map snd ns
 
+{-@ revDepMapToGraph :: RevDepMap -> G.Graph RevDepMapNode @-}
 revDepMapToGraph :: RevDepMap -> G.Graph RevDepMapNode
 revDepMapToGraph rdm = G.fromDistinctList
                        [RevDepMapNode qpn ns | (qpn, ns) <- M.toList rdm]

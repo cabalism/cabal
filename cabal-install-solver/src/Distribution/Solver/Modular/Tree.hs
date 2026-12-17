@@ -172,6 +172,7 @@ data TreeF d c a =
   | FailF       ConflictSet FailReason
   deriving (Functor, Foldable, Traversable)
 
+{-@ out :: Tree d c -> TreeF d c (Tree d c) @-}
 out :: Tree d c -> TreeF d c (Tree d c)
 out (PChoice    p s i       ts) = PChoiceF    p s i       ts
 out (FChoice    p s i b m d ts) = FChoiceF    p s i b m d ts

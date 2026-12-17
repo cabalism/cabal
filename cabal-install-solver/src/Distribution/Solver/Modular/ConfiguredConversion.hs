@@ -82,6 +82,7 @@ convPI (PI (Q _ pn) (I v _)) = Right (PackageIdentifier pn v)
 {-@ measure rightOf :: Either a b -> b
       rightOf (Right y) = y @-}
 
+{-@ convConfId :: PI QPN -> Either SolverId SolverId @-}
 convConfId :: PI QPN -> Either SolverId {- is lib -} SolverId {- is exe -}
 convConfId (PI (Q (PackagePath _ q) pn) (I v loc)) =
     case loc of

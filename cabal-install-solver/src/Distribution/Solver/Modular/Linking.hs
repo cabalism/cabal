@@ -155,19 +155,24 @@ instance MonadState ValidateState UpdateState where
              expensiveAssert (lgInvariant $ vsLinks st) $ return ()
              put st
 
+{-@ lift' :: Either Conflict a -> UpdateState a @-}
 lift' :: Either Conflict a -> UpdateState a
 lift' = UpdateState . lift
 
+{-@ conflict :: Conflict -> UpdateState a @-}
 conflict :: Conflict -> UpdateState a
 conflict = lift' . Left
 
+{-@ execUpdateState :: UpdateState () -> ValidateState -> Either Conflict ValidateState @-}
 execUpdateState :: UpdateState () -> ValidateState -> Either Conflict ValidateState
 execUpdateState = execStateT . unUpdateState
 
+{-@ pickPOption :: QPN -> POption -> FlaggedDeps QPN -> UpdateState () @-}
 pickPOption :: QPN -> POption -> FlaggedDeps QPN -> UpdateState ()
 pickPOption qpn (POption i Nothing)    _deps = pickConcrete qpn i
 pickPOption qpn (POption i (Just pp'))  deps = pickLink     qpn i pp' deps
 
+{-@ pickConcrete :: QPN -> I -> UpdateState () @-}
 pickConcrete :: QPN -> I -> UpdateState ()
 pickConcrete qpn@(Q pp _) i = do
     vs <- get
@@ -182,6 +187,7 @@ pickConcrete qpn@(Q pp _) i = do
       Just lg ->
         makeCanonical lg qpn i
 
+{-@ pickLink :: QPN -> I -> PackagePath -> FlaggedDeps QPN -> UpdateState () @-}
 pickLink :: QPN -> I -> PackagePath -> FlaggedDeps QPN -> UpdateState ()
 pickLink qpn@(Q _pp pn) i pp' deps = do
     vs <- get
@@ -216,6 +222,7 @@ pickLink qpn@(Q _pp pn) i pp' deps = do
     -- Make sure all dependencies are linked as well
     linkDeps target deps
 
+{-@ makeCanonical :: LinkGroup -> QPN -> I -> UpdateState () @-}
 makeCanonical :: LinkGroup -> QPN -> I -> UpdateState ()
 makeCanonical lg qpn@(Q pp _) i =
     case lgCanon lg of
@@ -299,12 +306,14 @@ linkDeps target = \deps -> do
 otherShape :: UpdateState a
 otherShape = error "linkDeps: a requalified dependency has another shape"
 
+{-@ pickFlag :: QFN -> Bool -> UpdateState () @-}
 pickFlag :: QFN -> Bool -> UpdateState ()
 pickFlag qfn b = do
     modify $ \vs -> vs { vsFlags = M.insert qfn b (vsFlags vs) }
     verifyFlag qfn
     linkNewDeps (F qfn) b
 
+{-@ pickStanza :: QSN -> Bool -> UpdateState () @-}
 pickStanza :: QSN -> Bool -> UpdateState ()
 pickStanza qsn b = do
     modify $ \vs -> vs { vsStanzas = M.insert qsn b (vsStanzas vs) }
@@ -345,6 +354,7 @@ linkNewDeps var b = do
         (_, Nothing) -> [] -- not yet known
         (_, Just b') -> findNewDeps vs (if b' then t else [])
 
+{-@ updateLinkGroup :: LinkGroup -> UpdateState () @-}
 updateLinkGroup :: LinkGroup -> UpdateState ()
 updateLinkGroup lg = do
     verifyLinkGroup lg
@@ -359,6 +369,7 @@ updateLinkGroup lg = do
   Verification
 -------------------------------------------------------------------------------}
 
+{-@ verifyLinkGroup :: LinkGroup -> UpdateState () @-}
 verifyLinkGroup :: LinkGroup -> UpdateState ()
 verifyLinkGroup lg =
     case lgInstance lg of
@@ -381,12 +392,14 @@ verifyLinkGroup lg =
           let stanza = SN (lgPackage lg) sn
           verifyStanza' stanza lg
 
+{-@ verifyFlag :: QFN -> UpdateState () @-}
 verifyFlag :: QFN -> UpdateState ()
 verifyFlag (FN qpn@(Q _pp pn) fn) = do
     vs <- get
     -- We can only pick a flag after picking an instance; link group must exist
     verifyFlag' (FN pn fn) (present (vsLinks vs) qpn)
 
+{-@ verifyStanza :: QSN -> UpdateState () @-}
 verifyStanza :: QSN -> UpdateState ()
 verifyStanza (SN qpn@(Q _pp pn) sn) = do
     vs <- get
@@ -398,6 +411,7 @@ verifyStanza (SN qpn@(Q _pp pn) sn) = do
 -- For the given flag and the link group, obtain all assignments for the flag
 -- that have already been made for link group members, and check that they are
 -- equal.
+{-@ verifyFlag' :: FN PN -> LinkGroup -> UpdateState () @-}
 verifyFlag' :: FN PN -> LinkGroup -> UpdateState ()
 verifyFlag' (FN pn fn) lg = do
     vs <- get
@@ -416,6 +430,7 @@ verifyFlag' (FN pn fn) lg = do
 -- they are equal.
 --
 -- This function closely mirrors 'verifyFlag''.
+{-@ verifyStanza' :: SN PN -> LinkGroup -> UpdateState () @-}
 verifyStanza' :: SN PN -> LinkGroup -> UpdateState ()
 verifyStanza' (SN pn sn) lg = do
     vs <- get
@@ -462,6 +477,7 @@ data LinkGroup = LinkGroup {
 
 -- | Invariant for the set of link groups: every element in the link group
 -- must be pointing to the /same/ link group
+{-@ lgInvariant :: Map QPN LinkGroup -> Bool @-}
 lgInvariant :: Map QPN LinkGroup -> Bool
 lgInvariant links = all invGroup (M.elems links)
   where
@@ -474,9 +490,11 @@ lgInvariant links = all invGroup (M.elems links)
 -- | Package version of this group
 --
 -- This is only known once we have picked a canonical element.
+{-@ lgInstance :: LinkGroup -> Maybe I @-}
 lgInstance :: LinkGroup -> Maybe I
 lgInstance = fmap (\(PI _ i) -> i) . lgCanon
 
+{-@ showLinkGroup :: LinkGroup -> String @-}
 showLinkGroup :: LinkGroup -> String
 showLinkGroup lg =
     "{" ++ intercalate "," (map showMember (S.toList (lgMembers lg))) ++ "}"
@@ -493,6 +511,7 @@ showLinkGroup lg =
     qpn pp = Q pp (lgPackage lg)
 
 -- | Creates a link group that contains a single member.
+{-@ lgSingleton :: QPN -> Maybe (PI PackagePath) -> LinkGroup @-}
 lgSingleton :: QPN -> Maybe (PI PackagePath) -> LinkGroup
 lgSingleton (Q pp pn) canon = LinkGroup {
       lgPackage = pn
@@ -501,6 +520,7 @@ lgSingleton (Q pp pn) canon = LinkGroup {
     , lgBlame   = CS.empty
     }
 
+{-@ lgMerge :: ConflictSet -> LinkGroup -> LinkGroup -> Either Conflict LinkGroup @-}
 lgMerge :: ConflictSet -> LinkGroup -> LinkGroup -> Either Conflict LinkGroup
 lgMerge blame lg lg' = do
     canon <- pick (lgCanon lg) (lgCanon lg')
@@ -526,6 +546,7 @@ lgMerge blame lg lg' = do
                             ++ " and " ++ showLinkGroup lg'
                           )
 
+{-@ lgConflictSet :: LinkGroup -> ConflictSet @-}
 lgConflictSet :: LinkGroup -> ConflictSet
 lgConflictSet lg =
                CS.fromList (map aux (S.toList (lgMembers lg)))
@@ -537,6 +558,7 @@ lgConflictSet lg =
   Auxiliary
 -------------------------------------------------------------------------------}
 
+{-@ allEqual :: Eq a => [a] -> Bool @-}
 allEqual :: Eq a => [a] -> Bool
 allEqual []       = True
 allEqual [_]      = True
