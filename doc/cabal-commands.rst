@@ -906,17 +906,18 @@ build are executed.
         └── middle
             └── bottom
 
-    With ``--only-dependencies``, what is built depends on the targets:
+    With ``cabal build <target> --only-dependencies``, what is built depends
+    on the target:
 
-    ===================  ===================  ================================
-    Command              Targets              Builds
-    ===================  ===================  ================================
-    ``cabal build all``  ``top``, ``bottom``  ``leaf``
-    ``cabal build top``  ``top``              ``leaf``, ``middle``, ``bottom``
-    ===================  ===================  ================================
+    =======  ===================  ================================
+    Target   Packages selected    Builds
+    =======  ===================  ================================
+    ``all``  ``top``, ``bottom``  ``leaf``
+    ``top``  ``top``              ``leaf``, ``middle``, ``bottom``
+    =======  ===================  ================================
 
-    In the first row ``middle`` is left out because it depends on ``bottom``,
-    which is a target.
+    For ``all``, ``middle`` is left out because it depends on ``bottom``,
+    which is one of the packages selected.
 
 .. tip::
 
