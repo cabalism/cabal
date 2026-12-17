@@ -893,8 +893,7 @@ build are executed.
     The targets themselves are not built, and neither is a dependency that
     itself depends on a target, directly or through other packages, as it
     can't be built without building that target. This happens when a package
-    from a repository or a ``source-repository-package`` depends on a local
-    package.
+    that isn't local depends on one that is.
 
     For example, here each package has the packages it depends on below it.
     The highlighted packages are from Hackage and the others are local:
