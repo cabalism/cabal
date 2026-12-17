@@ -5,6 +5,7 @@ module Distribution.Solver.Modular.Index
     , IsVisible(..)
     , IsBuildable(..)
     , defaultQualifyOptions
+    , instanceInfo
     , mkIndex
     ) where
 
@@ -23,6 +24,15 @@ import Distribution.Solver.Modular.Tree
 -- dictionary. Package names are mapped to instances, which in turn is mapped
 -- to info.
 type Index = Map PN (Map I PInfo)
+
+-- | The information on an instance of a package.  The instance is in the
+-- index by construction: the search tree offers only the instances the
+-- index holds, so neither lookup can fail.  Modules that take an instance
+-- from the tree and look it up go through this, so that the invariant is
+-- stated once; LiquidHaskell checks those modules against the lookups being
+-- total and cannot see into the lookups themselves.
+instanceInfo :: Index -> PN -> I -> PInfo
+instanceInfo idx pn i = idx M.! pn M.! i
 
 -- | Info associated with a package instance.
 -- Currently, dependencies, component names, flags and failure reasons.

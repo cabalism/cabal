@@ -32,6 +32,7 @@ import Distribution.Solver.Modular.Flag
 import Distribution.Solver.Modular.Index
 import Distribution.Solver.Modular.MergedPkgDep
 import Distribution.Solver.Modular.Package
+import qualified Distribution.Solver.Modular.PSQ as P
 import Distribution.Solver.Modular.Tree
 import qualified Distribution.Solver.Modular.WeightedPSQ as W
 
@@ -138,10 +139,9 @@ type ComponentDependencyReasons = Map ExposedComponent (DependencyReason QPN)
 -- | The information needed to create a 'Fail' node.
 type Conflict = (ConflictSet, FailReason)
 
--- | A lookup whose key is present by construction: the index has every
--- package instance the tree offers, and the saved dependencies have an
--- entry for every package already chosen.  The plugin cannot see either,
--- so the lookup is assumed total here rather than at each use.
+-- | A lookup whose key is present by construction: the saved dependencies
+-- have an entry for every package already chosen.  The plugin cannot see
+-- that, so the lookup is assumed total here rather than at each use.
 {-@ ignore present @-}
 {-@ assume present :: Ord k => Map k v -> k -> v @-}
 present :: Ord k => Map k v -> k -> v
@@ -180,7 +180,7 @@ validate = go
                      SChoice qsn rdm gr b <$> W.traverseWithKey (\k -> goS qsn k . go) ts
 
     -- We don't need to do anything for goal choices or failure nodes.
-    go (GoalChoice rdm           ts) = GoalChoice rdm <$> traverse go ts
+    go (GoalChoice rdm           ts) = GoalChoice rdm <$> P.traverse go ts
     go (Done       rdm s           ) = pure (Done rdm s)
     go (Fail    c fr               ) = pure (Fail c fr)
 
@@ -197,7 +197,7 @@ validate = go
       rComps         <- asks requiredComponents
       qo             <- asks qualifyOptions
       -- obtain dependencies and index-dictated exclusions introduced by the choice
-      let (PInfo deps comps _ mfr) = present (present idx pn) i
+      let (PInfo deps comps _ mfr) = instanceInfo idx pn i
       -- qualify the deps in the current scope
       let qdeps = qualifyDeps qo qpn deps
       -- the new active constraints are given by the instance we have chosen,

@@ -162,6 +162,10 @@ data IntermediateFailure =
 
 type ConflictSetLog = RetryLog Message IntermediateFailure
 
+-- | The goal choice is never empty, as the tree is built, which is what
+-- makes taking a goal from it total.  The plugin checks both ways of taking
+-- one against that.
+{-@ getBestGoal :: ConflictMap -> {q:P.PSQ (Goal QPN) a | len (P.psqList q) > 0} -> (Goal QPN, a) @-}
 getBestGoal :: ConflictMap -> P.PSQ (Goal QPN) a -> (Goal QPN, a)
 getBestGoal cm =
   P.maximumBy
@@ -169,17 +173,19 @@ getBestGoal cm =
     . (\ (Goal v _) -> v)
     )
 
+{-@ getFirstGoal :: {q:P.PSQ (Goal QPN) a | len (P.psqList q) > 0} -> (Goal QPN, a) @-}
 getFirstGoal :: P.PSQ (Goal QPN) a -> (Goal QPN, a)
 getFirstGoal ts =
-  P.casePSQ ts
-    (error "getFirstGoal: empty goal choice") -- empty goal choice is an internal error
-    (\ k v _xs -> (k, v))  -- commit to the first goal choice
+  case P.toList ts of
+    (k, v) : _ -> (k, v)  -- commit to the first goal choice
+    [] -> error "getFirstGoal: empty goal choice" -- unreachable, see the precondition
 
 updateCM :: ConflictSet -> ConflictMap -> ConflictMap
 updateCM cs cm =
   L.foldl' (\ cmc k -> M.insertWith (+) k 1 cmc) cm (CS.toList cs)
 
 -- | Record complete assignments on 'Done' nodes.
+{-@ lazy assign @-}
 assign :: Tree d c -> Tree Assignment c
 assign tree = go tree (A M.empty M.empty M.empty)
   where
@@ -192,10 +198,11 @@ assign tree = go tree (A M.empty M.empty M.empty)
         where f k             r = r (A pa (M.insert qfn k fa) sa)
     go (SChoice qsn rdm y t     ts) (A pa fa sa) = SChoice qsn rdm y t     $ W.mapWithKey f (fmap go ts)
         where f k             r = r (A pa fa (M.insert qsn k sa))
-    go (GoalChoice  rdm         ts) a            = GoalChoice  rdm         $ fmap (`go` a) ts
+    go (GoalChoice  rdm         ts) a            = GoalChoice  rdm         $ P.map (`go` a) ts
 
 -- | A tree traversal that simultaneously propagates conflict sets up
 -- the tree from the leaves and creates a log.
+{-@ lazy exploreLog @-}
 exploreLog :: Maybe Int
            -> EnableBackjumping
            -> FineGrainedConflicts
@@ -206,6 +213,7 @@ exploreLog :: Maybe Int
 exploreLog mbj enableBj fineGrainedConflicts (CountConflicts countConflicts) idx t =
     para go t initES
   where
+    {-@ getBestGoal' :: {q:P.PSQ (Goal QPN) a | len (P.psqList q) > 0} -> ConflictMap -> (Goal QPN, a) @-}
     getBestGoal' :: P.PSQ (Goal QPN) a -> ConflictMap -> (Goal QPN, a)
     getBestGoal'
       | asBool countConflicts = \ ts cm -> getBestGoal cm ts
@@ -267,7 +275,7 @@ exploreLog mbj enableBj fineGrainedConflicts (CountConflicts countConflicts) idx
     -- to be merged with the previous one.
     couldResolveConflicts :: QPN -> POption -> S.Set CS.Conflict -> Maybe ConflictSet
     couldResolveConflicts currentQPN@(Q _ pn) (POption i@(I v _) _) conflicts =
-      let (PInfo deps _ _ _) = idx M.! pn M.! i
+      let (PInfo deps _ _ _) = instanceInfo idx pn i
           qdeps = qualifyDeps (defaultQualifyOptions idx) currentQPN deps
 
           couldBeResolved :: CS.Conflict -> Maybe ConflictSet

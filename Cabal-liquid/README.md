@@ -301,13 +301,24 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   `--no-pattern-inline`, as a `do` block of the list monad otherwise gets a
   refined monadic type the plugin refuses, and `--prune-unsorted`, as
   constraints reach the solver with a selector of the validation state
-  free.  Its three index lookups, `idx ! pn ! i` and `svd ! qpn`, go through
-  `present`, an assumed total lookup, which names the invariant the module
-  relies on without proving it: the index has every instance the tree
-  offers, and the saved dependencies have every package chosen.  The
-  traversals are marked `lazy`; a `lazy` on the enclosing function covers
-  its where-bound group.  With this `merge` could return home from
+  free.  Its lookups of an instance in the index go through `instanceInfo`
+  of `Index`, and those of the saved dependencies through `present`, an
+  assumed total lookup; both name an invariant the module relies on
+  without proving it, that the index has every instance the tree offers
+  and the saved dependencies have every package chosen.  The traversals
+  are marked `lazy`; a `lazy` on the enclosing function covers its
+  where-bound group.  With this `merge` could return home from
   `MergedPkgDep`.
+- `Distribution.Solver.Modular.Explore`, of the same library: the consumer
+  of the never-empty goal choice.  `getBestGoal` takes the maximum of the
+  queue and `getFirstGoal` its head, with an `error` for the empty case;
+  both now require a non-empty queue, which the `Tree` companion restates
+  for the library's copy of the tree, and the `error` is shown unreachable
+  by matching on the queue's list.  `assign` rebuilds goal choice nodes
+  with the queue's own `map`.  The index lookup of a chosen instance goes
+  through `instanceInfo`, as in `Validate` and `Linking`.  Dropping the
+  precondition, or emptying the queue in `assign`, is caught.
+
 
 ## Theorems
 

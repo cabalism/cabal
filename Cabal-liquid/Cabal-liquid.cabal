@@ -46,6 +46,7 @@ library assumptions
     Distribution.Solver.Modular.LabeledGraph_LHAssumptions
     Distribution.Solver.Modular.Package_LHAssumptions
     Distribution.Solver.Modular.PSQ_LHAssumptions
+    Distribution.Solver.Modular.Tree_LHAssumptions
     Distribution.Solver.Types.PackageIndex_LHAssumptions
     Distribution.Solver.Types.PackagePath_LHAssumptions
     Distribution.Types.Version_LHAssumptions
@@ -223,6 +224,19 @@ library validate
     , mtl
   other-modules:
     Distribution.Solver.Modular.Validate
+
+-- A module of the cabal-install-solver library: the exploration of the
+-- search tree, which takes a goal from every goal choice node.
+library explore
+  import:         liquid
+  hs-source-dirs: explore
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.Explore
 
 -- A module of the cabal-install-solver library: the conversion of the
 -- solver's chosen packages into resolver packages, looking each up in the
