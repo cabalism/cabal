@@ -891,33 +891,36 @@ build are executed.
     Not accepted by the ``repl`` command.
 
     The targets themselves are not built, and neither is a dependency that
-    itself depends on a target, as it can't be built without building that
-    target. This happens when a package from a repository or a
-    ``source-repository-package`` depends on a local package.
+    itself depends on a target, directly or through other packages, as it
+    can't be built without building that target. This happens when a package
+    from a repository or a ``source-repository-package`` depends on a local
+    package.
 
     For example, here each package has the packages it depends on below it.
     The highlighted packages are from Hackage and the others are local:
 
     .. code-block:: text
-        :emphasize-lines: 2-3
+        :emphasize-lines: 2-4
 
         top
-        ├── leaf          <-- from Hackage
-        └── middle        <-- from Hackage
-            └── bottom
+        ├── leaf            <-- from Hackage
+        └── upper           <-- from Hackage
+            └── middle      <-- from Hackage
+                └── bottom
 
     With ``cabal build <target> --only-dependencies``, what is built depends
     on the target:
 
-    =======  ===================  ================================
+    =======  ===================  ===========================================
     Target   Packages selected    Builds
-    =======  ===================  ================================
+    =======  ===================  ===========================================
     ``all``  ``top``, ``bottom``  ``leaf``
-    ``top``  ``top``              ``leaf``, ``middle``, ``bottom``
-    =======  ===================  ================================
+    ``top``  ``top``              ``leaf``, ``upper``, ``middle``, ``bottom``
+    =======  ===================  ===========================================
 
     For ``all``, ``middle`` is left out because it depends on ``bottom``,
-    which is one of the packages selected.
+    which is one of the packages selected, and ``upper`` is left out because
+    it depends on ``middle``.
 
 .. tip::
 
