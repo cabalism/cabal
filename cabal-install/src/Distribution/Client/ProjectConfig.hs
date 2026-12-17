@@ -1301,7 +1301,7 @@ findProjectPackages
               | recognisedScheme && not (null host) ->
                   return (Just (Right [ProjectPackageRemoteTarball uri]))
               | scheme == "file:" && null host && null query && null frag ->
-                  checkIsSingleFilePackage path
+                  checkIsSingleFilePackage (urlDecode path)
               | not recognisedScheme && not (null host) ->
                   return (Just (Left (BadLocUnexpectedUriScheme pkglocstr)))
               | recognisedScheme && null host ->
