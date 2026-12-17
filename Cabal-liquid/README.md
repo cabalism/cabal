@@ -352,6 +352,14 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   the goal choice is rebuilt with the queue's `traverse`.  Without the
   mark on `otherShape` its `error` is reported.
 
+- `Distribution.Solver.Modular.IndexConversion`, of the same library: the
+  conversion of the package indexes into the solver's.  Nothing is
+  specified beyond totality.  The conversions of a condition tree and its
+  branches are marked `lazy`.  The lookup of a flag named in a condition
+  goes through `declaredFlag`, taken on trust: the parser rejects a
+  package whose conditions name a flag it does not declare, which was
+  confirmed by building one.  Without the mark the lookup is reported.
+
 ## Theorems
 
 A theorem is a function whose specification is the statement and whose body

@@ -252,6 +252,20 @@ library linking
   other-modules:
     Distribution.Solver.Modular.Linking
 
+-- A module of the cabal-install-solver library: the conversion of the
+-- installed and source package indexes into the solver's index.
+library indexconversion
+  import:         liquid
+  hs-source-dirs: indexconversion
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , Cabal-syntax
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.IndexConversion
+
 -- A module of the cabal-install-solver library: the construction of the
 -- search tree, where goal choice nodes are made.
 library builder

@@ -328,6 +328,7 @@ flagInfo (StrongFlags strfl) =
 -- | Convert condition trees to flagged dependencies.  Mutually
 -- recursive with 'convBranch'.  See 'convBranch' for an explanation
 -- of all arguments preceding the input 'CondTree'.
+{-@ lazy convCondTree @-}
 convCondTree :: Map FlagName Bool -> DependencyReason PN -> PackageDescription -> OS -> Arch -> CompilerInfo -> PN -> FlagInfo ->
                 Component ->
                 (a -> BuildInfo) ->
@@ -453,6 +454,14 @@ mergeSimpleDeps deps = L.map (uncurry toFlaggedDep) (M.toList merged) ++ unmerge
 --
 --      8. The set of package names which should be considered internal
 --         dependencies, and thus not handled as dependencies.
+-- | The info of a flag named in a condition.  The parser rejects a package
+-- whose conditions name a flag it does not declare, so the lookup cannot
+-- fail.  The plugin cannot see that and takes this definition on trust.
+{-@ ignore declaredFlag @-}
+declaredFlag :: FlagInfo -> FlagName -> FInfo
+declaredFlag fds fn = fds M.! fn
+
+{-@ lazy convBranch @-}
 convBranch :: Map FlagName Bool
            -> DependencyReason PN
            -> PackageDescription
@@ -496,7 +505,7 @@ convBranch flags dr pkg os arch cinfo pn fds comp getInfo solveExes (CondBranch 
                 addFlag v = M.insert fn v flags'
             in extractCommon (t (addFlag True)  (addFlagValue FlagBoth))
                              (f (addFlag False) (addFlagValue FlagBoth))
-                ++ [ Flagged (FN pn fn) (fds M.! fn) (t (addFlag True)  (addFlagValue FlagTrue))
+                ++ [ Flagged (FN pn fn) (declaredFlag fds fn) (t (addFlag True)  (addFlagValue FlagTrue))
                                                      (f (addFlag False) (addFlagValue FlagFalse)) ]
     go (Var (OS os')) t f
       | os == os'      = t
