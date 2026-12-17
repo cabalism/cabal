@@ -3,16 +3,21 @@
 -- | LiquidHaskell assumptions about "Data.Map.Strict", as far as the pilot
 -- needs them.  A map is modelled by the set of its keys alone; nothing is
 -- said about the values.
+--
+-- The measure @keySet@ is the one of "Data.Map_LHAssumptions".  A module
+-- that imports both "Data.Map" and "Data.Map.Strict" loads both companions,
+-- and the functions the two modules share are the same names, so their
+-- assumptions must speak of one measure or the plugin takes one companion's
+-- assumption for a name and the other's measure in the specifications.
 module Data.Map.Strict_LHAssumptions where
 
 import Prelude hiding (lookup)
 import Data.Map.Strict
+import Data.Map_LHAssumptions ()
 import Data.Maybe_LHAssumptions ()
 import qualified Data.Set as Set
 
 {-@
-
-measure keySet :: Map k v -> Set.Set k
 
 assume empty :: {m:Map k v | Set_emp (keySet m)}
 assume singleton :: key:k -> v -> {m:Map k v | keySet m == Set_sng key}

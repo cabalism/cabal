@@ -68,6 +68,16 @@ types get the declaration in the module.  After adding a companion, force
 the modules that reflect over the type to recompile, since their sources
 are unchanged.
 
+A module that imports both `Data.Map` and `Data.Map.Strict` loads both of
+their companions, and the functions the two modules share are the same
+names, so an assumption about one of them from either companion applies.
+The companions therefore share one `keySet` measure, that of the `Data.Map`
+companion; with a measure each, `ConflictSet` took the `Data.Map.Strict`
+measure in its specifications and the `Data.Map` assumption about `empty`,
+and was unverifiable from the commit that added the `Data.Map` companion
+until the two were made one.  A change to a companion calls for a rebuild
+of every sub-library, not only the one being worked on.
+
 ## Modules under verification
 
 - `Distribution.Types.VersionInterval`: the list of intervals built by
