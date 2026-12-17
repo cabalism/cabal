@@ -16,6 +16,12 @@ main = do
     deps <- cabal' "v2-build" ["top", "--only-dependencies"]
     buildsOnly ["bottom", "leaf", "middle", "upper"] deps
 
+  -- Nothing is built for bottom, as it has no dependencies to build.
+  cabalTest' "no-dependencies" . recordMode DoNotRecord . withRepo "repo" $ do
+    deps <- cabal' "v2-build" ["bottom", "--only-dependencies"]
+    assertOutputContains "Up to date" deps
+    buildsOnly [] deps
+
   -- The install command prunes its plan separately from build.
   cabalTest' "install" . recordMode DoNotRecord . withRepo "repo" $ do
     deps <- cabal' "v2-install" ["--lib", "top", "bottom", "--only-dependencies"]
