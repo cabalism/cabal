@@ -31,6 +31,7 @@ library assumptions
   import:          liquid
   hs-source-dirs:  assumptions
   build-depends:
+    , Cabal
     , cabal-install-solver
     , containers
   exposed-modules:
@@ -38,10 +39,15 @@ library assumptions
     Data.Map_LHAssumptions
     Data.Map.Strict_LHAssumptions
     Distribution.Compat.Prelude_LHAssumptions
+    Distribution.Package_LHAssumptions
+    Distribution.Simple.PackageIndex_LHAssumptions
+    Distribution.Solver.Modular.Configured_LHAssumptions
     Distribution.Solver.Modular.Dependency_LHAssumptions
     Distribution.Solver.Modular.LabeledGraph_LHAssumptions
     Distribution.Solver.Modular.Package_LHAssumptions
     Distribution.Solver.Modular.PSQ_LHAssumptions
+    Distribution.Solver.Types.PackageIndex_LHAssumptions
+    Distribution.Solver.Types.PackagePath_LHAssumptions
     Distribution.Types.Version_LHAssumptions
     Distribution.Types.VersionRange.Internal_LHAssumptions
     Distribution.Utils.Generic_LHAssumptions
@@ -182,6 +188,19 @@ library assignment
     , containers
   other-modules:
     Distribution.Solver.Modular.Assignment
+
+-- A module of the cabal-install-solver library: the conversion of the
+-- solver's chosen packages into resolver packages, looking each up in the
+-- installed or the source package index.
+library configuredconversion
+  import:         liquid
+  hs-source-dirs: configuredconversion
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+  other-modules:
+    Distribution.Solver.Modular.ConfiguredConversion
 
 -- A module of the cabal-install-solver library: the path of imports that
 -- leads to a project configuration file, a non-empty list of file paths.

@@ -269,6 +269,21 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   `Distribution.Compat.Prelude` companion.  Dropping the cons or recursing
   on the whole list is caught.
 
+- `Distribution.Solver.Modular.ConfiguredConversion`, of the same library:
+  `convCP` looks the instance the solver chose up in the installed package
+  index with `fromJust`, or in the source package index with an `error` for
+  the empty case.  Its precondition is that the instance is in the index it
+  came from, and the plugin checks that this makes both lookups total,
+  with the `error` unreachable.  `convPI` names the package id of a source
+  instance directly from its name and version, where it went through
+  `convConfId` and the package identity of a solver id, which the plugin
+  could not follow.  The two indexes are modelled by companions as the set
+  of ids each lookup finds, and the `Configured`, `PackagePath` and
+  `Distribution.Package` companions declare `CP`, `Qualified` and
+  `PackageIdentifier` so the specifications can reach the instance.
+  Dropping the precondition fails both lookups, and dropping either half of
+  it fails the lookup it guards.
+
 ## Theorems
 
 A theorem is a function whose specification is the statement and whose body
