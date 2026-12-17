@@ -896,14 +896,14 @@ build are executed.
     ``source-repository-package`` depends on a local package.
 
     For example, here each package has the packages it depends on below it.
-    The packages ``top`` and ``bottom`` are local, and ``leaf`` and ``middle``
-    are from Hackage:
+    The highlighted packages are from Hackage and the others are local:
 
     .. code-block:: text
+        :emphasize-lines: 2-3
 
         top
-        ├── leaf
-        └── middle
+        ├── leaf          <-- from Hackage
+        └── middle        <-- from Hackage
             └── bottom
 
     With ``cabal build <target> --only-dependencies``, what is built depends
