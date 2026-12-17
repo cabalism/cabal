@@ -126,6 +126,11 @@ build = ana go
     go :: Linker BuildState -> TreeF () QGoalReason (Linker BuildState)
     go s = addLinking (linkingState s) $ addChildren (buildState s)
 
+-- The specification restates the type.  Without one the plugin infers a
+-- type for this unexported function from its one use in 'buildTree', which
+-- costs several hundred times the constraints and reports the inferred types
+-- of the states built here as false.
+{-@ addChildren :: BuildState -> TreeF () QGoalReason BuildState @-}
 {-@ lazy addChildren @-}
 addChildren :: BuildState -> TreeF () QGoalReason BuildState
 

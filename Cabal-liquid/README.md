@@ -330,11 +330,13 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   at its source, kept through `Preference` and `Cycles`, and consumed in
   `Explore`.  `addChildren` is marked `lazy` and the internal error of
   linking is not checked.  Dropping the guard on open goals, or an element
-  in `splits`, is caught.  The plugin reports `Found false` for the record
-  updates `bs { next = ... }` inside the clauses.  A failing check placed
-  inside one of them is still caught, so the report is about the recorded
-  type and not the checking; a top-level setter avoids it, the code keeps
-  the updates, and the finding is noted for upstream.
+  in `splits`, is caught.  `addChildren` has a specification that only
+  restates its type.  Without one the plugin infers a type for it, since
+  it is not exported, at several hundred times the constraints, and
+  reports the inferred types of the states it builds as `Found false`; a
+  failing check placed in those states is still caught, so the reports
+  were about the inferred types and not the checking.  The finding is
+  noted for upstream.
 
 - `Distribution.Solver.Modular.Index`, of the same library: the index the
   tree is built from.  Nothing is specified; `instanceInfo`, the lookup of
