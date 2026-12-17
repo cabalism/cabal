@@ -198,8 +198,10 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   measure either, see below.
 - `Distribution.Solver.Modular.MergedPkgDep`, of the same library: the
   constraint that the dependencies seen so far place on a package, and the
-  merging of a further dependency into it, split out of `Validate` because
-  the plugin hangs on that module.  `merge` and the functions that say
+  merging of a further dependency into it.  It was split out of `Validate`
+  when the plugin hung on that module, and stays apart now that `Validate`
+  verifies, so that reflection is confined to a small module the
+  `Theorems` module imports.  `merge` and the functions that say
   what a constraint admits are reflected, and the `Theorems` module proves
   that a merge that succeeds admits exactly the instances the constraint
   and the dependency both admitted, and that one that fails does so because
@@ -307,8 +309,8 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   without proving it, that the index has every instance the tree offers
   and the saved dependencies have every package chosen.  The traversals
   are marked `lazy`; a `lazy` on the enclosing function covers its
-  where-bound group.  With this `merge` could return home from
-  `MergedPkgDep`.
+  where-bound group.  `merge` stays in `MergedPkgDep`, for the reason given
+  in that entry.
 - `Distribution.Solver.Modular.Explore`, of the same library: the consumer
   of the never-empty goal choice.  `getBestGoal` takes the maximum of the
   queue and `getFirstGoal` its head, with an `error` for the empty case;

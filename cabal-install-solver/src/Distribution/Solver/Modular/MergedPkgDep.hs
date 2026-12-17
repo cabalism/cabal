@@ -2,15 +2,16 @@
 -- that can still be chosen for a package, and how a further dependency is
 -- merged into it.
 --
--- Split out of "Distribution.Solver.Modular.Validate" so that LiquidHaskell
--- can verify it on its own.  The @{-\@ ... \@-}@ comments are its
--- specifications, checked by building the Cabal-liquid package, see
+-- Kept apart from "Distribution.Solver.Modular.Validate" so that
+-- LiquidHaskell's reflection stays within a small module that the solver's
+-- Theorems module in Cabal-liquid can import.  The @{-\@ ... \@-}@ comments
+-- are its specifications, checked by building the Cabal-liquid package, see
 -- @cabal.liquid.project@, and inert otherwise.  'merge' and the functions
 -- that say what a constraint admits are reflected into LiquidHaskell's
--- logic, so that the solver's Theorems module in Cabal-liquid can prove the
--- merge sound.  For that the conflict sets are opaque, the inner loop of
--- 'merge' is a top-level function, and the origins are appended by a
--- recursion rather than with @++@.
+-- logic, so that the Theorems module can prove the merge sound.  For that
+-- the conflict sets are opaque, the inner loop of 'merge' is a top-level
+-- function, and the origins are appended by a recursion rather than with
+-- @++@.
 module Distribution.Solver.Modular.MergedPkgDep
   ( PkgDep (..)
   , MergedPkgDep (..)
