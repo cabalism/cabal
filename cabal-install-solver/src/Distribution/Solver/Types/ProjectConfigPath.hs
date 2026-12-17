@@ -27,7 +27,9 @@ module Distribution.Solver.Types.ProjectConfigPath
 
 import Distribution.Solver.Compat.Prelude hiding (toList, (<>))
 import qualified Distribution.Solver.Compat.Prelude as P ((<>))
-import Prelude (sequence)
+-- An explicit import of Prelude keeps the implicit one out, whose last
+-- would clash with the one for non-empty lists.
+import Prelude ()
 
 import Data.Coerce (coerce)
 import Data.List.NonEmpty ((<|))
@@ -335,13 +337,32 @@ makeRelativeConfigPath dir (ProjectConfigPath p) =
 -- >>> render $ docProjectConfigPath p
 -- "https://www.stackage.org/nightly-2024-12-05/cabal.config\n  imported by: cabal.project"
 canonicalizeConfigPath :: FilePath -> ProjectConfigPath -> IO ProjectConfigPath
-canonicalizeConfigPath d (ProjectConfigPath p) = do
-    xs <- sequence $ NE.scanr (\importee@(trim -> trimImportee) -> (>>= \importer@(trim -> trimImporter) ->
+canonicalizeConfigPath d (ProjectConfigPath p) =
+    makeRelativeConfigPath d . ProjectConfigPath <$> canonicalizeImports p
+    where
+        -- Each path is relative to the directory of its importer, so the
+        -- importers are canonicalized first, from the project root, whose
+        -- importer stands in as the project directory.  The recursion keeps
+        -- the list non-empty and each importer's path is canonicalized once,
+        -- where a scan would run the chain of actions again for every
+        -- element.
+        {-@ canonicalizeImports
+              :: ps:NonEmpty FilePath
+              -> IO ({qs:NonEmpty FilePath | neLen qs == neLen ps})
+              / [neLen ps] @-}
+        canonicalizeImports :: NonEmpty FilePath -> IO (NonEmpty FilePath)
+        canonicalizeImports (importee :| importers) = case importers of
+            [] -> (:| []) <$> canonicalizeImport importee "."
+            importer : rest -> do
+                canonicalized@(canonicalImporter :| _) <- canonicalizeImports (importer :| rest)
+                canonical <- canonicalizeImport importee canonicalImporter
+                return (canonical <| canonicalized)
+
+        canonicalizeImport :: FilePath -> FilePath -> IO FilePath
+        canonicalizeImport importee@(trim -> trimImportee) importer@(trim -> trimImporter) =
             if isURI trimImportee || isURI trimImporter
                 then pure trimImportee
-                else canonicalizePath $ d </> takeDirectory importer </> importee))
-            (pure ".") p
-    return . makeRelativeConfigPath d . ProjectConfigPath . NE.fromList $ NE.init xs
+                else canonicalizePath $ d </> takeDirectory importer </> importee
 
 isURI :: FilePath -> Bool
 isURI = isJust . parseURI

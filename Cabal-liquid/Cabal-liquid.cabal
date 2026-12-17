@@ -34,6 +34,7 @@ library assumptions
     , cabal-install-solver
     , containers
   exposed-modules:
+    Data.List.NonEmpty_LHAssumptions
     Data.Map_LHAssumptions
     Data.Map.Strict_LHAssumptions
     Distribution.Compat.Prelude_LHAssumptions
@@ -181,6 +182,22 @@ library assignment
     , containers
   other-modules:
     Distribution.Solver.Modular.Assignment
+
+-- A module of the cabal-install-solver library: the path of imports that
+-- leads to a project configuration file, a non-empty list of file paths.
+library projectconfigpath
+  import:         liquid
+  hs-source-dirs: projectconfigpath
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , directory
+    , filepath
+    , network-uri
+    , pretty
+  other-modules:
+    Distribution.Solver.Types.ProjectConfigPath
 
 -- A module of the cabal-install-solver library: the index of source
 -- packages, whose buckets are non-empty and sorted by the type of the map.

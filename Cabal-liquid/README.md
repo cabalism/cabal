@@ -246,6 +246,18 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   it is given, as an abstract refinement, and the `Data.Map` companion gains
   `!` and the keys of `toList`.  Removing the precondition, or either half
   of the assumption about the graph, is caught.
+- `Distribution.Solver.Types.ProjectConfigPath`, of the same library: the
+  path of imports leading to a project configuration file is a non-empty
+  list, and `canonicalizeConfigPath` rebuilt it with `NE.fromList` from the
+  `init` of a `scanr`, whose length the plugin cannot know because it comes
+  back through `sequence`, so the plugin rejected the call.  The function
+  is now a direct recursion over the non-empty list, which the plugin
+  checks to keep the length and to terminate, and which canonicalizes each
+  importer once where the scan ran the chain of actions again for every
+  element.  The companion for `Data.List.NonEmpty` is new and small, as the
+  plugin ships none; it shares the `neLen` measure of the
+  `Distribution.Compat.Prelude` companion.  Dropping the cons or recursing
+  on the whole list is caught.
 
 ## Theorems
 
