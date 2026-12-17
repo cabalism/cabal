@@ -247,8 +247,8 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   queue's own `map`, and is checked to keep them non-empty.  Its traversal
   and the closure of the reverse dependencies are not checked for
   termination, and its internal error is trusted.  `Explore`, which takes
-  a goal from every goal choice node and so needs the invariant, cannot be
-  compiled under the plugin, see below.
+  a goal from every goal choice node and so needs the invariant, could not
+  be compiled under the plugin at the time, see below.
 - `Distribution.Solver.Modular.Assignment`, of the same library: `toCPs`
   carried a `fromJust` marked `TODO: why this is safe?`, and two lookups in
   the package assignment that could fail the same way.  Its specification
@@ -288,6 +288,26 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   `PackageIdentifier` so the specifications can reach the instance.
   Dropping the precondition fails both lookups, and dropping either half of
   it fails the lookup it guards.
+
+- `Distribution.Solver.Modular.Dependency`, of the same library: the home
+  of `FlaggedDep`, under the plugin since its two synonyms were flattened,
+  with no specifications yet.  Its traversals recurse through `map` and
+  `concatMap` and are marked `lazy`; the point-free ones are eta-expanded,
+  since the termination check crashes on a recursive binding with a
+  function type and no lambdas (fixed on a branch, not in the pin).
+- `Distribution.Solver.Modular.Validate`, of the same library: the module
+  that would not load, now verified with no specifications of its own,
+  96 thousand constraints.  Two plugin switches are set in the module:
+  `--no-pattern-inline`, as a `do` block of the list monad otherwise gets a
+  refined monadic type the plugin refuses, and `--prune-unsorted`, as
+  constraints reach the solver with a selector of the validation state
+  free.  Its three index lookups, `idx ! pn ! i` and `svd ! qpn`, go through
+  `present`, an assumed total lookup, which names the invariant the module
+  relies on without proving it: the index has every instance the tree
+  offers, and the saved dependencies have every package chosen.  The
+  traversals are marked `lazy`; a `lazy` on the enclosing function covers
+  its where-bound group.  With this `merge` could return home from
+  `MergedPkgDep`.
 
 ## Theorems
 
@@ -431,13 +451,14 @@ over a value cannot have its type instantiated at that value, so
 The plugin dies on a parameterised data type whose fields recurse through a
 synonym of a synonym, once the type is used at an argument: it prints
 `Stack space overflow` and GHC either exits or sits for ever at no CPU.
-The solver's `FlaggedDep`, whose fields are `TrueFlaggedDeps qpn` and
-`FalseFlaggedDeps qpn` over `FlaggedDeps qpn`, is such a type, so no module
-that names it, or a type that mentions it such as `Index`, can be verified:
-`Builder`, `Dependency`, `Explore`, `Index`, `IndexConversion`, `Linking`
-and `Validate` are out of reach until the plugin is fixed, which is why
-`merge` lives in a module of its own.  Reported upstream with a reproduction
-of eleven lines.
+The solver's `FlaggedDep` was such a type, with fields `TrueFlaggedDeps qpn`
+and `FalseFlaggedDeps qpn` over `FlaggedDeps qpn`, so no module that named
+it, or a type that mentions it such as `Index`, could be verified, which is
+why `merge` lives in a module of its own.  The two synonyms now stand for
+`[FlaggedDep qpn]` directly, one layer, which the plugin takes, and
+`Dependency` and `Validate` are verified; `Builder`, `Explore`, `Index`,
+`IndexConversion` and `Linking` are within reach.  Reported upstream with a
+reproduction of eleven lines.
 
 Two verified modules can share a sub-library only when neither imports a
 library module that mentions a type the other defines.  `Explore` imports

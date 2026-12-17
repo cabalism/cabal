@@ -1,3 +1,10 @@
+-- The plugin inlines pattern bindings of monadic code and refuses a refined
+-- monadic type in a do block of the list monad, as in extractAllDeps.
+{-@ LIQUID "--no-pattern-inline" @-}
+-- Constraints mentioning a selector of the validation state record reach
+-- the solver with the selector free, which pruning unsorted constraints
+-- drops, as the solver suggests.
+{-@ LIQUID "--prune-unsorted" @-}
 module Distribution.Solver.Modular.Validate (validateTree) where
 
 -- Validation of the tree.
@@ -131,6 +138,16 @@ type ComponentDependencyReasons = Map ExposedComponent (DependencyReason QPN)
 -- | The information needed to create a 'Fail' node.
 type Conflict = (ConflictSet, FailReason)
 
+-- | A lookup whose key is present by construction: the index has every
+-- package instance the tree offers, and the saved dependencies have an
+-- entry for every package already chosen.  The plugin cannot see either,
+-- so the lookup is assumed total here rather than at each use.
+{-@ ignore present @-}
+{-@ assume present :: Ord k => Map k v -> k -> v @-}
+present :: Ord k => Map k v -> k -> v
+present = (!)
+
+{-@ lazy validate @-}
 validate :: Tree d c -> Validate (Tree d c)
 validate = go
   where
@@ -180,7 +197,7 @@ validate = go
       rComps         <- asks requiredComponents
       qo             <- asks qualifyOptions
       -- obtain dependencies and index-dictated exclusions introduced by the choice
-      let (PInfo deps comps _ mfr) = idx ! pn ! i
+      let (PInfo deps comps _ mfr) = present (present idx pn) i
       -- qualify the deps in the current scope
       let qdeps = qualifyDeps qo qpn deps
       -- the new active constraints are given by the instance we have chosen,
@@ -224,7 +241,7 @@ validate = go
       -- Note that there should be saved dependencies for the package in question,
       -- because while building, we do not choose flags before we see the packages
       -- that define them.
-      let qdeps = svd ! qpn
+      let qdeps = present svd qpn
       -- We take the *saved* dependencies, because these have been qualified in the
       -- correct scope.
       --
@@ -254,7 +271,7 @@ validate = go
       -- Note that there should be saved dependencies for the package in question,
       -- because while building, we do not choose flags before we see the packages
       -- that define them.
-      let qdeps = svd ! qpn
+      let qdeps = present svd qpn
       -- We take the *saved* dependencies, because these have been qualified in the
       -- correct scope.
       --
@@ -309,6 +326,7 @@ checkComponentsInNewPackage required qpn providedComps =
 -- | We try to extract as many concrete dependencies from the given flagged
 -- dependencies as possible. We make use of all the flag knowledge we have
 -- already acquired.
+{-@ lazy extractAllDeps @-}
 extractAllDeps :: FAssignment -> SAssignment -> FlaggedDeps QPN -> [LDep QPN]
 extractAllDeps fa sa deps = do
   d <- deps
@@ -326,6 +344,7 @@ extractAllDeps fa sa deps = do
 -- | We try to find new dependencies that become available due to the given
 -- flag or stanza choice. We therefore look for the choice in question, and then call
 -- 'extractAllDeps' for everything underneath.
+{-@ lazy extractNewDeps @-}
 extractNewDeps :: Var QPN -> Bool -> FAssignment -> SAssignment -> FlaggedDeps QPN -> [LDep QPN]
 extractNewDeps v b fa sa = go
   where

@@ -96,16 +96,17 @@ data FlaggedDep qpn =
 -- | Conservatively flatten out flagged dependencies
 --
 -- NOTE: We do not filter out duplicates.
+{-@ lazy flattenFlaggedDeps @-}
 flattenFlaggedDeps :: FlaggedDeps qpn -> [(LDep qpn, Component)]
-flattenFlaggedDeps = concatMap aux
+flattenFlaggedDeps deps = concatMap aux deps
   where
     aux :: FlaggedDep qpn -> [(LDep qpn, Component)]
     aux (Flagged _ _ t f) = flattenFlaggedDeps t ++ flattenFlaggedDeps f
     aux (Stanza  _   t)   = flattenFlaggedDeps t
     aux (Simple d c)      = [(d, c)]
 
-type TrueFlaggedDeps  qpn = FlaggedDeps qpn
-type FalseFlaggedDeps qpn = FlaggedDeps qpn
+type TrueFlaggedDeps qpn = [FlaggedDep qpn]
+type FalseFlaggedDeps qpn = [FlaggedDep qpn]
 
 -- | A 'Dep' labeled with the reason it was introduced.
 --
@@ -173,11 +174,12 @@ data QualifyOptions = QO {
 --
 -- NOTE: It's the _dependencies_ of a package that may or may not be independent
 -- from the package itself. Package flag choices must of course be consistent.
+{-@ lazy qualifyDeps @-}
 qualifyDeps :: QualifyOptions -> QPN -> FlaggedDeps PN -> FlaggedDeps QPN
 qualifyDeps QO{..} (Q pp@(PackagePath ns q) pn) = go
   where
     go :: FlaggedDeps PN -> FlaggedDeps QPN
-    go = map go1
+    go deps = map go1 deps
 
     go1 :: FlaggedDep PN -> FlaggedDep QPN
     go1 (Flagged fn nfo t f) = Flagged (fmap (Q pp) fn) nfo (go t) (go f)
@@ -235,11 +237,12 @@ qualifyDeps QO{..} (Q pp@(PackagePath ns q) pn) = go
 -- what to link these dependencies to, we need to requalify @Q.B@ to become
 -- @Q'.B@; we do this by first removing all qualifiers and then calling
 -- 'qualifyDeps' again.
+{-@ lazy unqualifyDeps @-}
 unqualifyDeps :: FlaggedDeps QPN -> FlaggedDeps PN
 unqualifyDeps = go
   where
     go :: FlaggedDeps QPN -> FlaggedDeps PN
-    go = map go1
+    go deps = map go1 deps
 
     go1 :: FlaggedDep QPN -> FlaggedDep PN
     go1 (Flagged fn nfo t f) = Flagged (fmap unq fn) nfo (go t) (go f)

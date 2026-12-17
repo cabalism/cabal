@@ -196,6 +196,34 @@ library assignment
   other-modules:
     Distribution.Solver.Modular.Assignment
 
+-- A module of the cabal-install-solver library: the solver's view of a
+-- package's dependencies, flagged and stanza'd.
+library dependency
+  import:         liquid
+  hs-source-dirs: dependency
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+  other-modules:
+    Distribution.Solver.Modular.Dependency
+
+-- A module of the cabal-install-solver library: validation of the search
+-- tree against the dependencies of chosen packages.  Loadable only since
+-- the flagged dependency synonyms were flattened, see below.
+library validate
+  import:         liquid
+  hs-source-dirs: validate
+  build-depends:
+    , Cabal
+    , Cabal-liquid:assumptions
+    , cabal-install-solver
+    , containers
+    , mtl
+  other-modules:
+    Distribution.Solver.Modular.Validate
+
 -- A module of the cabal-install-solver library: the conversion of the
 -- solver's chosen packages into resolver packages, looking each up in the
 -- installed or the source package index.
