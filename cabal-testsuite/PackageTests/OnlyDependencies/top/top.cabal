@@ -5,5 +5,5 @@ build-type: Simple
 
 library
   exposed-modules: Top
-  build-depends: base, leaf, middle
+  build-depends: base, leaf, middle, upper
   default-language: Haskell2010
