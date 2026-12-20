@@ -51,7 +51,7 @@ import Control.Applicative ((<|>))
 import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (filterM)
 import Data.Either (isRight)
-import Data.List (find, isSuffixOf, mapAccumL)
+import Data.List (find, isSuffixOf, mapAccumL, (\\))
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Set as Set
@@ -76,28 +76,28 @@ tests =
 -- The arguments for GHC are passed on in the order given, whichever of the
 -- two options each came with.
 --
--- >>> flagsFor CmdBuild.buildCommand ["--ghc-option=a", "--ghc-options=b"]
--- Just ["--ghc-option=a","--ghc-option=b","--no-only-configure"]
+-- >>> changesFor CmdBuild.buildCommand ["--ghc-option=a", "--ghc-options=b"]
+-- Just ["--ghc-option=a","--ghc-option=b"]
 --
--- >>> flagsFor CmdBuild.buildCommand ["--ghc-options=b", "--ghc-option=a"]
--- Just ["--ghc-option=b","--ghc-option=a","--no-only-configure"]
+-- >>> changesFor CmdBuild.buildCommand ["--ghc-options=b", "--ghc-option=a"]
+-- Just ["--ghc-option=b","--ghc-option=a"]
 --
 -- With two options for one setting, the last one wins.
 --
--- >>> flagsFor CmdBuild.buildCommand ["--prefer-oldest", "--prefer-version=latest"]
--- Just ["--prefer-version=latest","--no-only-configure"]
+-- >>> changesFor CmdBuild.buildCommand ["--prefer-oldest", "--prefer-version=latest"]
+-- Just ["--prefer-version=latest"]
 --
--- >>> flagsFor CmdBuild.buildCommand ["--prefer-version=latest", "--prefer-oldest"]
--- Just ["--prefer-oldest","--prefer-version=oldest","--no-only-configure"]
+-- >>> changesFor CmdBuild.buildCommand ["--prefer-version=latest", "--prefer-oldest"]
+-- Just ["--prefer-oldest","--prefer-version=oldest"]
 --
 -- The bug is that @--ignore-project@ takes effect when it comes first and
 -- is switched off when it comes second.
 --
--- >>> flagsFor CmdSdist.sdistCommand ["--ignore-project", "--project-file=x"]
--- Just ["--project-file=x","--ignore-project","--verbose=1"]
+-- >>> changesFor CmdSdist.sdistCommand ["--ignore-project", "--project-file=x"]
+-- Just ["--project-file=x","--ignore-project"]
 --
--- >>> flagsFor CmdSdist.sdistCommand ["--project-file=x", "--ignore-project"]
--- Just ["--project-file=x","--no-ignore-project","--verbose=1"]
+-- >>> changesFor CmdSdist.sdistCommand ["--project-file=x", "--ignore-project"]
+-- Just ["--project-file=x"]
 exceptions :: [(SomeCommand, String, String, String)]
 exceptions =
   [ -- --ignore-project takes effect when it comes first, and is itself
@@ -127,7 +127,7 @@ exceptions =
 exceptionTest :: (SomeCommand, String, String, String) -> TestTree
 exceptionTest (SomeCommand command, a, b, why) =
   expectFailBecause why . testCase (unwords [commandName command, a, b]) $
-    flagsFor command [a, b] @?= flagsFor command [b, a]
+    changesFor command [a, b] @?= changesFor command [b, a]
 
 -- | The flags a command has after parsing these arguments, shown as
 -- options, or 'Nothing' if they are rejected. The flags are shown in the
@@ -136,6 +136,12 @@ flagsFor :: CommandUI flags -> [String] -> Maybe [String]
 flagsFor command args = case commandParseArgs command False args of
   CommandReadyToGo (setFlags, _) -> Just (commandShowOptions command (setFlags (commandDefaultFlags command)))
   _ -> Nothing
+
+-- | What 'flagsFor' shows without the options the command shows before any
+-- are given, which leaves what the arguments changed. An option put back
+-- to what it was before is left out.
+changesFor :: CommandUI flags -> [String] -> Maybe [String]
+changesFor command args = (\\ fromMaybe [] (flagsFor command [])) <$> flagsFor command args
 
 -- | A command whose flags type is hidden, so the commands can be listed.
 data SomeCommand = forall flags. SomeCommand (CommandUI flags)
@@ -394,11 +400,11 @@ genSome es = do
 
 -- | The options that set other options as well, by option name.
 --
--- >>> flagsFor CmdHaddock.haddockCommand ["--haddock-all"]
--- Just ["--haddock-executables","--haddock-tests","--haddock-benchmarks","--haddock-all","--no-ignore-project"]
+-- >>> changesFor CmdHaddock.haddockCommand ["--haddock-all"]
+-- Just ["--haddock-executables","--haddock-tests","--haddock-benchmarks","--haddock-all"]
 --
--- >>> flagsFor CmdHaddockProject.haddockProjectCommand ["--executables", "--tests", "--benchmarks", "--foreign-libraries"]
--- Just ["--verbose=1","--output=./haddocks","--executables","--tests","--benchmarks","--foreign-libraries","--all"]
+-- >>> changesFor CmdHaddockProject.haddockProjectCommand ["--executables", "--tests", "--benchmarks", "--foreign-libraries"]
+-- Just ["--executables","--tests","--benchmarks","--foreign-libraries","--all"]
 setsOthers :: [(String, [String])]
 setsOthers =
   [ ("haddock-all", ["haddock-executables", "haddock-tests", "haddock-benchmarks"])
