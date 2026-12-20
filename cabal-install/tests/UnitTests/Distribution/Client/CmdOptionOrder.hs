@@ -14,10 +14,12 @@ module UnitTests.Distribution.Client.CmdOptionOrder (tests) where
 
 import Distribution.ReadE (runReadE)
 import Distribution.Simple.Command
-  ( CommandUI (..)
+  ( CommandParse (..)
+  , CommandUI (..)
   , OptDescr (..)
   , OptionField (..)
   , ShowOrParseArgs (ParseArgs)
+  , commandParseArgs
   , commandShowOptions
   )
 import Distribution.Utils.Generic (ordNub)
@@ -48,6 +50,7 @@ import Data.List (find, isSuffixOf, mapAccumL)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import Test.Tasty
+import Test.Tasty.ExpectedFailure (expectFailBecause)
 import Test.Tasty.HUnit
 import Test.Tasty.QuickCheck
 
@@ -55,7 +58,21 @@ tests :: [TestTree]
 tests =
   [ testGroup "options in different groups can be given in any order" (map orderTest v2Commands)
   , testGroup "every option in a shared group depends on another in it" (map groupsTest v2Commands)
+  , testGroup "--ignore-project means the same before and after" (map ignoreProjectTest ["--project-file=x", "--project-dir=x"])
   ]
+
+-- | A known failure of 'orderTest', were @--ignore-project@ not in a group
+-- with the other two. It takes effect when it comes first, and is ignored
+-- when it comes second.
+ignoreProjectTest :: String -> TestTree
+ignoreProjectTest other =
+  expectFailBecause "#12651" . testCase other $
+    flagsFor ["--ignore-project", other] @?= flagsFor [other, "--ignore-project"]
+  where
+    command = CmdSdist.sdistCommand
+    flagsFor args = case commandParseArgs command False args of
+      CommandReadyToGo (setFlags, _) -> Just (commandShowOptions command (setFlags (commandDefaultFlags command)))
+      _ -> Nothing
 
 -- | A command whose flags type is hidden, so the commands can be listed.
 data SomeCommand = forall flags. SomeCommand (CommandUI flags)
