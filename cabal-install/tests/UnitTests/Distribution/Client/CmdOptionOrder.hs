@@ -38,6 +38,7 @@ import Distribution.Simple.Command
   , commandShowOptions
   )
 import Distribution.Utils.Generic (ordNub)
+import Distribution.Verbosity (VerbosityFlags)
 
 import qualified Distribution.Client.CmdBench as CmdBench
 import qualified Distribution.Client.CmdBuild as CmdBuild
@@ -49,13 +50,20 @@ import qualified Distribution.Client.CmdGenBounds as CmdGenBounds
 import qualified Distribution.Client.CmdHaddock as CmdHaddock
 import qualified Distribution.Client.CmdHaddockProject as CmdHaddockProject
 import qualified Distribution.Client.CmdInstall as CmdInstall
+import Distribution.Client.CmdInstall.ClientInstallFlags (ClientInstallFlags)
+import qualified Distribution.Client.CmdListBin as CmdListBin
 import qualified Distribution.Client.CmdOutdated as CmdOutdated
+import qualified Distribution.Client.CmdPath as CmdPath
 import qualified Distribution.Client.CmdRepl as CmdRepl
 import qualified Distribution.Client.CmdRun as CmdRun
 import qualified Distribution.Client.CmdSdist as CmdSdist
 import qualified Distribution.Client.CmdTarget as CmdTarget
 import qualified Distribution.Client.CmdTest as CmdTest
 import qualified Distribution.Client.CmdUpdate as CmdUpdate
+import Distribution.Client.ManpageFlags (ManpageFlags)
+import Distribution.Client.NixStyleOptions (NixStyleFlags)
+import qualified Distribution.Client.Setup as Setup
+import qualified Distribution.Simple.Setup as Cabal
 
 import Control.Applicative ((<|>))
 import Control.Exception (SomeException, evaluate, try)
@@ -72,19 +80,20 @@ import Test.Tasty.QuickCheck
 
 tests :: [TestTree]
 tests =
-  [ testGroup "options in different groups can be given in any order" (map orderTest v2Commands)
-  , testGroup "every option in a shared group depends on another in it" (map groupsTest v2Commands)
+  [ testGroup "options in different groups can be given in any order" (map orderTest commands)
+  , testGroup "every option in a shared group depends on another in it" (map groupsTest commands)
   , testGroup "the exceptions, two options that mean the same in either order" (map exceptionTest exceptions)
-  , testGroup "the options shown before any are given" (map defaultsTest v2Commands)
-  , testGroup "an option leaves what the other groups show alone" (map othersTest v2Commands)
-  , testGroup "the negative of an option differs from the positive, and the last one wins" (map positiveNegativeTest v2Commands)
+  , testGroup "the options shown before any are given" (map defaultsTest commands)
+  , testGroup "an option leaves what the other groups show alone" (map othersTest commands)
+  , testGroup "the negative of an option differs from the positive, and the last one wins" (map positiveNegativeTest commands)
   , noPreferOldestTest
-  , testGroup "an option given twice adds to a list or the last one wins" (map repeatTest v2Commands)
+  , testGroup "an option given twice adds to a list or the last one wins" (map repeatTest commands)
   , buildDependsTwiceTest
-  , testGroup "a value the option accepts can be shown" (map acceptedTest v2Commands)
-  , testGroup "the options shown parse back to the same" (map roundTripTest v2Commands)
-  , testCase "the names that begin another name" $ Map.toList (Map.fromListWith (\new old -> sort (ordNub (old ++ new))) (concatMap beginAnother v2Commands)) @?= namesThatBeginAnother
-  , testCase "the options with an optional argument" $ sort (ordNub (concatMap optionalArguments v2Commands)) @?= optionalArgumentOptions
+  , testGroup "a value the option accepts can be shown" (map acceptedTest commands)
+  , testGroup "the options shown parse back to the same" (map roundTripTest commands)
+  , testGroup "no two options of a command have the same name" (map duplicatesTest commands)
+  , testCase "the names that begin another name" $ Map.toList (Map.fromListWith (\new old -> sort (ordNub (old ++ new))) (concatMap beginAnother commands)) @?= namesThatBeginAnother
+  , testCase "the options with an optional argument" $ sort (ordNub (concatMap optionalArguments commands)) @?= optionalArgumentOptions
   ]
 
 -- | The exceptions found, one or two for each of the groups of more than
@@ -162,28 +171,82 @@ changesFor :: CommandUI flags -> [String] -> Maybe [String]
 changesFor command args = (\\ fromMaybe [] (flagsFor command [])) <$> flagsFor command args
 
 -- | A command whose flags type is hidden, so the commands can be listed.
+--
+-- Each command has its own type of flags. @Setup.listCommand@ is a
+-- @CommandUI ListFlags@ and @Setup.infoCommand@ is a @CommandUI InfoFlags@,
+-- for instance. The elements of a list have one type, so these cannot be
+-- put in a list as they are. The constructor hides the flags type, and
+-- has to be applied to each command before it goes in the list. Mapping
+-- the constructor over a list of the commands would need that list first.
+--
+-- Each command in the lists is given with its type, to show what is
+-- hidden. Four are not, as their modules do not export the type of their
+-- flags. These are @v2-clean@, @v2-sdist@, @v2-outdated@ and @path@.
 data SomeCommand = forall flags. SomeCommand (CommandUI flags)
+
+-- | The commands of cabal-install.
+commands :: [SomeCommand]
+commands = v2Commands ++ otherCommands
+
+-- | The commands that are not v2 commands. The v1 commands come after the
+-- others.
+--
+-- Each command is wrapped on its own, as the type of each is different.
+-- See 'SomeCommand'.
+otherCommands :: [SomeCommand]
+otherCommands =
+  [ SomeCommand (Setup.listCommand :: CommandUI Setup.ListFlags)
+  , SomeCommand (Setup.infoCommand :: CommandUI Setup.InfoFlags)
+  , SomeCommand (Setup.fetchCommand :: CommandUI Setup.FetchFlags)
+  , SomeCommand (Setup.getCommand :: CommandUI Setup.GetFlags)
+  , SomeCommand (Setup.unpackCommand :: CommandUI Setup.GetFlags)
+  , SomeCommand (Setup.checkCommand :: CommandUI Setup.CheckFlags)
+  , SomeCommand (Setup.uploadCommand :: CommandUI Setup.UploadFlags)
+  , SomeCommand (Setup.reportCommand :: CommandUI Setup.ReportFlags)
+  , SomeCommand (Setup.initCommand :: CommandUI Setup.InitFlags)
+  , SomeCommand (Setup.userConfigCommand :: CommandUI Setup.UserConfigFlags)
+  , SomeCommand CmdPath.pathCommand -- CmdPath does not export PathFlags.
+  , SomeCommand (Cabal.hscolourCommand :: CommandUI Cabal.HscolourFlags)
+  , SomeCommand (Setup.formatCommand :: CommandUI (Cabal.Flag VerbosityFlags))
+  , SomeCommand (Setup.actAsSetupCommand :: CommandUI Setup.ActAsSetupFlags)
+  , SomeCommand (Setup.manpageCommand :: CommandUI ManpageFlags)
+  , SomeCommand (CmdListBin.listbinCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (Setup.configureExCommand :: CommandUI (Setup.ConfigFlags, Setup.ConfigExFlags))
+  , SomeCommand (Setup.genBoundsCommand :: CommandUI Setup.FreezeFlags)
+  , SomeCommand (Setup.buildCommand :: CommandUI Setup.BuildFlags)
+  , SomeCommand (Setup.replCommand :: CommandUI Cabal.ReplFlags)
+  , SomeCommand (Setup.freezeCommand :: CommandUI Setup.FreezeFlags)
+  , SomeCommand (Setup.haddockCommand :: CommandUI Cabal.HaddockFlags)
+  , SomeCommand (Setup.installCommand :: CommandUI (Setup.ConfigFlags, Setup.ConfigExFlags, Setup.InstallFlags, Cabal.HaddockFlags, Cabal.TestFlags, Cabal.BenchmarkFlags))
+  , SomeCommand (Setup.runCommand :: CommandUI Setup.BuildFlags)
+  , SomeCommand (Setup.testCommand :: CommandUI (Setup.BuildFlags, Cabal.TestFlags))
+  , SomeCommand (Setup.benchmarkCommand :: CommandUI (Setup.BuildFlags, Cabal.BenchmarkFlags))
+  , SomeCommand (Setup.cleanCommand :: CommandUI Cabal.CleanFlags)
+  , SomeCommand (Setup.copyCommand :: CommandUI Cabal.CopyFlags)
+  , SomeCommand (Setup.registerCommand :: CommandUI Cabal.RegisterFlags)
+  , SomeCommand (Setup.reconfigureCommand :: CommandUI (Setup.ConfigFlags, Setup.ConfigExFlags))
+  ]
 
 -- | The v2 commands.
 v2Commands :: [SomeCommand]
 v2Commands =
-  [ SomeCommand CmdConfigure.configureCommand
-  , SomeCommand CmdUpdate.updateCommand
-  , SomeCommand CmdBuild.buildCommand
-  , SomeCommand CmdRepl.replCommand
-  , SomeCommand CmdFreeze.freezeCommand
-  , SomeCommand CmdHaddock.haddockCommand
-  , SomeCommand CmdHaddockProject.haddockProjectCommand
-  , SomeCommand CmdInstall.installCommand
-  , SomeCommand CmdRun.runCommand
-  , SomeCommand CmdTest.testCommand
-  , SomeCommand CmdBench.benchCommand
-  , SomeCommand CmdExec.execCommand
-  , SomeCommand CmdClean.cleanCommand
-  , SomeCommand CmdSdist.sdistCommand
-  , SomeCommand CmdTarget.targetCommand
-  , SomeCommand CmdGenBounds.genBoundsCommand
-  , SomeCommand CmdOutdated.outdatedCommand
+  [ SomeCommand (CmdConfigure.configureCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdUpdate.updateCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdBuild.buildCommand :: CommandUI (NixStyleFlags CmdBuild.BuildFlags))
+  , SomeCommand (CmdRepl.replCommand :: CommandUI (NixStyleFlags CmdRepl.ReplFlags))
+  , SomeCommand (CmdFreeze.freezeCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdHaddock.haddockCommand :: CommandUI (NixStyleFlags CmdHaddock.ClientHaddockFlags))
+  , SomeCommand (CmdHaddockProject.haddockProjectCommand :: CommandUI Cabal.HaddockProjectFlags)
+  , SomeCommand (CmdInstall.installCommand :: CommandUI (NixStyleFlags ClientInstallFlags))
+  , SomeCommand (CmdRun.runCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdTest.testCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdBench.benchCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdExec.execCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand CmdClean.cleanCommand -- CmdClean does not export CleanFlags.
+  , SomeCommand CmdSdist.sdistCommand -- CmdSdist does not export SdistFlags.
+  , SomeCommand (CmdTarget.targetCommand :: CommandUI (NixStyleFlags ()))
+  , SomeCommand (CmdGenBounds.genBoundsCommand :: CommandUI (NixStyleFlags CmdGenBounds.GenBoundsFlags))
+  , SomeCommand CmdOutdated.outdatedCommand -- CmdOutdated does not export OutdatedFlags.
   ]
 
 -- | The groups of more than one option, by option name, besides those that
@@ -194,6 +257,10 @@ sharedGroups =
     ["only-dependencies", "dependencies-only"]
   , -- Both set the solver's preference for versions.
     ["prefer-oldest", "prefer-version"]
+  , -- For the fetch command, one setting.
+    ["dependencies", "no-dependencies"]
+  , -- For the init command, the kind of package.
+    ["lib", "exe", "libandexe"]
   , -- Whether --ignore-project takes effect depends on whether the other
     -- two came before it, see #12651.
     ["project-dir", "project-file", "ignore-project"]
@@ -234,9 +301,15 @@ instance Show (Edit flags) where
 -- Some readers accept a value that is only found to be bad when the flags
 -- are shown, so each candidate is tried on the default flags first.
 edits :: CommandUI flags -> IO [Edit flags]
-edits command = concat <$> traverse keepValid (candidates command)
+edits command = filter ((`notElem` failTogether) . editOption) . concat <$> traverse keepValid (candidates command)
   where
     keepValid (keep, cs) = take keep <$> filterM (valid command) cs
+
+-- | The options left out of every test here, as the setter of each calls
+-- 'error' when another option was given before it. For the copy command
+-- @--target-package-db@ does that after @--destdir@.
+failTogether :: [String]
+failTogether = ["target-package-db"]
 
 -- | Whether the flags can be shown after this option.
 valid :: CommandUI flags -> Edit flags -> IO Bool
@@ -397,6 +470,36 @@ defaults =
   , ("v2-target", ["--no-ignore-project"])
   , ("v2-gen-bounds", [])
   , ("v2-outdated", ["--no-ignore-project"])
+  , ("list", ["--verbose=1", "--ignore-case"])
+  , ("info", ["--verbose=1"])
+  , ("fetch", ["--verbose=1", "--dependencies", "--disable-tests", "--disable-benchmarks", "--solver=modular", "--max-backjumps=4000", "--no-reorder-goals", "--count-conflicts", "--fine-grained-conflicts", "--no-minimize-conflict-set", "--no-independent-goals", "--prefer-version=installed-or-latest", "--no-shadow-installed-packages", "--no-strong-flags", "--no-allow-boot-library-installs", "--reject-unconstrained-dependencies=none"])
+  , ("get", ["--verbose=1"])
+  , ("unpack", ["--verbose=1"])
+  , ("check", ["--verbose=1"])
+  , ("upload", ["--verbose=1"])
+  , ("report", ["--verbose=1"])
+  , ("init", ["--verbose=1"])
+  , ("user-config", ["--verbose=1"])
+  , ("path", ["--no-ignore-project"])
+  , ("hscolour", ["--verbose=1"])
+  , ("format", [])
+  , ("act-as-setup", ["--build-type=Simple"])
+  , ("man", ["--verbose=1"])
+  , ("list-bin", ["--no-ignore-project"])
+  , ("configure", ["--solver=modular"])
+  , ("gen-bounds", ["--verbose=1"])
+  , ("build", ["--verbose=1"])
+  , ("repl", ["--verbose=1"])
+  , ("freeze", ["--verbose=1", "--disable-tests", "--disable-benchmarks", "--solver=modular", "--max-backjumps=4000", "--no-reorder-goals", "--count-conflicts", "--fine-grained-conflicts", "--no-minimize-conflict-set", "--no-independent-goals", "--prefer-version=installed-or-latest", "--no-shadow-installed-packages", "--no-strong-flags", "--no-allow-boot-library-installs", "--reject-unconstrained-dependencies=none"])
+  , ("haddock", ["--verbose=1"])
+  , ("install", [])
+  , ("run", [])
+  , ("test", ["--verbose=1", "--verbose=1", "--log=$pkgid-$test-suite.log", "--machine-log=$pkgid.log", "--show-details=direct"])
+  , ("bench", ["--verbose=1", "--verbose=1"])
+  , ("clean", ["--verbose=1"])
+  , ("copy", ["--verbose=1"])
+  , ("register", ["--verbose=1"])
+  , ("reconfigure", [])
   ]
 
 -- | Before any options are given, the command shows the options that
@@ -439,6 +542,11 @@ setsOthers =
     ("all", allParts)
   ]
     ++ [(part, ["all"]) | part <- allParts]
+    ++
+    -- For the get command, two names for one setting.
+    [ ("only-package-description", ["package-description-only"])
+    , ("package-description-only", ["only-package-description"])
+    ]
   where
     allParts = ["executables", "tests", "benchmarks", "foreign-libraries"]
 
@@ -565,12 +673,21 @@ acceptedTest (SomeCommand command) =
 -- Just ["--project-file=x","--no-ignore-project","--verbose=1"]
 --
 -- @--build-depends@ is in 'repeatOddly'.
+--
+-- For the get command, @--source-repository@ is shown as a Haskell value.
+--
+-- >>> changesFor Setup.getCommand ["--source-repository=head"]
+-- Just ["--source-repository=RepoHead"]
 shownDifferently :: [String]
-shownDifferently = ["ignore-project", "build-depends"]
+shownDifferently = ["ignore-project", "build-depends", "source-repository"]
 
 -- | The flags after any number of options, shown as options, parse back to
 -- flags that are shown the same.
 roundTripTest :: SomeCommand -> TestTree
+roundTripTest (SomeCommand command)
+  | commandName command `elem` map fst duplicateNames =
+      -- The options shown by default are ambiguous, so nothing parses back.
+      testCase (commandName command) $ flagsFor command (shown command []) @?= Nothing
 roundTripTest (SomeCommand command) =
   withResource (edits command) (const (pure ())) $ \getEdits ->
     testProperty (commandName command) . idempotentIOProperty $ do
@@ -622,16 +739,21 @@ namesThatBeginAnother =
   , "hpc-option" `begins` ["hpc-options"]
   , "hsc2hs-option" `begins` ["hsc2hs-options"]
   , "hscolour-option" `begins` ["hscolour-options"]
+  , "html" `begins` ["html-location"]
+  , "hyperlink-source" `begins` ["hyperlink-sources"]
   , "ignore" `begins` ["ignore-project"]
   , "jhc-option" `begins` ["jhc-options"]
   , "ld-option" `begins` ["ld-options"]
-  , "lib" `begins` ["library-profiling-detail"]
+  , "lib" `begins` ["libandexe", "library-profiling-detail"]
+  , "only" `begins` ["only-download", "only-dependencies"]
+  , "password" `begins` ["password-command"]
   , "pkg-config-option" `begins` ["pkg-config-options"]
   , "project-file" `begins` ["project-file-parser"]
   , "runghc-option" `begins` ["runghc-options"]
   , "strip-option" `begins` ["strip-options"]
   , "tar-option" `begins` ["tar-options"]
   , "test-option" `begins` ["test-options"]
+  , "token" `begins` ["token-command"]
   , "with-ghc" `begins` ["with-ghc-pkg"]
   ]
   where
@@ -658,11 +780,13 @@ optionalArgumentOptions =
   [ ("allow-newer", ["--allow-newer"])
   , ("allow-older", ["--allow-older"])
   , ("debug-info", ["-g", "--enable-debug-info"])
+  , ("gen-pkg-config", ["--gen-pkg-config"])
   , ("jobs", ["-j", "--jobs"])
   , ("minor", ["--minor"])
   , ("optimization", ["-O", "--enable-optimization", "--enable-optimisation"])
   , ("output", ["--output"])
   , ("prologue", ["--prologue"])
+  , ("source-repository", ["-s", "--source-repository"])
   , ("verbose", ["-v", "--verbose"])
   ]
 
@@ -681,3 +805,32 @@ descrNames descr = case descr of
   OptArg _ names _ _ _ _ -> [names]
   ChoiceOpt choices -> [names | (_, names, _, _) <- choices]
   BoolOpt _ positive negative _ _ -> [positive, negative]
+
+-- | The commands with a name that two of their options have. The name is
+-- then ambiguous, and the command rejects it.
+--
+-- >>> flagsFor Setup.benchmarkCommand ["--verbose=1"]
+-- Nothing
+duplicateNames :: [(String, [String])]
+duplicateNames =
+  [ ("test", common)
+  , ("bench", common)
+  ]
+  where
+    common = ["-v", "--verbose", "--builddir", "--distdir", "--distpref", "--cabal-file", "--keep-temp-files"]
+
+-- | No name is a name of two options of the command. The commands of
+-- 'duplicateNames' are the only ones that fail this.
+duplicatesTest :: SomeCommand -> TestTree
+duplicatesTest (SomeCommand command) =
+  testCase (commandName command) $
+    duplicates @?= fromMaybe [] (lookup (commandName command) duplicateNames)
+  where
+    names =
+      [ name
+      | OptionField _ descrs <- commandOptions command ParseArgs
+      , descr <- descrs
+      , (shorts, longs) <- descrNames descr
+      , name <- [['-', short] | short <- shorts] ++ ["--" ++ long | long <- longs]
+      ]
+    duplicates = ordNub (names \\ ordNub names)
