@@ -78,7 +78,7 @@ getAllToolDependencies pkg bi =
 --
 -- This is a tiny function, but used in a number of places.
 --
--- This function is only sound to call on `BuildInfo`s from the given package
+-- This function is only sound to call on t'BuildInfo's from the given package
 -- description. This is because it just filters the package names of each
 -- dependency, and does not check whether version bounds in fact exclude the
 -- current package, or the referenced components in fact exist in the current

@@ -214,8 +214,8 @@ checkPackageFiles verbosity pd oot =
 -- an “GPD should have 20 arguments but has been given only 19” error.
 
 -- | t'GenericPackageDescription' checks. Remember that for historical quirks
--- in the cabal codebase we have both `GenericPackageDescription` and
--- `PackageDescription` and that PD is both a *field* of GPD and a concept
+-- in the cabal codebase we have both t'GenericPackageDescription' and
+-- t'PackageDescription' and that PD is both a *field* of GPD and a concept
 -- of its own (i.e. a fully realised GPD).
 -- In this case we are checking (correctly) GPD, so for target info/checks
 -- you should walk condLibrary_ etc. and *not* the (empty) target info in

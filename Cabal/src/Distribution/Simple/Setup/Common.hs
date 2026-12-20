@@ -107,7 +107,7 @@ defaultCommonSetupFlags =
     , setupKeepTempFiles = NoFlag
     }
 
--- | Get `TempFileOptions` that respect the `setupKeepTempFiles` flag.
+-- | Get t'TempFileOptions' that respect the `setupKeepTempFiles` flag.
 commonSetupTempFileOptions :: CommonSetupFlags -> TempFileOptions
 commonSetupTempFileOptions options =
   TempFileOptions

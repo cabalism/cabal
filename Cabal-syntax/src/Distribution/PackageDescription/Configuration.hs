@@ -417,8 +417,8 @@ instance L.HasBuildInfo PDTagged where
 
 -- | Create a package description with all configurations resolved.
 --
--- This function takes a `GenericPackageDescription` and several environment
--- parameters and tries to generate `PackageDescription` by finding a flag
+-- This function takes a t'GenericPackageDescription' and several environment
+-- parameters and tries to generate t'PackageDescription' by finding a flag
 -- assignment that result in satisfiable dependencies.
 --
 -- It takes as inputs a not necessarily complete specifications of flags

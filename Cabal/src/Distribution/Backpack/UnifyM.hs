@@ -387,7 +387,7 @@ lookupMooEnv (m, i) k =
 -- The workhorse functions
 
 -- | Returns `OpenUnitId` if there is no a mutually recursive unit.
--- | Otherwise returns a list of signatures instantiated by given `UnitIdU`.
+-- | Otherwise returns a list of signatures instantiated by given t'UnitIdU'.
 convertUnitIdU' :: MooEnv -> UnitIdU s -> Doc -> UnifyM s OpenUnitId
 convertUnitIdU' stk uid_u required_mod_name = do
   x <- liftST $ UnionFind.find uid_u
