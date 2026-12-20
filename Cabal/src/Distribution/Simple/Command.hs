@@ -55,6 +55,7 @@ module Distribution.Simple.Command
   , multiOption
 
     -- ** Liftings & Projections
+    -- $liftings
   , liftOption
   , liftOptionL
 
@@ -91,6 +92,50 @@ import qualified Distribution.GetOpt as GetOpt
 import Distribution.ReadE
 import Distribution.Simple.Utils
 
+-- $liftings
+-- #liftings#
+-- The flags of a command are one value, whose type is the parameter of
+-- t'CommandUI'. Each option of the command has a setter that changes a value
+-- of that type. Parsing the command line with 'commandParseArgs' gives the
+-- setters of the options that were given, composed in the order they were
+-- given. The caller applies that to the 'commandDefaultFlags' to get the
+-- flags of the command.
+--
+-- Options are written in sets, each set against its own record of flags.
+-- 'Distribution.Simple.Setup.configureOptions' is a set of options for
+-- 'Distribution.Simple.Setup.ConfigFlags', for instance. A set can be
+-- written once and used by every command that takes those options.
+--
+-- A command that takes more than one set of options needs flags with a part
+-- for each set, held in a tuple or in a record. A derived command that
+-- takes the options of @configure@ and some of its own could have a pair
+-- for its flags.
+--
+-- > myCommand :: CommandUI (ConfigFlags, MyFlags)
+--
+-- An option written for a part cannot be used as it is, since its setter
+-- changes the part and not the flags of the command. 'liftOption' makes an
+-- option of the command from it, given how to get the part from the flags
+-- and how to put a changed part back.
+--
+-- > commandOptions = \showOrParseArgs ->
+-- >   map (liftOption fst setFst) (configureOptions showOrParseArgs)
+-- >     ++ map (liftOption snd setSnd) (myOptions showOrParseArgs)
+-- >   where
+-- >     setFst a (_, b) = (a, b)
+-- >     setSnd b (a, _) = (a, b)
+--
+-- The lifted setter gets the part, changes it and puts it back, leaving the
+-- other parts alone. Every lifted option is still a setter of the flags of
+-- the command, so options of different parts are applied in the order they
+-- were given, the same as options of one part.
+
+-- | A command, with its name, the text of its help and its options.
+--
+-- The parameter is the type of the flags of the command. The options given
+-- on the command line are gathered into one value of this type. For a
+-- command whose flags have parts, see
+-- "Distribution.Simple.Command#liftings".
 data CommandUI flags = CommandUI
   { commandName :: String
   -- ^ The name of the command as it would be entered on the command line.
@@ -105,9 +150,13 @@ data CommandUI flags = CommandUI
   , commandNotes :: Maybe (String -> String)
   -- ^ Post-Usage notes and examples in help texts
   , commandDefaultFlags :: flags
-  -- ^ Initial \/ empty flags
+  -- ^ Initial \/ empty flags. The options given on the command line are
+  -- applied to these.
   , commandOptions :: ShowOrParseArgs -> [OptionField flags]
-  -- ^ All the Option fields for this command
+  -- ^ All the Option fields for this command. When the flags have parts,
+  -- these are the options of each part,
+  -- [lifted]("Distribution.Simple.Command#liftings") to the flags of the
+  -- command.
   }
 
 data ShowOrParseArgs = ShowArgs | ParseArgs
@@ -385,11 +434,17 @@ getCurrentChoice (ChoiceOpt alts) a =
   [lf | (_, (_sf, lf : _), _, currentChoice) <- alts, currentChoice a]
 getCurrentChoice _ _ = error "Command.getChoice: expected a Choice OptDescr"
 
+-- | Make an option of some flags from an option of a part of those flags,
+-- given a function to get the part and a function to put a changed part
+-- back.
 liftOption :: (b -> a) -> (a -> (b -> b)) -> OptionField a -> OptionField b
 liftOption get' set' opt =
   opt{optionDescr = liftOptDescr get' set' `map` optionDescr opt}
 
--- | @since 3.4.0.0
+-- | The same as 'liftOption', given a lens for the part in place of the two
+-- functions.
+--
+-- @since 3.4.0.0
 liftOptionL :: ALens' b a -> OptionField a -> OptionField b
 liftOptionL l = liftOption (^# l) (l #~)
 

@@ -48,7 +48,12 @@ import Distribution.Client.Setup
   )
 import Distribution.Verbosity (VerbosityFlags, defaultVerbosityHandles, mkVerbosity)
 
+-- | The flags of a nix-style command. There is a field for each set of
+-- options that these commands share, and one for the flags that the one
+-- command adds. A command that adds none has @NixStyleFlags ()@ for its
+-- flags.
 data NixStyleFlags a = NixStyleFlags
+  -- See Note [Flags of cabal-install commands] in Distribution.Client.Setup
   { configFlags :: ConfigFlags
   , configExFlags :: ConfigExFlags
   , installFlags :: InstallFlags
@@ -57,8 +62,12 @@ data NixStyleFlags a = NixStyleFlags
   , benchmarkFlags :: BenchmarkFlags
   , projectFlags :: ProjectFlags
   , extraFlags :: a
+  -- ^ The flags of the one command.
   }
 
+-- | The options of a nix-style command. These are the options of each field
+-- of 'NixStyleFlags', lifted to options of the whole record, with the
+-- options given for the flags of the one command coming last.
 nixStyleOptions
   :: (ShowOrParseArgs -> [OptionField a])
   -> ShowOrParseArgs

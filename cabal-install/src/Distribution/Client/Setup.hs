@@ -3550,7 +3550,38 @@ reqArgFlag
   -> MkOptDescr (b -> Flag String) (Flag String -> b -> b) b
 reqArgFlag ad = reqArg ad (succeedReadE Flag) flagToList
 
+-- Note [Flags of cabal-install commands]
+-- ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+-- Most commands of cabal-install take more than one set of options, so
+-- their flags have a part for each set. The options of each part are lifted
+-- to options of the command with 'liftOptions'. The haddocks of
+-- "Distribution.Simple.Command" explain the lifting, under "Liftings &
+-- Projections".
+--
+-- The v1 commands hold the parts in a tuple. The @v1-configure@ command
+-- takes the options of @Setup configure@ and some of its own, so its flags
+-- are a pair.
+--
+--   configureExCommand :: CommandUI (ConfigFlags, ConfigExFlags)
+--
+-- The @v1-install@ command has six sets and a tuple of six parts.
+--
+-- The v2 commands share seven sets of options. These are held in the fields
+-- of the 'NixStyleFlags' record, which has one more field for the flags of
+-- the one command. 'nixStyleOptions' does the lifting for all eight. The
+-- @v2-clean@ and @v2-sdist@ commands do not take the shared sets, and pair
+-- 'ProjectFlags' with their own flags.
+--
+-- However the parts are held, every lifted option is a setter of the whole
+-- flags of the command, and the setters are applied in the order the
+-- options were given. So an option of one part and an option of another
+-- part are applied in the order given, the same as two options of one part.
+
+-- | Make options of some flags from the options of a part of those flags,
+-- given a function to get the part and a function to put a changed part
+-- back. This is 'liftOption' for a list of options.
 liftOptions
+  -- See Note [Flags of cabal-install commands]
   :: (b -> a)
   -> (a -> b -> b)
   -> [OptionField a]
