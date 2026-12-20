@@ -581,6 +581,25 @@ roundTripTest (SomeCommand command) =
 -- | The long names that another long name of the same command begins
 -- with, each with the names it begins. Each is taken as itself, not as an
 -- abbreviation of a longer name.
+--
+-- The test expects 'beginAnother' to find these and no others, over all
+-- the commands. For one command it finds the names of that command.
+--
+-- >>> beginAnother (SomeCommand CmdSdist.sdistCommand)
+-- [("project-file",["project-file-parser"])]
+--
+-- A name in the table is found, with the names it begins. A table entry
+-- that no command has would fail the test.
+--
+-- >>> lookup "lib" (beginAnother (SomeCommand CmdInstall.installCommand))
+-- Just ["library-profiling-detail"]
+--
+-- A name that is not in the table is not found. A name that is found and
+-- not in the table would fail the test too, so the names left out of the
+-- table do not begin another name.
+--
+-- >>> lookup "dry-run" (beginAnother (SomeCommand CmdInstall.installCommand))
+-- Nothing
 namesThatBeginAnother :: [(String, [String])]
 namesThatBeginAnother =
   [ "alex-option" `begins` ["alex-options"]
