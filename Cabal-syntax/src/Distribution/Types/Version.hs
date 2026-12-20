@@ -25,7 +25,7 @@ import qualified Distribution.Compat.CharParsing as P
 import qualified Text.PrettyPrint as Disp
 import qualified Text.Read as Read
 
--- | A t'Version' represents the version of a software entity.
+-- | A t'Distribution.Types.Version.Version' represents the version of a software entity.
 --
 -- Instances of 'Eq' and 'Ord' are provided, which gives exact
 -- equality and lexicographic ordering of the version number
@@ -125,9 +125,9 @@ versionDigitParser = (some d >>= toNumber) P.<?> "version digit (integral withou
     d = f <$> P.satisfyRange '0' '9'
     f c = ord c - ord '0'
 
--- | Construct t'Version' from list of version number components.
+-- | Construct t'Distribution.Types.Version.Version' from list of version number components.
 --
--- For instance, @mkVersion [3,2,1]@ constructs a t'Version'
+-- For instance, @mkVersion [3,2,1]@ constructs a t'Distribution.Types.Version.Version'
 -- representing the version @3.2.1@.
 --
 -- All version components must be non-negative. @mkVersion []@
@@ -188,7 +188,7 @@ mkVersion (v1 : vs@[v2, v3, v4])
     mkWord64VerRep4 y1 y2 y3 y4 = mkWord64VerRep (y1 + 1) (y2 + 1) (y3 + 1) (y4 + 1)
 mkVersion (v1 : vs) = PV1 v1 vs
 
--- | Version 0. A lower bound of t'Version'.
+-- | Version 0. A lower bound of t'Distribution.Types.Version.Version'.
 --
 -- @since 2.2
 version0 :: Version
@@ -207,13 +207,13 @@ inWord16 :: Int -> Bool
 inWord16 x = (fromIntegral x :: Word) <= 0xffff
 
 -- | Variant of 'mkVersion' which converts a "Data.Version"
--- 'Base.Version' into Cabal's t'Version' type.
+-- 'Base.Version' into Cabal's t'Distribution.Types.Version.Version' type.
 --
 -- @since 2.0.0.2
 mkVersion' :: Base.Version -> Version
 mkVersion' = mkVersion . Base.versionBranch
 
--- | Unpack t'Version' into list of version number components.
+-- | Unpack t'Distribution.Types.Version.Version' into list of version number components.
 --
 -- This is the inverse to 'mkVersion', so the following holds:
 --
@@ -234,10 +234,10 @@ versionNumbers (PV0 w)
     v3 = fromIntegral ((w `shiftR` 16) .&. 0xffff) - 1
     v4 = fromIntegral (w .&. 0xffff) - 1
 
--- | Constant representing the special /null/ t'Version'
+-- | Constant representing the special /null/ t'Distribution.Types.Version.Version'
 --
 -- The 'nullVersion' compares (via 'Ord') as less than every proper
--- t'Version' value.
+-- t'Distribution.Types.Version.Version' value.
 --
 -- @since 2.0.0.2
 nullVersion :: Version

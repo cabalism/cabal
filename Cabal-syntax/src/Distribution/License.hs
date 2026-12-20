@@ -138,7 +138,7 @@ knownLicenses =
     unversioned = Nothing
     version = Just . mkVersion
 
--- | Convert old t'License' to SPDX 'SPDX.License'.
+-- | Convert old t'Distribution.License.License' to SPDX 'SPDX.License'.
 -- Non-SPDX licenses are converted to 'SPDX.LicenseRef'.
 --
 -- @since 2.2.0.0
@@ -167,7 +167,7 @@ licenseToSPDX l = case l of
     spdx = SPDX.License . SPDX.simpleLicenseExpression
     ref r = SPDX.License $ SPDX.ELicense (SPDX.ELicenseRef r) Nothing
 
--- | Convert 'SPDX.License' to t'License',
+-- | Convert 'SPDX.License' to t'Distribution.License.License',
 --
 -- This is lossy conversion. We try our best.
 --
