@@ -111,7 +111,7 @@ instance Structured RepoKind
 instance NFData RepoKind
 
 -- | An enumeration of common source control systems. The fields used in the
--- 'SourceRepo' depend on the type of repo. The tools and methods used to
+-- t'SourceRepo' depend on the type of repo. The tools and methods used to
 -- obtain and track the repo depend on the repo type.
 data KnownRepoType
   = Darcs

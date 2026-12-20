@@ -10,7 +10,7 @@ import Distribution.Types.LibraryName
 import Distribution.Types.PackageId
 import Distribution.Types.PackageName
 
--- | A 'GivenComponent' represents a library depended on and explicitly
+-- | A t'GivenComponent' represents a library depended on and explicitly
 -- specified by the user/client with @--dependency@
 --
 -- It enables Cabal to know which 'ComponentId' to associate with a library
@@ -27,7 +27,7 @@ data GivenComponent = GivenComponent
 instance Binary GivenComponent
 instance Structured GivenComponent
 
--- | A 'PromisedComponent' represents a promised library depended on and explicitly
+-- | A t'PromisedComponent' represents a promised library depended on and explicitly
 -- specified by the user/client with @--promised-dependency@
 --
 -- It enables Cabal to know which 'ComponentId' to associate with a library

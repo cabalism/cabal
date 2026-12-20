@@ -29,13 +29,13 @@ import Distribution.Pretty (prettyShow)
 -- conditionals, there is no @buildable: False@ property in it.
 -- This is a /static/ property that arises from the
 -- Cabal file and the package description flattening; once we have
--- a 'PackageDescription' buildability is known.
+-- a t'PackageDescription' buildability is known.
 --
 -- A component is __requested__ if a user specified, via a
 -- the flags and arguments passed to configure, that it should be
 -- built.  E.g., @--enable-tests@ or @--enable-benchmarks@ request
 -- all tests and benchmarks, if they are provided.  What is requested
--- can be read off directly from 'ComponentRequestedSpec'.  A requested
+-- can be read off directly from t'ComponentRequestedSpec'.  A requested
 -- component is not always buildable; e.g., a user may @--enable-tests@
 -- but one of the test suites may have @buildable: False@.
 --
@@ -50,7 +50,7 @@ import Distribution.Pretty (prettyShow)
 --
 -- Note that post-configuration, you will generally not see a
 -- non-buildable 'Component'.  This is because 'flattenPD' will drop
--- any such components from 'PackageDescription'.  See #3858 for
+-- any such components from t'PackageDescription'.  See #3858 for
 -- an example where this causes problems.
 
 -- | Describes what components are enabled by user-interaction.

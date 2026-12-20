@@ -681,7 +681,7 @@ extractRtsInfo lbi =
         }
     withGhcVersion = (++ ("-ghc" ++ prettyShow (compilerVersion (compiler lbi))))
 
--- | Determine whether the given 'BuildInfo' is intended to link against the
+-- | Determine whether the given t'BuildInfo' is intended to link against the
 -- threaded RTS. This is used to determine which RTS to link against when
 -- building a foreign library with a GHC without support for @-flink-rts@.
 hasThreaded :: BuildInfo -> Bool

@@ -68,7 +68,7 @@ newtype VersionIntervals = VersionIntervals [VersionInterval]
 unVersionIntervals :: VersionIntervals -> [VersionInterval]
 unVersionIntervals (VersionIntervals is) = is
 
--- | Directly construct a 'VersionIntervals' from a list of intervals.
+-- | Directly construct a t'VersionIntervals' from a list of intervals.
 mkVersionIntervals :: [VersionInterval] -> Maybe VersionIntervals
 mkVersionIntervals intervals
   | invariantVersionIntervals (VersionIntervals intervals) = Just . VersionIntervals $ intervals
@@ -134,7 +134,7 @@ lowerboundCmp (VersionInterval (LowerBound v vb) _) (VersionInterval (LowerBound
 -------------------------------------------------------------------------------
 
 -- | Post-processing takes a list of ordered version intervals,
--- but possibly overlapping, and creates 'VersionIntervals'.
+-- but possibly overlapping, and creates t'VersionIntervals'.
 postprocess :: [VersionInterval] -> VersionIntervals
 postprocess = checkInvariant . VersionIntervals . stage2and3
 
@@ -241,7 +241,7 @@ doesNotTouch (UpperBound u ub) (LowerBound l lb) =
 -- Invariants
 -------------------------------------------------------------------------------
 
--- | 'VersionIntervals' invariant:
+-- | t'VersionIntervals' invariant:
 --
 -- * all intervals are valid (lower bound is less then upper bound, i.e. non-empty)
 -- * intervals doesn't touch each other (distinct)
@@ -284,7 +284,7 @@ nonEmptyVI (VersionInterval (LowerBound l lb) (UpperBound u ub)) =
 toVersionIntervals :: VersionRange -> VersionIntervals
 toVersionIntervals = postprocess . stage1
 
--- | Convert a 'VersionIntervals' value back into a 'VersionRange' expression
+-- | Convert a t'VersionIntervals' value back into a 'VersionRange' expression
 -- representing the version intervals.
 fromVersionIntervals :: VersionIntervals -> VersionRange
 fromVersionIntervals (VersionIntervals []) = noVersion

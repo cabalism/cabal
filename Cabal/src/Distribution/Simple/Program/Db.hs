@@ -5,10 +5,10 @@
 -- Maintainer  :  cabal-devel@haskell.org
 -- Portability :  portable
 --
--- This provides a 'ProgramDb' type which holds configured and not-yet
+-- This provides a t'ProgramDb' type which holds configured and not-yet
 -- configured programs. It is the parameter to lots of actions elsewhere in
 -- Cabal that need to look up and run programs. If we had a Cabal monad,
--- the 'ProgramDb' would probably be a reader or state component of it.
+-- the t'ProgramDb' would probably be a reader or state component of it.
 --
 -- One nice thing about using it is that any program that is
 -- registered with Cabal will get some \"configure\" and \".cabal\"
@@ -99,7 +99,7 @@ import Distribution.Simple.Errors
 -- The idea is that we start from a collection of unconfigured programs and one
 -- by one we try to configure them at which point we move them into the
 -- configured collection. For unconfigured programs we record not just the
--- 'Program' but also any user-provided arguments and location for the program.
+-- t'Program' but also any user-provided arguments and location for the program.
 data ProgramDb = ProgramDb
   { unconfiguredProgs :: UnconfiguredProgs
   , progSearchPath :: ProgramSearchPath
@@ -134,12 +134,12 @@ updateConfiguredProgs update progdb =
 
 -- Read & Show instances are based on listToFM
 
--- | Note that this instance does not preserve the known 'Program's.
+-- | Note that this instance does not preserve the known t'Program's.
 -- See 'restoreProgramDb' for details.
 instance Show ProgramDb where
   show = show . Map.toAscList . configuredProgs
 
--- | Note that this instance does not preserve the known 'Program's.
+-- | Note that this instance does not preserve the known t'Program's.
 -- See 'restoreProgramDb' for details.
 instance Read ProgramDb where
   readsPrec p s =
@@ -147,7 +147,7 @@ instance Read ProgramDb where
     | (s', r) <- readsPrec p s
     ]
 
--- | Note that this instance does not preserve the known 'Program's.
+-- | Note that this instance does not preserve the known t'Program's.
 -- See 'restoreProgramDb' for details.
 instance Binary ProgramDb where
   put db = do
@@ -178,9 +178,9 @@ instance Structured ProgramDb where
       ]
 
 -- | The 'Read'\/'Show' and 'Binary' instances do not preserve all the
--- unconfigured 'Programs' because 'Program' is not in 'Read'\/'Show' because
--- it contains functions. So to fully restore a deserialised 'ProgramDb' use
--- this function to add back all the known 'Program's.
+-- unconfigured 'Programs' because t'Program' is not in 'Read'\/'Show' because
+-- it contains functions. So to fully restore a deserialised t'ProgramDb' use
+-- this function to add back all the known t'Program's.
 --
 -- * It does not add the default programs, but you probably want them, use
 --   'builtinPrograms' in addition to any extra you might need.
@@ -201,10 +201,10 @@ addKnownProgram prog =
 addKnownPrograms :: [Program] -> ProgramDb -> ProgramDb
 addKnownPrograms progs progdb = foldl' (flip addKnownProgram) progdb progs
 
--- | Drop all unconfigured programs from a 'ProgramDb', retaining only
+-- | Drop all unconfigured programs from a t'ProgramDb', retaining only
 -- configured programs, the search path, and environment overrides.
 --
--- This mirrors round-tripping via the @'Binary' 'ProgramDb'@ instance, which
+-- This mirrors round-tripping via the @'Binary' t'ProgramDb'@ instance, which
 -- drops unconfigured programs.
 clearUnconfiguredPrograms :: ProgramDb -> ProgramDb
 clearUnconfiguredPrograms progdb = progdb{unconfiguredProgs = Map.empty}
@@ -218,7 +218,7 @@ knownPrograms progdb =
   [ (p, p') | (p, _, _) <- Map.elems (unconfiguredProgs progdb), let p' = Map.lookup (programName p) (configuredProgs progdb)
   ]
 
--- | Get the current 'ProgramSearchPath' used by the 'ProgramDb'.
+-- | Get the current 'ProgramSearchPath' used by the t'ProgramDb'.
 -- This is the default list of locations where programs are looked for when
 -- configuring them. This can be overridden for specific programs (with
 -- 'userSpecifyPath'), and specific known programs can modify or ignore this
@@ -226,13 +226,13 @@ knownPrograms progdb =
 getProgramSearchPath :: ProgramDb -> ProgramSearchPath
 getProgramSearchPath = progSearchPath
 
--- | Change the current 'ProgramSearchPath' used by the 'ProgramDb'.
+-- | Change the current 'ProgramSearchPath' used by the t'ProgramDb'.
 -- This will affect programs that are configured from here on, so you
 -- should usually set it before configuring any programs.
 setProgramSearchPath :: ProgramSearchPath -> ProgramDb -> ProgramDb
 setProgramSearchPath searchpath db = db{progSearchPath = searchpath}
 
--- | Modify the current 'ProgramSearchPath' used by the 'ProgramDb'.
+-- | Modify the current 'ProgramSearchPath' used by the t'ProgramDb'.
 -- This will affect programs that are configured from here on, so you
 -- should usually modify it before configuring any programs.
 modifyProgramSearchPath
@@ -242,7 +242,7 @@ modifyProgramSearchPath
 modifyProgramSearchPath f db =
   setProgramSearchPath (f $ getProgramSearchPath db) db
 
--- | Modify the current 'ProgramSearchPath' used by the 'ProgramDb'
+-- | Modify the current 'ProgramSearchPath' used by the t'ProgramDb'
 -- by prepending the provided extra paths.
 --
 --  - Logs the added paths in info verbosity.
@@ -641,7 +641,7 @@ needProgram verbosity prog progdb = do
 -- ('Version' [1,0] [])@
 --
 -- It returns the configured program, its version number and a possibly updated
--- 'ProgramDb'. If the program could not be configured or the version is
+-- t'ProgramDb'. If the program could not be configured or the version is
 -- unsuitable, it returns an error value.
 lookupProgramVersion
   :: Verbosity

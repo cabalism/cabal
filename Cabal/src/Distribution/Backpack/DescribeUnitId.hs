@@ -46,7 +46,7 @@ setupMessage'
   -> Maybe [(ModuleName, a)]
   -- ^ Instantiation, if available.
   -- Polymorphic to take
-  -- 'OpenModule' or 'Module'
+  -- t'OpenModule' or t'Module'
   -> IO ()
 setupMessage' verbosity msg pkgid cname mb_insts = withFrozenCallStack $ do
   noticeDoc verbosity $

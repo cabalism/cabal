@@ -64,7 +64,7 @@ readNubList listToL = R.parens . R.prec 10 $ fmap listToL R.readPrec
 
 -- | Binary instance for 'NubList a' is the same as for '[a]'. For 'put', we
 -- just pull off constructor and put the list. For 'get', we get the list and
--- make a 'NubList' out of it using 'toNubList'.
+-- make a t'NubList' out of it using 'toNubList'.
 instance (Ord a, Binary a) => Binary (NubList a) where
   put (NubList l) = put l
   get = fmap toNubList get
@@ -74,9 +74,9 @@ instance Structured a => Structured (NubList a)
 instance NFData a => NFData (NubList a) where
   rnf (NubList xs) = rnf xs
 
--- | NubListR : A right-biased version of 'NubList'. That is @toNubListR
+-- | NubListR : A right-biased version of t'NubList'. That is @toNubListR
 -- ["-XNoFoo", "-XFoo", "-XNoFoo"]@ will result in @["-XFoo", "-XNoFoo"]@,
--- unlike the normal 'NubList', which is left-biased. Built on top of
+-- unlike the normal t'NubList', which is left-biased. Built on top of
 -- 'ordNubRight' and 'listUnionRight'.
 newtype NubListR a = NubListR {fromNubListR :: [a]}
   deriving (Eq)

@@ -23,7 +23,7 @@ import Distribution.Types.AnnotatedId
 --
 -- These components are promised to @configure@ but are not yet built.
 --
--- In other words this is 'PreExistingComponent' which doesn't yet exist.
+-- In other words this is t'PreExistingComponent' which doesn't yet exist.
 data ConfiguredPromisedComponent = ConfiguredPromisedComponent
   { pr_pkgname :: PackageName
   , pr_cid :: AnnotatedId ComponentId
@@ -32,7 +32,7 @@ data ConfiguredPromisedComponent = ConfiguredPromisedComponent
 instance Package ConfiguredPromisedComponent where
   packageId = packageId . pr_cid
 
--- | Stripped down version of 'LinkedComponent' for things
+-- | Stripped down version of t'LinkedComponent' for things
 -- we don't need to know how to build.
 data PreExistingComponent = PreExistingComponent
   { pc_pkgname :: PackageName
@@ -49,7 +49,7 @@ data PreExistingComponent = PreExistingComponent
   , pc_shape :: ModuleShape
   }
 
--- | Convert an 'InstalledPackageInfo' into a 'PreExistingComponent',
+-- | Convert an 'InstalledPackageInfo' into a t'PreExistingComponent',
 -- which was brought into scope under the 'PackageName' (important for
 -- a package qualified reference.)
 ipiToPreExistingComponent :: InstalledPackageInfo -> PreExistingComponent

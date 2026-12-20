@@ -265,7 +265,7 @@ hooksExeVerbosity = mkVerbosity defaultVerbosityHandles Verbosity.normal
 --------------------------------------------------------------------------------
 -- Main entry point
 
--- | Create a hooks executable @main@ given the package's 'SetupHooks'.
+-- | Create a hooks executable @main@ given the package's t'SetupHooks'.
 --
 -- The executable expects three command-line arguments:
 --

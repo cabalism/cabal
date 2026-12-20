@@ -8,7 +8,7 @@ import Prelude ()
 import Distribution.Package
 import Distribution.Types.ComponentName
 
--- | An 'AnnotatedId' is a 'ComponentId', 'UnitId', etc.
+-- | An t'AnnotatedId' is a 'ComponentId', 'UnitId', etc.
 -- which is annotated with some other useful information
 -- that is useful for printing to users, etc.
 --

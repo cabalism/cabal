@@ -8,7 +8,7 @@
 -- Maintainer  :  cabal-devel@haskell.org
 -- Portability :  portable
 --
--- A 'Verbosity' type with associated utilities.
+-- A t'Verbosity' type with associated utilities.
 --
 -- There are 4 standard verbosity levels from 'silent', 'normal',
 -- 'verbose' up to 'deafening'. This is used for deciding what logging
@@ -18,7 +18,7 @@
 -- used to control at a fine granularity the verbosity of specific
 -- settings (e.g., so that you can trace only particular things you
 -- are interested in.)  It's important to note that the instances
--- for 'Verbosity' assume that this does not exist.
+-- for t'Verbosity' assume that this does not exist.
 module Distribution.Verbosity
   ( -- * Rich verbosity
     Verbosity (..)

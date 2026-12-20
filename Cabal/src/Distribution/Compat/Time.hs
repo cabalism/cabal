@@ -35,7 +35,7 @@ windowsTick, secToUnixEpoch :: Word64
 windowsTick = 10000000
 secToUnixEpoch = 11644473600
 
--- | Convert 'POSIXTime' to 'ModTime'.
+-- | Convert 'POSIXTime' to t'ModTime'.
 posixTimeToModTime :: POSIXTime -> ModTime
 posixTimeToModTime p =
   ModTime $
@@ -49,6 +49,6 @@ getFileAge file = do
   t1 <- getCurrentTime
   return $ realToFrac (t1 `diffUTCTime` t0) / realToFrac posixDayLength
 
--- | Return the current time as 'ModTime'.
+-- | Return the current time as t'ModTime'.
 getCurTime :: IO ModTime
 getCurTime = posixTimeToModTime `fmap` getPOSIXTime

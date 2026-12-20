@@ -1,4 +1,4 @@
--- | Cabal-like file AST types: 'Field', 'Section' etc
+-- | Cabal-like file AST types: t'Field', 'Section' etc
 --
 -- These types are parameterized by an annotation.
 module Distribution.Fields.Field
@@ -75,7 +75,7 @@ fieldName (Section n _ _) = n
 fieldAnn :: Field ann -> ann
 fieldAnn = nameAnn . fieldName
 
--- | All transitive descendants of 'Field', including itself.
+-- | All transitive descendants of t'Field', including itself.
 --
 -- /Note:/ the resulting list is never empty.
 fieldUniverse :: Field ann -> [Field ann]
@@ -158,7 +158,7 @@ sectionArgsToString = unwords . map toStr
     toStr (SecArgStr _ bs) = showTokenStr (fromUTF8BS bs)
     toStr (SecArgOther _ bs) = fromUTF8BS bs
 
--- | Convert @['FieldLine']@ into String.
+-- | Convert @[t'FieldLine']@ into String.
 --
 -- /Note:/ this doesn't preserve indentation or empty lines,
 -- as the annotations (e.g. positions) are ignored.

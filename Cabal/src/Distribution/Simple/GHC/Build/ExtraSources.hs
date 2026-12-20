@@ -143,12 +143,12 @@ buildExtraSources
        -> SymbolicPath Pkg File
        -> GhcOptions
      )
-  -- ^ Function to determine the @'GhcOptions'@ for the
+  -- ^ Function to determine the @t'GhcOptions'@ for the
   -- invocation of GHC when compiling these extra sources
   -> (Component -> [SymbolicPath Pkg File])
   -- ^ View the extra sources of a component, typically from
   -- the build info (e.g. @'asmSources'@, @'cSources'@).
-  -- @'Executable'@ components might additionally add the
+  -- @t'Executable'@ components might additionally add the
   -- program entry point (@main-is@ file) to the extra sources,
   -- if it should be compiled as the rest of them.
   -> ConfiguredProgram

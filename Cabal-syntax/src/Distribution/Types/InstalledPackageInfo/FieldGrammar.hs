@@ -236,7 +236,7 @@ instance Pretty SpecLicenseLenient where
 
 -- | This type is used to mangle fields as
 -- in serialised textual representation
--- to the actual 'InstalledPackageInfo' fields.
+-- to the actual t'InstalledPackageInfo' fields.
 data Basic = Basic
   { _basicName :: MungedPackageName
   , _basicVersion :: Version

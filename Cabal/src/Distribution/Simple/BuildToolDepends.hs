@@ -14,7 +14,7 @@ import Distribution.Package
 import Distribution.PackageDescription
 
 -- | Same as 'desugarBuildTool', but requires atomic information (package
--- name, executable names) instead of a whole 'PackageDescription'.
+-- name, executable names) instead of a whole t'PackageDescription'.
 desugarBuildToolSimple
   :: PackageName
   -> [UnqualComponentName]

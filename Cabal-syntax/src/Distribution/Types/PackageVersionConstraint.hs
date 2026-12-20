@@ -21,7 +21,7 @@ import qualified Distribution.Compat.CharParsing as P
 -- 'Dependency' since it does not specify the need for a component, not even
 -- the main library.
 -- There are a few places in the codebase where 'Dependency' was used where
--- 'PackageVersionConstraint' is not used instead (#5570).
+-- t'PackageVersionConstraint' is not used instead (#5570).
 data PackageVersionConstraint = PackageVersionConstraint PackageName VersionRange
   deriving (Generic, Read, Show, Eq, Data)
 

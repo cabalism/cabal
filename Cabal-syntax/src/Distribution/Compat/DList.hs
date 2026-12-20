@@ -29,7 +29,7 @@ newtype DList a = DList ([a] -> [a])
 runDList :: DList a -> [a]
 runDList (DList run) = run []
 
--- | Make 'DList' containing single element.
+-- | Make t'DList' containing single element.
 singleton :: a -> DList a
 singleton a = DList (a :)
 

@@ -23,18 +23,18 @@ import qualified Text.PrettyPrint as Disp
 newtype PkgconfigName = PkgconfigName Text
   deriving (Generic, Read, Show, Eq, Ord, Data)
 
--- | Convert 'PkgconfigName' to 'String'
+-- | Convert t'PkgconfigName' to 'String'
 --
 -- @since 2.0.0.2
 unPkgconfigName :: PkgconfigName -> String
 unPkgconfigName (PkgconfigName s) = Text.unpack s
 
--- | Construct a 'PkgconfigName' from a 'String'
+-- | Construct a t'PkgconfigName' from a 'String'
 --
 -- 'mkPkgconfigName' is the inverse to 'unPkgconfigName'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'PkgconfigName' is valid
+-- t'PkgconfigName' is valid
 --
 -- @since 2.0.0.2
 mkPkgconfigName :: String -> PkgconfigName

@@ -40,7 +40,7 @@ instance Applicative LogProgress where
 instance Monad LogProgress where
   LogProgress m >>= f = LogProgress $ \r -> m r >>= \x -> unLogProgress (f x) r
 
--- | Run 'LogProgress', outputting traces according to 'Verbosity',
+-- | Run t'LogProgress', outputting traces according to t'Verbosity',
 -- 'die' if there is an error.
 runLogProgress :: Verbosity -> LogProgress a -> IO a
 runLogProgress verbosity (LogProgress m) =
@@ -68,7 +68,7 @@ runLogProgress verbosity (LogProgress m) =
     fail_fn doc = do
       dieNoWrap verbosity (render doc)
 
--- | Output a warning trace message in 'LogProgress'.
+-- | Output a warning trace message in t'LogProgress'.
 warnProgress :: Doc -> LogProgress ()
 warnProgress s = LogProgress $ \env ->
   when (verbosityLevel (le_verbosity env) >= Normal) $
@@ -76,7 +76,7 @@ warnProgress s = LogProgress $ \env ->
       WarnMsg $
         hang (text "Warning:") 4 (formatMsg (le_context env) s)
 
--- | Output an informational trace message in 'LogProgress'.
+-- | Output an informational trace message in t'LogProgress'.
 infoProgress :: Doc -> LogProgress ()
 infoProgress s = LogProgress $ \env ->
   when (verbosityLevel (le_verbosity env) >= Verbose) $

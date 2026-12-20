@@ -169,11 +169,11 @@ invariant (VersionIntervals intervals) =
       [] -> []
       (_ : tl) -> zip intervals tl
 
--- | The partial identity function, erroring out on illformed 'VersionIntervals'.
+-- | The partial identity function, erroring out on illformed t'VersionIntervals'.
 checkInvariant :: VersionIntervals -> VersionIntervals
 checkInvariant is = assert (invariant is) is
 
--- | Directly construct a 'VersionIntervals' from a list of intervals.
+-- | Directly construct a t'VersionIntervals' from a list of intervals.
 mkVersionIntervals :: [VersionInterval] -> VersionIntervals
 mkVersionIntervals intervals
   | invariant (VersionIntervals intervals) = VersionIntervals intervals
@@ -274,7 +274,7 @@ toVersionIntervals = cataVersionRange alg
 
     chkIvl interval = checkInvariant (VersionIntervals [interval])
 
--- | Convert a 'VersionIntervals' value back into a 'VersionRange' expression
+-- | Convert a t'VersionIntervals' value back into a 'VersionRange' expression
 -- representing the version intervals.
 fromVersionIntervals :: VersionIntervals -> VersionRange
 fromVersionIntervals (VersionIntervals []) = noVersion

@@ -251,7 +251,7 @@ checkSemaphoreSupport verbosity comp flags = do
   unless (jsemSupported comp || isNothing (flagToMaybe (buildUseSemaphore flags))) $
     dieWithException verbosity CheckSemaphoreSupport
 
--- | Write available build information for 'LocalBuildInfo' to disk.
+-- | Write available build information for t'LocalBuildInfo' to disk.
 --
 -- Dumps detailed build information 'build-info.json' to the given directory.
 -- Build information contains basics such as compiler details, but also
@@ -766,7 +766,7 @@ replComponent
 -- Shared code for buildComponent and replComponent
 --
 
--- | Translate a exe-style 'TestSuite' component into an exe for building
+-- | Translate a exe-style t'TestSuite' component into an exe for building
 testSuiteExeV10AsExe :: TestSuite -> Executable
 testSuiteExeV10AsExe test@TestSuite{testInterface = TestSuiteExeV10 _ mainFile} =
   Executable
@@ -777,7 +777,7 @@ testSuiteExeV10AsExe test@TestSuite{testInterface = TestSuiteExeV10 _ mainFile} 
     }
 testSuiteExeV10AsExe TestSuite{} = error "testSuiteExeV10AsExe: wrong kind"
 
--- | Translate a exe-style 'Benchmark' component into an exe for building
+-- | Translate a exe-style t'Benchmark' component into an exe for building
 benchmarkExeV10asExe :: Benchmark -> Executable
 benchmarkExeV10asExe bm@Benchmark{benchmarkInterface = BenchmarkExeV10 _ mainFile} =
   Executable
@@ -788,7 +788,7 @@ benchmarkExeV10asExe bm@Benchmark{benchmarkInterface = BenchmarkExeV10 _ mainFil
     }
 benchmarkExeV10asExe Benchmark{} = error "benchmarkExeV10asExe: wrong kind"
 
--- | Translate a lib-style 'TestSuite' component into a lib + exe for building
+-- | Translate a lib-style t'TestSuite' component into a lib + exe for building
 testSuiteLibV09AsLibAndExe
   :: PackageDescription
   -> TestSuite
@@ -919,11 +919,11 @@ createInternalPackageDB verbosity lbi distPref = do
     dbPath = interpretSymbolicPathLBI lbi dbRelPath
 
 -- | Update the program database to include any build-tool-depends specified
--- in the given 'BuildInfo' on build tools internal to the current package.
+-- in the given t'BuildInfo' on build tools internal to the current package.
 --
 -- This function:
 --
---  - adds these internal build tools to the 'ProgramDb', including
+--  - adds these internal build tools to the t'ProgramDb', including
 --    paths to their respective data directories,
 --  - adds their paths to the current 'progSearchPath', and adds the data
 --    directory environment variable for the current package to the current

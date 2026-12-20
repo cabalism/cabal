@@ -15,7 +15,7 @@ import qualified Data.Text as Text
 import qualified Distribution.Compat.CharParsing as P
 import Text.PrettyPrint (text)
 
--- | A 'ComponentId' uniquely identifies the transitive source
+-- | A t'ComponentId' uniquely identifies the transitive source
 -- code closure of a component (i.e. libraries, executables).
 --
 -- For non-Backpack components, this corresponds one to one with
@@ -31,18 +31,18 @@ import Text.PrettyPrint (text)
 newtype ComponentId = ComponentId Text
   deriving (Generic, Read, Show, Eq, Ord, Data)
 
--- | Construct a 'ComponentId' from a 'String'
+-- | Construct a t'ComponentId' from a 'String'
 --
 -- 'mkComponentId' is the inverse to 'unComponentId'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'ComponentId' is valid
+-- t'ComponentId' is valid
 --
 -- @since 2.0.0.2
 mkComponentId :: String -> ComponentId
 mkComponentId = ComponentId . Text.pack
 
--- | Convert 'ComponentId' to 'String'
+-- | Convert t'ComponentId' to 'String'
 --
 -- @since 2.0.0.2
 unComponentId :: ComponentId -> String

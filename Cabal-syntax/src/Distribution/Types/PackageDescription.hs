@@ -9,15 +9,15 @@
 -- Portability :  portable
 --
 -- This defines the data structure for the @.cabal@ file format. There are
--- several parts to this structure. It has top level info and then 'Library',
--- 'Executable', 'TestSuite', and 'Benchmark' sections each of which have
--- associated 'BuildInfo' data that's used to build the library, exe, test, or
--- benchmark.  To further complicate things there is both a 'PackageDescription'
--- and a 'GenericPackageDescription'. This distinction relates to cabal
+-- several parts to this structure. It has top level info and then t'Library',
+-- t'Executable', t'TestSuite', and t'Benchmark' sections each of which have
+-- associated t'BuildInfo' data that's used to build the library, exe, test, or
+-- benchmark.  To further complicate things there is both a t'PackageDescription'
+-- and a t'GenericPackageDescription'. This distinction relates to cabal
 -- configurations. When we initially read a @.cabal@ file we get a
--- 'GenericPackageDescription' which has all the conditional sections.
+-- t'GenericPackageDescription' which has all the conditional sections.
 -- Before actually building a package we have to decide
--- on each conditional. Once we've done that we get a 'PackageDescription'.
+-- on each conditional. Once we've done that we get a t'PackageDescription'.
 -- It was done this way initially to avoid breaking too much stuff when the
 -- feature was introduced. It could probably do with being rationalised at some
 -- point to make it simpler.
@@ -267,7 +267,7 @@ withLib pkg_descr f =
 hasExes :: PackageDescription -> Bool
 hasExes p = any (buildable . buildInfo) (executables p)
 
--- | Perform the action on each buildable 'Executable' in the package
+-- | Perform the action on each buildable t'Executable' in the package
 -- description.  You probably want 'withExeLBI' if you have a
 -- 'LocalBuildInfo', see the note in
 -- "Distribution.Types.ComponentRequestedSpec#buildable_vs_enabled_components"
@@ -283,7 +283,7 @@ withExe pkg_descr f =
 hasTests :: PackageDescription -> Bool
 hasTests = any (buildable . testBuildInfo) . testSuites
 
--- | Perform an action on each buildable 'TestSuite' in a package.
+-- | Perform an action on each buildable t'TestSuite' in a package.
 -- You probably want 'withTestLBI' if you have a 'LocalBuildInfo', see the note in
 -- "Distribution.Types.ComponentRequestedSpec#buildable_vs_enabled_components"
 -- for more information.
@@ -298,7 +298,7 @@ withTest pkg_descr f =
 hasBenchmarks :: PackageDescription -> Bool
 hasBenchmarks = any (buildable . benchmarkBuildInfo) . benchmarks
 
--- | Perform an action on each buildable 'Benchmark' in a package.
+-- | Perform an action on each buildable t'Benchmark' in a package.
 -- You probably want 'withBenchLBI' if you have a 'LocalBuildInfo', see the note in
 -- "Distribution.Types.ComponentRequestedSpec#buildable_vs_enabled_components"
 -- for more information.
@@ -313,7 +313,7 @@ withBenchmark pkg_descr f =
 hasForeignLibs :: PackageDescription -> Bool
 hasForeignLibs p = any (buildable . foreignLibBuildInfo) (foreignLibs p)
 
--- | Perform the action on each buildable 'ForeignLib' in the package
+-- | Perform the action on each buildable t'ForeignLib' in the package
 -- description.
 withForeignLib :: PackageDescription -> (ForeignLib -> IO ()) -> IO ()
 withForeignLib pkg_descr f =
@@ -326,7 +326,7 @@ withForeignLib pkg_descr f =
 -- ---------------------------------------------------------------------------
 -- The BuildInfo type
 
--- | All 'BuildInfo' in the 'PackageDescription':
+-- | All t'BuildInfo' in the t'PackageDescription':
 -- libraries, executables, test-suites and benchmarks.
 --
 -- Useful for implementing package checks.
@@ -343,7 +343,7 @@ allBuildInfo pkg_descr =
     ++ [ bi | tst <- benchmarks pkg_descr, let bi = benchmarkBuildInfo tst
        ]
 
--- | Return all of the 'BuildInfo's of enabled components, i.e., all of
+-- | Return all of the t'BuildInfo's of enabled components, i.e., all of
 -- the ones that would be built if you run @./Setup build@.
 enabledBuildInfos :: PackageDescription -> ComponentRequestedSpec -> [BuildInfo]
 enabledBuildInfos pkg enabled =

@@ -24,7 +24,7 @@ import Language.Haskell.Extension (Extension, Language)
 
 import qualified Distribution.Types.BuildInfo as T
 
--- | Classy lenses for 'BuildInfo'.
+-- | Classy lenses for t'BuildInfo'.
 class HasBuildInfo a where
   buildInfo :: Lens' a BuildInfo
 

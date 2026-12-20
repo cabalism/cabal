@@ -42,7 +42,7 @@ data PackageLog = PackageLog
   }
   deriving (Read, Show, Eq)
 
--- | A 'PackageLog' with package and platform information specified.
+-- | A t'PackageLog' with package and platform information specified.
 localPackageLog :: PD.PackageDescription -> LBI.LocalBuildInfo -> PackageLog
 localPackageLog pkg_descr lbi =
   PackageLog
@@ -85,21 +85,21 @@ countTestResults = go (0, 0, 0)
         Error _ -> (p, f, e + 1)
     go (p, f, e) (GroupLogs _ ts) = foldl go (p, f, e) ts
 
--- | From a 'TestSuiteLog', determine if the test suite passed.
+-- | From a t'TestSuiteLog', determine if the test suite passed.
 suitePassed :: TestLogs -> Bool
 suitePassed l =
   case countTestResults l of
     (_, 0, 0) -> True
     _ -> False
 
--- | From a 'TestSuiteLog', determine if the test suite failed.
+-- | From a t'TestSuiteLog', determine if the test suite failed.
 suiteFailed :: TestLogs -> Bool
 suiteFailed l =
   case countTestResults l of
     (_, 0, _) -> False
     _ -> True
 
--- | From a 'TestSuiteLog', determine if the test suite encountered errors.
+-- | From a t'TestSuiteLog', determine if the test suite encountered errors.
 suiteError :: TestLogs -> Bool
 suiteError l =
   case countTestResults l of

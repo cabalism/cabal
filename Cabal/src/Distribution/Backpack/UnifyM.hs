@@ -110,7 +110,7 @@ type ErrCtx s = MsgDoc
 -- | The unification environment.
 data UnifEnv s = UnifEnv
   { unify_uniq :: UnifRef s UnitIdUnique
-  -- ^ A supply of unique integers to label 'UnitIdU'
+  -- ^ A supply of unique integers to label t'UnitIdU'
   -- cells.  This is used to determine loops in unit
   -- identifiers (which can happen with mutual recursion.)
   , unify_reqs :: UnifRef s (Map ModuleName (ModuleU s))
@@ -155,7 +155,7 @@ instance Monad (UnifyM s) where
       Nothing -> return Nothing
       Just x' -> unUnifyM (f x') r
 
--- | Lift a computation from 'ST' monad to 'UnifyM' monad.
+-- | Lift a computation from 'ST' monad to t'UnifyM' monad.
 -- Internal use only.
 liftST :: ST s a -> UnifyM s a
 liftST m = UnifyM $ \_ -> fmap Just m
@@ -247,27 +247,27 @@ addErrContextM ctx m =
 -- through union-find.  'ModuleU' handles hole variables;
 -- 'UnitIdU' handles mu-binders.
 
--- | Contents of a mutable 'ModuleU' reference.
+-- | Contents of a mutable t'ModuleU' reference.
 data ModuleU' s
   = ModuleU (UnitIdU s) ModuleName
   | ModuleVarU ModuleName
 
--- | Contents of a mutable 'UnitIdU' reference.
+-- | Contents of a mutable t'UnitIdU' reference.
 data UnitIdU' s
   = UnitIdU UnitIdUnique ComponentId (Map ModuleName (ModuleU s))
   | UnitIdThunkU DefUnitId
 
--- | A mutable version of 'Module' which can be imperatively unified.
+-- | A mutable version of t'Module' which can be imperatively unified.
 type ModuleU s = UnionFind.Point s (ModuleU' s)
 
 -- | A mutable version of 'UnitId' which can be imperatively unified.
 type UnitIdU s = UnionFind.Point s (UnitIdU' s)
 
--- | An integer for uniquely labeling 'UnitIdU' nodes.  We need
--- these labels in order to efficiently serialize 'UnitIdU's into
+-- | An integer for uniquely labeling t'UnitIdU' nodes.  We need
+-- these labels in order to efficiently serialize t'UnitIdU's into
 -- 'UnitId's (we use the label to check if any parent is the
 -- node in question, and if so insert a deBruijn index instead.)
--- These labels must be unique across all 'UnitId's/'Module's which
+-- These labels must be unique across all 'UnitId's/t'Module's which
 -- participate in unification!
 type UnitIdUnique = Int
 
@@ -299,7 +299,7 @@ emptyMuEnv :: MuEnv s
 emptyMuEnv = (IntMap.empty, -1)
 
 -- The workhorse functions.  These share an environment:
---   * @UnifRef s UnitIdUnique@ - the unique label supply for 'UnitIdU' nodes
+--   * @UnifRef s UnitIdUnique@ - the unique label supply for t'UnitIdU' nodes
 --   * @UnifRef s (Map ModuleName moduleU)@ - the (lazily initialized)
 --     environment containing the implicitly universally quantified
 --     @hole:A@ binders.
@@ -433,7 +433,7 @@ convertModuleU = convertModuleU' emptyMooEnv
 emptyModuleScopeU :: ModuleScopeU s
 emptyModuleScopeU = (Map.empty, Map.empty)
 
--- | The mutable counterpart of 'ModuleScope'.
+-- | The mutable counterpart of t'ModuleScope'.
 type ModuleScopeU s = (ModuleProvidesU s, ModuleRequiresU s)
 
 -- | The mutable counterpart of 'ModuleProvides'
@@ -456,7 +456,7 @@ ci_msg ci
         -- Shouldn't happen
         cn -> pretty pn <+> parens (pretty cn)
 
--- | Convert a 'ModuleShape' into a 'ModuleScopeU', so we can do
+-- | Convert a t'ModuleShape' into a 'ModuleScopeU', so we can do
 -- unification on it.
 convertInclude
   :: ComponentInclude (OpenUnitId, ModuleShape) IncludeRenaming
@@ -646,7 +646,7 @@ convertInclude
           )
       )
 
--- | Convert a 'ModuleScopeU' to a 'ModuleScope'.
+-- | Convert a 'ModuleScopeU' to a t'ModuleScope'.
 convertModuleScopeU :: ModuleScopeU s -> UnifyM s ModuleScope
 convertModuleScopeU (provs_u, reqs_u) = do
   provs <- convertModuleProvidesU provs_u

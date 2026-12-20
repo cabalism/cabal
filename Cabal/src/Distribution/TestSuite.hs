@@ -37,7 +37,7 @@ data TestInstance = TestInstance
   , setOption :: String -> String -> Either String TestInstance
   -- ^ Try to set the named option to the given value. Returns an error
   -- message if the option is not supported or the value could not be
-  -- correctly parsed; otherwise, a 'TestInstance' with the option set to
+  -- correctly parsed; otherwise, a t'TestInstance' with the option set to
   -- the given value is returned.
   }
 

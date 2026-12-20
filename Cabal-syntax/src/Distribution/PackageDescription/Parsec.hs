@@ -72,7 +72,7 @@ import qualified Text.Parsec as P
 
 ------------------------------------------------------------------------------
 
--- | Parses the given file into a 'GenericPackageDescription'.
+-- | Parses the given file into a t'GenericPackageDescription'.
 --
 -- In Cabal 1.2 the syntax for package descriptions was changed to a format
 -- with sections and possibly indented property descriptions.
@@ -572,7 +572,7 @@ with new AST, this all need to be rewritten.
 --
 -- In Cabal 2.2 we support simple common stanzas:
 --
--- * Commons stanzas define 'BuildInfo'
+-- * Commons stanzas define t'BuildInfo'
 --
 -- * import "fields" can only occur at top of other stanzas (think: imports)
 --
@@ -583,7 +583,7 @@ with new AST, this all need to be rewritten.
 -- * More specific common stanzas (executable, test-suite).
 --
 --
--- The approach uses the fact that 'BuildInfo' is a 'Monoid':
+-- The approach uses the fact that t'BuildInfo' is a 'Monoid':
 --
 -- @
 -- mergeCommonStanza' :: HasBuildInfo comp => BuildInfo -> comp -> comp
@@ -598,7 +598,7 @@ with new AST, this all need to be rewritten.
 -- * Common stanzas are parsed exactly once, even if not-used. Thus we report errors in them.
 type CondTreeBuildInfo = CondTree ConfVar BuildInfo
 
--- | Create @a@ from 'BuildInfo'.
+-- | Create @a@ from t'BuildInfo'.
 -- This class is used to implement common stanza parsing.
 --
 -- Law: @view buildInfo . fromBuildInfo = id@

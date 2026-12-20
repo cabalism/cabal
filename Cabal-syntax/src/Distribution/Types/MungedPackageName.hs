@@ -17,7 +17,7 @@ import qualified Distribution.Compat.CharParsing as P
 import qualified Text.PrettyPrint as Disp
 
 -- | A combination of a package and component name used in various legacy
--- interfaces, chiefly bundled with a version as 'MungedPackageId'. It's generally
+-- interfaces, chiefly bundled with a version as t'MungedPackageId'. It's generally
 -- better to use a 'UnitId' to opaquely refer to some compilation/packing unit,
 -- but that doesn't always work, e.g. where a "name" is needed, in which case
 -- this can be used as a fallback.

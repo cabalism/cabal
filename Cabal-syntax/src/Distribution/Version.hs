@@ -90,7 +90,7 @@ module Distribution.Version
     -- | The 'VersionIntervals' type and the accompanying functions are exposed
     -- primarily for completeness and testing purposes. In practice
     -- 'asVersionIntervals' is the main function to use to
-    -- view a 'VersionRange' as a bunch of 'VersionInterval's.
+    -- view a 'VersionRange' as a bunch of t'VersionInterval's.
   , VersionIntervals
   , toVersionIntervals
   , fromVersionIntervals

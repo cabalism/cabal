@@ -15,13 +15,13 @@ import Distribution.Version (Version, nullVersion)
 
 import qualified Text.PrettyPrint as Disp
 
--- | A simple pair of a 'MungedPackageName' and 'Version'. 'MungedPackageName' is to
--- 'MungedPackageId' as 'PackageName' is to 'PackageId'. See 'MungedPackageName' for more
+-- | A simple pair of a t'MungedPackageName' and 'Version'. t'MungedPackageName' is to
+-- t'MungedPackageId' as 'PackageName' is to 'PackageId'. See t'MungedPackageName' for more
 -- info.
 data MungedPackageId = MungedPackageId
   { mungedName :: MungedPackageName
   -- ^ The combined package and component name. see documentation for
-  -- 'MungedPackageName'.
+  -- t'MungedPackageName'.
   , mungedVersion :: Version
   -- ^ The version of this package / component, eg 1.2
   }

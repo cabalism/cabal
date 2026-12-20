@@ -67,8 +67,8 @@ import qualified Data.Text.Encoding.Error as T
 -- $setup
 -- >>> import Data.Either (isLeft)
 
--- | The 'LexState'' (with a prime) is an instance of parsec's 'Stream'
--- wrapped around lexer's 'LexState' (without a prime)
+-- | The t'LexState'' (with a prime) is an instance of parsec's 'Stream'
+-- wrapped around lexer's t'LexState' (without a prime)
 data LexState' = LexState' !LexState (LToken, LexState')
 
 mkLexState' :: LexState -> LexState'
@@ -292,7 +292,7 @@ prependCommentsFields cs fs = case fs of
   [] -> Nothing
   (f : fs') -> Just $ prependCommentsField cs f : fs'
 
--- | We attach the comments to the name (leftmost child) of 'Field', this hence cannot fail.
+-- | We attach the comments to the name (leftmost child) of t'Field', this hence cannot fail.
 prependCommentsField :: [Comment ann] -> Field (WithComments ann) -> Field (WithComments ann)
 prependCommentsField [] f = f
 prependCommentsField cs f = case f of
@@ -520,10 +520,10 @@ fieldInlineOrBraces name =
             return (Field (noComments name) (map noComments ls))
         )
 
--- | Parse cabal style 'B8.ByteString' into list of 'Field's, i.e. the cabal AST.
+-- | Parse cabal style 'B8.ByteString' into list of t'Field's, i.e. the cabal AST.
 --
 -- 'readFields' assumes that input 'B8.ByteString' is valid UTF8, specifically it doesn't validate that file is valid UTF8.
--- Therefore bytestrings inside returned 'Field' will be invalid as UTF8 if the input were.
+-- Therefore bytestrings inside returned t'Field' will be invalid as UTF8 if the input were.
 --
 -- >>> readFields "foo: \223"
 -- Right [Field (Name (Position 1 1) "foo") [FieldLine (Position 1 6) "\223"]]

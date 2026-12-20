@@ -101,17 +101,17 @@ instance Parsec LibVersionInfo where
       return (r, a)
     return $ mkLibVersionInfo (c, r, a)
 
--- | Construct 'LibVersionInfo' from @(current, revision, age)@
+-- | Construct t'LibVersionInfo' from @(current, revision, age)@
 -- numbers.
 --
 -- For instance, @mkLibVersionInfo (3,0,0)@ constructs a
--- 'LibVersionInfo' representing the version-info @3:0:0@.
+-- t'LibVersionInfo' representing the version-info @3:0:0@.
 --
 -- All version components must be non-negative.
 mkLibVersionInfo :: (Int, Int, Int) -> LibVersionInfo
 mkLibVersionInfo (c, r, a) = LibVersionInfo c r a
 
--- | From a given 'LibVersionInfo', extract the @(current, revision,
+-- | From a given t'LibVersionInfo', extract the @(current, revision,
 -- age)@ numbers.
 libVersionInfoCRA :: LibVersionInfo -> (Int, Int, Int)
 libVersionInfoCRA (LibVersionInfo c r a) = (c, r, a)

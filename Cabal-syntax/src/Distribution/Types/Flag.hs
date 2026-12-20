@@ -69,7 +69,7 @@ emptyFlag name =
     , flagManual = False
     }
 
--- | A 'FlagName' is the name of a user-defined configuration flag
+-- | A t'FlagName' is the name of a user-defined configuration flag
 --
 -- Use 'mkFlagName' and 'unFlagName' to convert from/to a 'String'.
 --
@@ -79,12 +79,12 @@ emptyFlag name =
 newtype FlagName = FlagName Text
   deriving (Eq, Generic, Ord, Show, Read, Data, NFData)
 
--- | Construct a 'FlagName' from a 'String'
+-- | Construct a t'FlagName' from a 'String'
 --
 -- 'mkFlagName' is the inverse to 'unFlagName'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'FlagName' is valid
+-- t'FlagName' is valid
 --
 -- @since 2.0.0.2
 mkFlagName :: String -> FlagName
@@ -96,7 +96,7 @@ mkFlagName = FlagName . Text.pack
 instance IsString FlagName where
   fromString = mkFlagName
 
--- | Convert 'FlagName' to 'String'
+-- | Convert t'FlagName' to 'String'
 --
 -- @since 2.0.0.2
 unFlagName :: FlagName -> String
@@ -117,7 +117,7 @@ instance Parsec FlagName where
       lead = P.satisfy (\c -> isAlphaNum c || c == '_')
       rest = P.munch (\c -> isAlphaNum c || c == '_' || c == '-')
 
--- | A 'FlagAssignment' is a total or partial mapping of 'FlagName's to
+-- | A t'FlagAssignment' is a total or partial mapping of t'FlagName's to
 -- 'Bool' flag values. It represents the flags chosen by the user or
 -- discovered during configuration. For example @--flags=foo --flags=-bar@
 -- becomes @[("foo", True), ("bar", False)]@
@@ -136,7 +136,7 @@ instance Ord FlagAssignment where
   compare (FlagAssignment m1) (FlagAssignment m2) =
     fmap snd m1 `compare` fmap snd m2
 
--- | Combines pairs of values contained in the 'FlagAssignment' Map.
+-- | Combines pairs of values contained in the t'FlagAssignment' Map.
 --
 -- The last flag specified takes precedence, and we record the number
 -- of times we have seen the flag.
@@ -156,7 +156,7 @@ instance Semigroup FlagAssignment where
 instance Monoid FlagAssignment where
   mempty = FlagAssignment Map.empty
 
--- | Construct a 'FlagAssignment' from a list of flag/value pairs.
+-- | Construct a t'FlagAssignment' from a list of flag/value pairs.
 --
 -- If duplicate flags occur in the input list, the later entries
 -- in the list will take precedence.
@@ -168,7 +168,7 @@ mkFlagAssignment =
     . Map.fromListWith (flip combineFlagValues)
     . fmap (fmap (1,))
 
--- | Deconstruct a 'FlagAssignment' into a list of flag/value pairs.
+-- | Deconstruct a t'FlagAssignment' into a list of flag/value pairs.
 --
 -- @ 'null' ('findDuplicateFlagAssignments' fa) ==> ('mkFlagAssignment' . 'unFlagAssignment') fa == fa @
 --
@@ -176,7 +176,7 @@ mkFlagAssignment =
 unFlagAssignment :: FlagAssignment -> [(FlagName, Bool)]
 unFlagAssignment = fmap (fmap snd) . Map.toList . getFlagAssignment
 
--- | Test whether 'FlagAssignment' is empty.
+-- | Test whether t'FlagAssignment' is empty.
 --
 -- @since 2.2.0
 nullFlagAssignment :: FlagAssignment -> Bool
@@ -184,7 +184,7 @@ nullFlagAssignment = Map.null . getFlagAssignment
 
 -- | Lookup the value for a flag
 --
--- Returns 'Nothing' if the flag isn't contained in the 'FlagAssignment'.
+-- Returns 'Nothing' if the flag isn't contained in the t'FlagAssignment'.
 --
 -- @since 2.2.0
 lookupFlagAssignment :: FlagName -> FlagAssignment -> Maybe Bool
@@ -192,7 +192,7 @@ lookupFlagAssignment fn = fmap snd . Map.lookup fn . getFlagAssignment
 
 -- | Insert or update the boolean value of a flag.
 --
--- If the flag is already present in the 'FlagAssignment', the
+-- If the flag is already present in the t'FlagAssignment', the
 -- value will be updated and the fact that multiple values have
 -- been provided for that flag will be recorded so that a
 -- warning can be generated later on.
@@ -207,8 +207,8 @@ insertFlagAssignment flag val =
     . Map.insertWith (flip combineFlagValues) flag (1, val)
     . getFlagAssignment
 
--- | Remove all flag-assignments from the first 'FlagAssignment' that
--- are contained in the second 'FlagAssignment'
+-- | Remove all flag-assignments from the first t'FlagAssignment' that
+-- are contained in the second t'FlagAssignment'
 --
 -- NB/TODO: This currently only removes flag assignments which also
 -- match the value assignment! We should review the code which uses
@@ -221,7 +221,7 @@ diffFlagAssignment fa1 fa2 =
   FlagAssignment
     (Map.difference (getFlagAssignment fa1) (getFlagAssignment fa2))
 
--- | Find the 'FlagName's that have been listed more than once.
+-- | Find the t'FlagName's that have been listed more than once.
 --
 -- @since 2.2.0
 findDuplicateFlagAssignments :: FlagAssignment -> [FlagName]

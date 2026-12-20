@@ -23,9 +23,9 @@ libraries/Cabal/Distribution/Simple.hs:78:0:
 -- basic commands like configure, build, install, register, etc.
 --
 -- This module exports the main functions that Setup.hs scripts use. It
--- re-exports the 'UserHooks' type, the standard entry points like
+-- re-exports the t'UserHooks' type, the standard entry points like
 -- 'defaultMain' and 'defaultMainWithHooks' and the predefined sets of
--- 'UserHooks' that custom @Setup.hs@ scripts can extend to add their own
+-- t'UserHooks' that custom @Setup.hs@ scripts can extend to add their own
 -- behaviour.
 --
 -- This module isn't called \"Simple\" because it's simple.  Far from
@@ -955,7 +955,7 @@ simpleUserHooksWithHandles verbHandles =
           mkVerbosity verbHandles $
             fromFlag (setupVerbosity $ configCommonFlags flags)
 
--- | Basic autoconf 'UserHooks':
+-- | Basic autoconf t'UserHooks':
 --
 -- * 'postConf' runs @.\/configure@, if present.
 --

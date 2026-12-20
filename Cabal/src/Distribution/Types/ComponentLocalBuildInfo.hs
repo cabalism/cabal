@@ -44,12 +44,12 @@ data ComponentLocalBuildInfo
       -- ^ How the component was instantiated
       , componentPackageDeps :: [(UnitId, MungedPackageId)]
       -- ^ Resolved internal and external package dependencies for this component.
-      -- The 'BuildInfo' specifies a set of build dependencies that must be
+      -- The t'BuildInfo' specifies a set of build dependencies that must be
       -- satisfied in terms of version ranges. This field fixes those dependencies
       -- to the specific versions available on this machine for this compiler.
       , componentIncludes :: [(OpenUnitId, ModuleRenaming)]
       -- ^ The set of packages that are brought into scope during
-      -- compilation, including a 'ModuleRenaming' which may used
+      -- compilation, including a t'ModuleRenaming' which may used
       -- to hide or rename modules.  This is what gets translated into
       -- @-package-id@ arguments.  This is a modernized version of
       -- 'componentPackageDeps', which is kept around for BC purposes.

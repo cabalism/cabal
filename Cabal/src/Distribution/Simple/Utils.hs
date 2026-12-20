@@ -378,7 +378,7 @@ cabalCompilerInfo =
 -- Cabal's logging infrastructure has a few constraints:
 --
 --  * We must make all logging formatting and emissions decisions based
---    on the 'Verbosity' parameter, which is the only parameter that is
+--    on the t'Verbosity' parameter, which is the only parameter that is
 --    plumbed to enough call-sites to actually be used for this matter.
 --    (One of Cabal's "big mistakes" is to have never have defined a
 --    monad of its own.)
@@ -391,13 +391,13 @@ cabalCompilerInfo =
 --    is 'readPkgConfigDb' in cabal-install; there may be other
 --    user code that also assumes this.
 --
---  * The 'topHandler' does not know what 'Verbosity' is, because
+--  * The 'topHandler' does not know what t'Verbosity' is, because
 --    it gets called before we've done command line parsing (where
---    the 'Verbosity' parameter would come from).
+--    the t'Verbosity' parameter would come from).
 --
 -- This leads to two big architectural choices:
 --
---  * Although naively we might imagine 'Verbosity' to be a simple
+--  * Although naively we might imagine t'Verbosity' to be a simple
 --    enumeration type, actually it is a full-on abstract data type
 --    that may contain arbitrarily complex information.  At the
 --    moment, it is fully representable as a string, but we might
@@ -412,7 +412,7 @@ cabalCompilerInfo =
 --      a) Ship the unformatted info to the handler.  This doesn't
 --      work because at the point the handler gets the message,
 --      we've lost call stacks, and even if we did, we don't have access
---      to 'Verbosity' to decide whether or not to render it.
+--      to t'Verbosity' to decide whether or not to render it.
 --
 --      b) Print the information at the 'die' site, then raise an
 --      error.  This means that if the exception is subsequently
@@ -1005,7 +1005,7 @@ rawSystemProcAction verbosity cp action = withFrozenCallStack $ do
   return (exitcode, a)
 
 -- | A version of 'Process.withCreateProcess' that is careful to not close
--- the handles stored in 'Verbosity'.
+-- the handles stored in t'Verbosity'.
 compatWithCreateProcess
   :: Verbosity
   -> Process.CreateProcess
@@ -1930,7 +1930,7 @@ withTempFileCwd
   -> IO a
 withTempFileCwd = withFrozenCallStack $ withTempFileEx defaultTempFileOptions
 
--- | A version of 'withTempFile' that additionally takes a 'TempFileOptions'
+-- | A version of 'withTempFile' that additionally takes a t'TempFileOptions'
 -- argument.
 withTempFileEx
   :: forall a
@@ -2010,7 +2010,7 @@ withTempDirectoryCwd mbWorkDir targetDir template f =
       (withLexicalCallStack (\x -> f x))
 
 -- | A version of 'withTempDirectory' that additionally takes a
--- 'TempFileOptions' argument.
+-- t'TempFileOptions' argument.
 withTempDirectoryEx
   :: TempFileOptions
   -> FilePath
@@ -2023,7 +2023,7 @@ withTempDirectoryEx opts targetDir template f =
       \fp -> f (getSymbolicPath fp)
 
 -- | A version of 'withTempDirectoryCwd' that additionally takes a
--- 'TempFileOptions' argument.
+-- t'TempFileOptions' argument.
 withTempDirectoryCwdEx
   :: forall a tmpDir1 tmpDir2
    . TempFileOptions

@@ -13,8 +13,8 @@
 --
 -- This is about the cabal configurations feature. It exports
 -- 'finalizePD' and 'flattenPackageDescription' which are
--- functions for converting 'GenericPackageDescription's down to
--- 'PackageDescription's. It has code for working with the tree of conditions
+-- functions for converting t'GenericPackageDescription's down to
+-- t'PackageDescription's. It has code for working with the tree of conditions
 -- and resolving or flattening conditions.
 module Distribution.PackageDescription.Configuration
   ( finalizePD
@@ -316,7 +316,7 @@ addBuildableConditionPDTagged t =
 -- whether data under a 'CondTree' is buildable.
 
 -- | Extract conditions matched by the given predicate from all cond trees in a
--- 'GenericPackageDescription'.
+-- t'GenericPackageDescription'.
 extractConditions
   :: (BuildInfo -> Bool)
   -> GenericPackageDescription
@@ -449,7 +449,7 @@ finalizePD
   -- available packages?  If this is unknown then use
   -- True.
   -> Platform
-  -- ^ The 'Arch' and 'OS'
+  -- ^ The t'Arch' and t'OS'
   -> CompilerInfo
   -- ^ Compiler information
   -> [PackageVersionConstraint]
@@ -651,7 +651,7 @@ transformAllBuildInfos onBuildInfo onSetupBuildInfo =
   over L.traverseBuildInfos onBuildInfo
     . over (L.packageDescription . L.setupBuildInfo . traverse) onSetupBuildInfo
 
--- | Walk a 'GenericPackageDescription' and apply @f@ to all nested
+-- | Walk a t'GenericPackageDescription' and apply @f@ to all nested
 -- @build-depends@ fields.
 transformAllBuildDepends
   :: (Dependency -> Dependency)
@@ -661,7 +661,7 @@ transformAllBuildDepends f =
   over (L.traverseBuildInfos . L.targetBuildDepends . traverse) f
     . over (L.packageDescription . L.setupBuildInfo . traverse . L.setupDepends . traverse) f
 
--- | Walk a 'GenericPackageDescription' and apply @f@ to all nested
+-- | Walk a t'GenericPackageDescription' and apply @f@ to all nested
 -- @build-depends@ fields.
 transformAllBuildDependsN
   :: ([Dependency] -> [Dependency])

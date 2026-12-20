@@ -228,7 +228,7 @@ instance
   => Structured (SymbolicPathX allowAbsolute from to)
 instance NFData (SymbolicPathX allowAbsolute from to)
 
--- | Extract the 'FilePath' underlying a 'SymbolicPath' or 'RelativePath',
+-- | Extract the 'FilePath' underlying a t'SymbolicPath' or 'RelativePath',
 -- without interpreting it.
 --
 -- Use this function e.g. to validate the underlying filepath.
@@ -253,11 +253,11 @@ makeRelativePathEx fp
   | otherwise =
       SymbolicPath fp
 
--- | Make a 'SymbolicPath', which may be relative or absolute.
+-- | Make a t'SymbolicPath', which may be relative or absolute.
 makeSymbolicPath :: FilePath -> SymbolicPath from to
 makeSymbolicPath fp = SymbolicPath fp
 
--- | Make a 'SymbolicPath' which may be relative or absolute,
+-- | Make a t'SymbolicPath' which may be relative or absolute,
 -- without performing any checks.
 --
 -- Avoid using this function in new code.

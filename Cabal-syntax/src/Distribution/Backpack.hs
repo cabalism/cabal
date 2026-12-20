@@ -151,7 +151,7 @@ mkDefUnitId cid insts =
 -----------------------------------------------------------------------
 -- OpenModule
 
--- | Unlike a 'Module', an 'OpenModule' is either an ordinary
+-- | Unlike a t'Module', an t'OpenModule' is either an ordinary
 -- module from some unit, OR an 'OpenModuleVar', representing a
 -- hole that needs to be filled in.  Substitutions are over
 -- module variables.
@@ -183,7 +183,7 @@ instance Parsec OpenModule where
       parsecOpenModule = OpenModule <$> parsec <* P.char ':' <*> parsec
       parsecModuleVar = OpenModuleVar <$ P.char '<' <*> parsec <* P.char '>'
 
--- | Get the set of holes ('ModuleVar') embedded in a 'Module'.
+-- | Get the set of holes ('ModuleVar') embedded in a t'Module'.
 openModuleFreeHoles :: OpenModule -> Set ModuleName
 openModuleFreeHoles (OpenModuleVar mod_name) = Set.singleton mod_name
 openModuleFreeHoles (OpenModule uid _n) = openUnitIdFreeHoles uid
@@ -245,9 +245,9 @@ abstractUnitId (DefiniteUnitId def_uid) = unDefUnitId def_uid
 abstractUnitId (IndefFullUnitId cid _) = newSimpleUnitId cid
 
 -- | Take a module substitution and hash it into a string suitable for
--- 'UnitId'.  Note that since this takes 'Module', not 'OpenModule',
--- you are responsible for recursively converting 'OpenModule'
--- into 'Module'.  See also "Distribution.Backpack.ReadyComponent".
+-- 'UnitId'.  Note that since this takes t'Module', not t'OpenModule',
+-- you are responsible for recursively converting t'OpenModule'
+-- into t'Module'.  See also "Distribution.Backpack.ReadyComponent".
 hashModuleSubst :: Map ModuleName Module -> Maybe String
 hashModuleSubst subst
   | Map.null subst = Nothing

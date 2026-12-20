@@ -58,7 +58,7 @@ instance Parsec LicenseRef where
         n <- some $ P.satisfy $ \c -> isAsciiAlphaNum c || c == '-' || c == '.'
         pure (LicenseRef (Just d) n)
 
--- | Create 'LicenseRef' from optional document ref and name.
+-- | Create t'LicenseRef' from optional document ref and name.
 mkLicenseRef :: Maybe String -> String -> Maybe LicenseRef
 mkLicenseRef d l = do
   d' <- traverse checkIdString d

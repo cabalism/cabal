@@ -20,7 +20,7 @@
 -- that has already been built and installed. By the time we get to that stage,
 -- we have resolved all conditionals and resolved dependency version
 -- constraints to exact versions of dependent packages. So, this module defines
--- the 'InstalledPackageInfo' data structure that contains all the info we keep
+-- the t'InstalledPackageInfo' data structure that contains all the info we keep
 -- about an installed package. There is a parser and pretty printer. The
 -- textual format is rather simpler than the @.cabal@ format: there are no
 -- sections, for example.
@@ -116,7 +116,7 @@ parseInstalledPackageInfo s = case P.readFields s of
 -- -----------------------------------------------------------------------------
 -- Pretty-printing
 
--- | Pretty print 'InstalledPackageInfo'.
+-- | Pretty print t'InstalledPackageInfo'.
 --
 -- @pkgRoot@ isn't printed, as ghc-pkg prints it manually (as GHC-8.4).
 showInstalledPackageInfo :: InstalledPackageInfo -> String

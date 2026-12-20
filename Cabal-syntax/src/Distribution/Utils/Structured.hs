@@ -132,24 +132,24 @@ data Structure
 
 type SopStructure = [(ConstructorName, [Structure])]
 
--- | A MD5 hash digest of 'Structure'.
+-- | A MD5 hash digest of t'Structure'.
 hashStructure :: Structure -> MD5
 hashStructure = md5 . LBS.toStrict . Builder.toLazyByteString . structureBuilder
 
--- | A van-Laarhoven lens into 'TypeVersion' of 'Structure'
+-- | A van-Laarhoven lens into 'TypeVersion' of t'Structure'
 --
 -- @
--- 'typeVersion' :: Lens' 'Structure' 'TypeVersion'
+-- 'typeVersion' :: Lens' t'Structure' 'TypeVersion'
 -- @
 typeVersion :: Functor f => (TypeVersion -> f TypeVersion) -> Structure -> f Structure
 typeVersion f (Nominal t v n s) = fmap (\v' -> Nominal t v' n s) (f v)
 typeVersion f (Newtype t v n s) = fmap (\v' -> Newtype t v' n s) (f v)
 typeVersion f (Structure t v n s) = fmap (\v' -> Structure t v' n s) (f v)
 
--- | A van-Laarhoven lens into 'TypeName' of 'Structure'
+-- | A van-Laarhoven lens into 'TypeName' of t'Structure'
 --
 -- @
--- 'typeName' :: Lens' 'Structure' 'TypeName'
+-- 'typeName' :: Lens' t'Structure' 'TypeName'
 -- @
 typeName :: Functor f => (TypeName -> f TypeName) -> Structure -> f Structure
 typeName f (Nominal t v n s) = fmap (\n' -> Nominal t v n' s) (f n)
@@ -160,9 +160,9 @@ typeName f (Structure t v n s) = fmap (\n' -> Structure t v n' s) (f n)
 -- Builder
 -------------------------------------------------------------------------------
 
--- | Flatten 'Structure' into something we can calculate hash of.
+-- | Flatten t'Structure' into something we can calculate hash of.
 --
--- As 'Structure' can be potentially infinite. For mutually recursive types,
+-- As t'Structure' can be potentially infinite. For mutually recursive types,
 -- we keep track of 'TypeRep's, and put just 'TypeRep' name when it's occurred
 -- another time.
 structureBuilder :: Structure -> Builder.Builder
@@ -210,7 +210,7 @@ structureBuilder s0 = State.evalState (go s0) Map.empty
 -- Classes
 -------------------------------------------------------------------------------
 
--- | Class of types with a known 'Structure'.
+-- | Class of types with a known t'Structure'.
 --
 -- For regular data types 'Structured' can be derived generically.
 --

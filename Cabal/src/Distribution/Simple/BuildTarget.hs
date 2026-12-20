@@ -71,7 +71,7 @@ import System.FilePath as FilePath
   )
 
 -- | Take a list of 'String' build targets, and parse and validate them
--- into actual 'TargetInfo's to be built/registered/whatever.
+-- into actual t'TargetInfo's to be built/registered/whatever.
 readTargetInfos :: Verbosity -> PackageDescription -> LocalBuildInfo -> [String] -> IO [TargetInfo]
 readTargetInfos verbosity pkg_descr lbi args = do
   build_targets <- readBuildTargets verbosity pkg_descr args
@@ -135,7 +135,7 @@ buildTargetComponentName (BuildTargetModule cn _) = cn
 buildTargetComponentName (BuildTargetFile cn _) = cn
 
 -- | Read a list of user-supplied build target strings and resolve them to
--- 'BuildTarget's according to a 'PackageDescription'. If there are problems
+-- 'BuildTarget's according to a t'PackageDescription'. If there are problems
 -- with any of the targets e.g. they don't exist or are misformatted, throw an
 -- 'IOException'.
 readBuildTargets :: Verbosity -> PackageDescription -> [String] -> IO [BuildTarget]

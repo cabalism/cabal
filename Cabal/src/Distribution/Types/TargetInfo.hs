@@ -13,7 +13,7 @@ import Distribution.Types.UnitId
 
 import Distribution.Compat.Graph (IsNode (..))
 
--- | The 'TargetInfo' contains all the information necessary to build a
+-- | The t'TargetInfo' contains all the information necessary to build a
 -- specific target (e.g., component/module/file) in a package.  In
 -- principle, one can get the 'Component' from a
 -- 'ComponentLocalBuildInfo' and 'LocalBuildInfo', but it is much more

@@ -16,7 +16,7 @@
 -- configuring, building and installing packages. It also exports a function
 -- for finding out what packages are already installed. Configuring involves
 -- finding the @ghc@ and @ghc-pkg@ programs, finding what language extensions
--- this version of ghc supports and returning a 'Compiler' value.
+-- this version of ghc supports and returning a t'Compiler' value.
 --
 -- 'getInstalledPackages' involves calling the @ghc-pkg@ program to find out
 -- what packages are installed.

@@ -26,18 +26,18 @@ import Text.PrettyPrint (text)
 newtype AbiHash = AbiHash Text
   deriving (Eq, Show, Read, Generic)
 
--- | Convert 'AbiHash' to 'String'
+-- | Convert t'AbiHash' to 'String'
 --
 -- @since 2.0.0.2
 unAbiHash :: AbiHash -> String
 unAbiHash (AbiHash h) = Text.unpack h
 
--- | Construct a 'AbiHash' from a 'String'
+-- | Construct a t'AbiHash' from a 'String'
 --
 -- 'mkAbiHash' is the inverse to 'unAbiHash'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'AbiHash' is valid
+-- t'AbiHash' is valid
 --
 -- @since 2.0.0.2
 mkAbiHash :: String -> AbiHash

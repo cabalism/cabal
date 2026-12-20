@@ -49,7 +49,7 @@ depVerRange (Dependency _ vr _) = vr
 depLibraries :: Dependency -> NonEmptySet LibraryName
 depLibraries (Dependency _ _ cs) = cs
 
--- | Smart constructor of 'Dependency'.
+-- | Smart constructor of t'Dependency'.
 --
 -- If 'PackageName' is appears as 'LSubLibName' in a set of sublibraries,
 -- it is automatically converted to 'LMainLibName'.
@@ -159,7 +159,7 @@ versionGuardMultilibs = do
 mainLibSet :: NonEmptySet LibraryName
 mainLibSet = NES.singleton LMainLibName
 
--- | Simplify the 'VersionRange' expression in a 'Dependency'.
+-- | Simplify the 'VersionRange' expression in a t'Dependency'.
 -- See 'simplifyVersionRange'.
 simplifyDependency :: Dependency -> Dependency
 simplifyDependency (Dependency name range comps) =

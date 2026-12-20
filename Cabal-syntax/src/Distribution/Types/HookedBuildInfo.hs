@@ -8,7 +8,7 @@ import Distribution.Types.BuildInfo
 import Distribution.Types.UnqualComponentName
 
 -- | 'HookedBuildInfo' is mechanism that hooks can use to
--- override the 'BuildInfo's inside packages.  One example
+-- override the t'BuildInfo's inside packages.  One example
 -- use-case (which is used in core libraries today) is as
 -- a way of passing flags which are computed by a configure
 -- script into Cabal.  In this case, the autoconf build type adds
@@ -16,14 +16,14 @@ import Distribution.Types.UnqualComponentName
 -- to doing any operations.
 --
 -- Quite honestly, this mechanism is a massive hack since we shouldn't
--- be editing the 'PackageDescription' data structure (it's easy
+-- be editing the t'PackageDescription' data structure (it's easy
 -- to assume that this data structure shouldn't change and
 -- run into bugs, see for example 1c20a6328579af9e37677d507e2e9836ef70ab9d).
 -- But it's a bit convenient, because there isn't another data
--- structure that allows adding extra 'BuildInfo' style things.
+-- structure that allows adding extra t'BuildInfo' style things.
 --
 -- In any case, a lot of care has to be taken to make sure the
--- 'HookedBuildInfo' is applied to the 'PackageDescription'.  In
+-- 'HookedBuildInfo' is applied to the t'PackageDescription'.  In
 -- general this process occurs in "Distribution.Simple", which is
 -- responsible for orchestrating the hooks mechanism.  The
 -- general strategy:
@@ -32,11 +32,11 @@ import Distribution.Types.UnqualComponentName
 --         (e.g., in the Autoconf case, it reads it out from a file).
 --      2. We sanity-check the hooked build info with
 --         'sanityCheckHookedBuildInfo'.
---      3. We update our 'PackageDescription' (either freshly read
+--      3. We update our t'PackageDescription' (either freshly read
 --         or cached from 'LocalBuildInfo') with 'updatePackageDescription'.
 --
 --         In principle, we are also supposed to update the copy of
---         the 'PackageDescription' stored in 'LocalBuildInfo'
+--         the t'PackageDescription' stored in 'LocalBuildInfo'
 --         at 'localPkgDescr'.  Unfortunately, in practice, there
 --         are lots of Custom setup scripts which fail to update
 --         'localPkgDescr' so you really shouldn't rely on it.

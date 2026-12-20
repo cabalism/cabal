@@ -8,7 +8,7 @@
 -- Maintainer  :  cabal-devel@haskell.org
 -- Portability :  portable
 --
--- This defines a 'PreProcessor' abstraction which represents a pre-processor
+-- This defines a t'PreProcessor' abstraction which represents a pre-processor
 -- that can transform one kind of file into another.
 module Distribution.Simple.PreProcess.Types
   ( Suffix (..)

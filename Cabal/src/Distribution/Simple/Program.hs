@@ -15,17 +15,17 @@
 -- Portability :  portable
 --
 -- This provides an abstraction which deals with configuring and running
--- programs. A 'Program' is a static notion of a known program. A
--- 'ConfiguredProgram' is a 'Program' that has been found on the current
+-- programs. A t'Program' is a static notion of a known program. A
+-- t'ConfiguredProgram' is a t'Program' that has been found on the current
 -- machine and is ready to be run (possibly with some user-supplied default
 -- args). Configuring a program involves finding its location and if necessary
--- finding its version. There is also a 'ProgramDb' type which holds
+-- finding its version. There is also a t'ProgramDb' type which holds
 -- configured and not-yet configured programs. It is the parameter to lots of
 -- actions elsewhere in Cabal that need to look up and run programs. If we had
--- a Cabal monad, the 'ProgramDb' would probably be a reader or
+-- a Cabal monad, the t'ProgramDb' would probably be a reader or
 -- state component of it.
 --
--- The module also defines all the known built-in 'Program's and the
+-- The module also defines all the known built-in t'Program's and the
 -- 'defaultProgramDb' which contains them all.
 --
 -- One nice thing about using it is that any program that is

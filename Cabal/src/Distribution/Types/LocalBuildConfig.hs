@@ -39,7 +39,7 @@ import Distribution.Utils.Path
 
 import Distribution.Compat.Graph (Graph)
 
--- | 'PackageBuildDescr' contains the information Cabal determines after
+-- | t'PackageBuildDescr' contains the information Cabal determines after
 -- performing package-wide configuration of a package, before doing any
 -- per-component configuration.
 data PackageBuildDescr = PackageBuildDescr
@@ -126,7 +126,7 @@ data LocalBuildDescr = LocalBuildDescr
   }
   deriving (Generic, Read, Show)
 
--- | 'LocalBuildConfig' contains options that can be controlled
+-- | t'LocalBuildConfig' contains options that can be controlled
 -- by the user and serve as inputs to the configuration of a package.
 data LocalBuildConfig = LocalBuildConfig
   { extraConfigArgs :: [String]
@@ -140,7 +140,7 @@ data LocalBuildConfig = LocalBuildConfig
   }
   deriving (Generic, Read, Show)
 
--- | 'BuildOptions' contains configuration options that can be controlled
+-- | t'BuildOptions' contains configuration options that can be controlled
 -- by the user.
 data BuildOptions = BuildOptions
   { withVanillaLib :: Bool

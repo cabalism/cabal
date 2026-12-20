@@ -73,7 +73,7 @@ showGenericPackageDescription gpd = showFields (const NoComment) $ ppGenericPack
   where
     v = specVersion $ packageDescription gpd
 
--- | Convert a generic package description to 'PrettyField's.
+-- | Convert a generic package description to t'PrettyField's.
 ppGenericPackageDescription :: CabalSpecVersion -> GenericPackageDescription -> [PrettyField ()]
 ppGenericPackageDescription v gpd0 =
   concat

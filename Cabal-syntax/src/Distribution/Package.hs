@@ -9,8 +9,8 @@
 -- Portability :  portable
 --
 -- Defines a package identifier along with a parser and pretty printer for it.
--- 'PackageIdentifier's consist of a name and an exact version. It also defines
--- a 'Dependency' data type. A dependency is a package name and a version
+-- t'PackageIdentifier's consist of a name and an exact version. It also defines
+-- a t'Dependency' data type. A dependency is a package name and a version
 -- range, like @\"foo >= 1.2 && < 2\"@.
 module Distribution.Package
   ( module Distribution.Types.AbiHash
@@ -49,14 +49,14 @@ import Distribution.Types.PackageName
 import Distribution.Types.PkgconfigName
 import Distribution.Types.UnitId
 
--- | Class of things that have a 'PackageIdentifier'
+-- | Class of things that have a t'PackageIdentifier'
 --
 -- Types in this class are all notions of a package. This allows us to have
 -- different types for the different phases that packages go though, from
 -- simple name\/id, package description, configured or installed packages.
 --
 -- Not all kinds of packages can be uniquely identified by a
--- 'PackageIdentifier'. In particular, installed packages cannot, there may be
+-- t'PackageIdentifier'. In particular, installed packages cannot, there may be
 -- many installed instances of the same source package.
 class Package pkg where
   packageId :: pkg -> PackageIdentifier

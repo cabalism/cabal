@@ -11,7 +11,7 @@
 --
 -- Once a package has been configured we have resolved conditionals and
 -- dependencies, configured the compiler and other needed external programs.
--- The 'LocalBuildInfo' is used to hold all this information. It holds the
+-- The t'LocalBuildInfo' is used to hold all this information. It holds the
 -- install dirs, the compiler, the exact package dependencies, the configured
 -- programs, the package database to use and a bunch of miscellaneous configure
 -- flags. It gets saved and reloaded from a file (@dist\/setup-config@). It gets
@@ -133,7 +133,7 @@ componentBuildDir lbi clbi =
         CBenchName s -> unUnqualComponentName s
 
 -- | Interpret a symbolic path with respect to the working directory
--- stored in 'LocalBuildInfo'.
+-- stored in t'LocalBuildInfo'.
 --
 -- Use this before directly interacting with the file system.
 --
@@ -149,7 +149,7 @@ interpretSymbolicPathLBI :: LocalBuildInfo -> SymbolicPathX allowAbsolute Pkg to
 interpretSymbolicPathLBI lbi =
   interpretSymbolicPath (mbWorkDirLBI lbi)
 
--- | Retrieve an optional working directory from 'LocalBuildInfo'.
+-- | Retrieve an optional working directory from t'LocalBuildInfo'.
 mbWorkDirLBI :: LocalBuildInfo -> Maybe (SymbolicPath CWD (Dir Pkg))
 mbWorkDirLBI =
   flagToMaybe . setupWorkingDir . configCommonFlags . configFlags
@@ -171,7 +171,7 @@ withLibLBI pkg lbi f =
       CLib lib -> f lib (targetCLBI target)
       _ -> return ()
 
--- | Perform the action on each enabled 'Executable' in the package
+-- | Perform the action on each enabled t'Executable' in the package
 -- description.  Extended version of 'withExe' that also gives corresponding
 -- build info.
 withExeLBI
@@ -185,7 +185,7 @@ withExeLBI pkg lbi f =
       CExe exe -> f exe (targetCLBI target)
       _ -> return ()
 
--- | Perform the action on each enabled 'Benchmark' in the package
+-- | Perform the action on each enabled t'Benchmark' in the package
 -- description.
 withBenchLBI
   :: PackageDescription
@@ -223,9 +223,9 @@ enabledBenchLBIs pkg lbi =
   , CBench bench <- [targetComponent target]
   ]
 
--- | Perform the action on each buildable 'Library' or 'Executable' (Component)
+-- | Perform the action on each buildable t'Library' or t'Executable' (Component)
 -- in the PackageDescription, subject to the build order specified by the
--- 'compBuildOrder' field of the given 'LocalBuildInfo'
+-- 'compBuildOrder' field of the given t'LocalBuildInfo'
 withAllComponentsInBuildOrder
   :: PackageDescription
   -> LocalBuildInfo

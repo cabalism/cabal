@@ -35,7 +35,7 @@ instance NFData IncludeRenaming
 defaultIncludeRenaming :: IncludeRenaming
 defaultIncludeRenaming = IncludeRenaming defaultRenaming defaultRenaming
 
--- | Is an 'IncludeRenaming' the default one?
+-- | Is an t'IncludeRenaming' the default one?
 isDefaultIncludeRenaming :: IncludeRenaming -> Bool
 isDefaultIncludeRenaming (IncludeRenaming p r) = isDefaultRenaming p && isDefaultRenaming r
 

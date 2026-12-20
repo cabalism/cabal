@@ -476,7 +476,7 @@ data GhcOptions = GhcOptions
   -- is.  This only gets set when 'ghcOptInstantiatedWith' is non-empty
   , ghcOptInstantiatedWith :: [(ModuleName, OpenModule)]
   -- ^ How the requirements of the package being compiled are to
-  -- be filled.  When typechecking an indefinite package, the 'OpenModule'
+  -- be filled.  When typechecking an indefinite package, the t'OpenModule'
   -- is always a 'OpenModuleVar'; otherwise, it specifies the installed module
   -- that instantiates a package.
   , ghcOptNoCode :: Flag Bool

@@ -206,7 +206,7 @@ programFlagsDescription progDb =
     ++ "\n"
 
 -- | For each known program @PROG@ in 'progDb', produce a @with-PROG@
--- 'OptionField'.
+-- t'OptionField'.
 programDbPaths
   :: ProgramDb
   -> ShowOrParseArgs
@@ -247,7 +247,7 @@ programDbPaths' mkName progDb showOrParseArgs get set =
         )
 
 -- | For each known program @PROG@ in 'progDb', produce a @PROG-option@
--- 'OptionField'.
+-- t'OptionField'.
 programDbOption
   :: ProgramDb
   -> ShowOrParseArgs
@@ -288,7 +288,7 @@ programDbOption progDb showOrParseArgs get set =
         )
 
 -- | For each known program @PROG@ in 'progDb', produce a @PROG-options@
--- 'OptionField'.
+-- t'OptionField'.
 programDbOptions
   :: ProgramDb
   -> ShowOrParseArgs

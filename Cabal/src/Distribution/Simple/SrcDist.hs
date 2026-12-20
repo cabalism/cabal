@@ -474,7 +474,7 @@ overwriteSnapshotPackageDesc verbosity pkg targetDir = do
           "version: " ++ prettyShow version
       | otherwise = line
 
--- | Modifies a 'PackageDescription' by appending a snapshot number
+-- | Modifies a t'PackageDescription' by appending a snapshot number
 -- corresponding to the given date.
 snapshotPackage :: UTCTime -> PackageDescription -> PackageDescription
 snapshotPackage date pkg =

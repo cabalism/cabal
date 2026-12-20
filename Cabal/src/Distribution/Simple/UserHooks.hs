@@ -7,9 +7,9 @@
 -- Portability :  portable
 --
 -- This defines the API that @Setup.hs@ scripts can use to customise the way
--- the build works. This module just defines the 'UserHooks' type. The
+-- the build works. This module just defines the t'UserHooks' type. The
 -- predefined sets of hooks that implement the @Simple@ and @Configure@
--- build systems are defined in "Distribution.Simple". The 'UserHooks' is a big
+-- build systems are defined in "Distribution.Simple". The t'UserHooks' is a big
 -- record of functions. There are 3 for each action, a pre, post and the action
 -- itself. There are few other miscellaneous hooks, ones to extend the set of
 -- programs and preprocessors and one to override the function used to read the
@@ -131,7 +131,7 @@ data UserHooks = UserHooks
   -- ^ Hook to run after bench command.
   }
 
--- | Empty 'UserHooks' which do nothing.
+-- | Empty t'UserHooks' which do nothing.
 emptyUserHooks :: UserHooks
 emptyUserHooks =
   UserHooks

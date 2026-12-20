@@ -25,9 +25,9 @@
 -- behave the same! This is the limitation of 'GeneralPackageDescription'
 -- structure.
 --
--- So we transform the list of fields @['Field' ann]@ into
+-- So we transform the list of fields @[t'Field' ann]@ into
 -- a map of grouped ordinary fields and a list of lists of sections:
--- @'Fields' ann = 'Map' 'FieldName' ['NamelessField' ann]@ and @[['Section' ann]]@.
+-- @'Fields' ann = 'Map' 'FieldName' ['NamelessField' ann]@ and @[[t'Section' ann]]@.
 --
 -- We need list of list of sections, because we need to distinguish situations
 -- where there are fields in between. For example
@@ -102,7 +102,7 @@ data NamelessField ann = MkNamelessField !ann [FieldLine ann]
 namelessFieldAnn :: NamelessField ann -> ann
 namelessFieldAnn (MkNamelessField ann _) = ann
 
--- | The 'Section' constructor of 'Field'.
+-- | The v'Section' constructor of t'Field'.
 data Section ann = MkSection !(Name ann) [SectionArg ann] [Field ann]
   deriving (Eq, Show, Functor)
 

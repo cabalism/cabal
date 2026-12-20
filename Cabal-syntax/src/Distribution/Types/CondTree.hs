@@ -39,7 +39,7 @@ import qualified Distribution.Compat.Lens as L
 -- @
 --
 -- One way to represent this is to have @'CondTree' 'ConfVar'
--- ['Dependency'] 'BuildInfo'@.  Here, 'condTreeData' represents
+-- ['Dependency'] t'BuildInfo'@.  Here, 'condTreeData' represents
 -- the actual fields which are not behind any conditional, while
 -- 'condTreeComponents' recursively records any further fields
 -- which are behind a conditional.  'condTreeConstraints' records
@@ -64,7 +64,7 @@ instance Semigroup a => Semigroup (CondTree v a) where
 instance Monoid a => Monoid (CondTree v a) where
   mempty = CondNode mempty mempty
 
--- | A 'CondBranch' represents a conditional branch, e.g., @if
+-- | A t'CondBranch' represents a conditional branch, e.g., @if
 -- flag(foo)@ on some syntax @a@.  It also has an optional false
 -- branch.
 data CondBranch v a = CondBranch
@@ -159,7 +159,7 @@ simplifyCondTree
 simplifyCondTree env (CondNode a ifs) =
   foldl (<>) a $ mapMaybe (simplifyCondBranch env) ifs
 
--- | Realizes a 'CondBranch' using partial flag assignment. When a condition
+-- | Realizes a t'CondBranch' using partial flag assignment. When a condition
 -- cannot be evaluated, returns 'Nothing'.
 simplifyCondBranch
   :: Semigroup a

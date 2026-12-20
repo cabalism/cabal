@@ -3,7 +3,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
 
--- | 'GenericPackageDescription' Field descriptions
+-- | t'GenericPackageDescription' Field descriptions
 module Distribution.PackageDescription.FieldGrammar
   ( -- * Package description
     packageDescriptionFieldGrammar
@@ -304,7 +304,7 @@ executableFieldGrammar exeName = do
 -------------------------------------------------------------------------------
 
 -- | An intermediate type just used for parsing the test-suite stanza.
--- After validation it is converted into the proper 'TestSuite' type.
+-- After validation it is converted into the proper t'TestSuite' type.
 data TestSuiteStanza = TestSuiteStanza
   { _testStanzaTestType :: Maybe TestType
   , _testStanzaMainIs :: Maybe (RelativePath Source File)
@@ -457,7 +457,7 @@ unvalidateTestSuite t =
 -------------------------------------------------------------------------------
 
 -- | An intermediate type just used for parsing the benchmark stanza.
--- After validation it is converted into the proper 'Benchmark' type.
+-- After validation it is converted into the proper t'Benchmark' type.
 data BenchmarkStanza = BenchmarkStanza
   { _benchmarkStanzaBenchmarkType :: Maybe BenchmarkType
   , _benchmarkStanzaMainIs :: Maybe (RelativePath Source File)

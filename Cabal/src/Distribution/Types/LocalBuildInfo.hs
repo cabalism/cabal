@@ -60,7 +60,7 @@ module Distribution.Types.LocalBuildInfo
   , progPrefix
   , progSuffix
 
-    -- * Build targets of the 'LocalBuildInfo'.
+    -- * Build targets of the t'LocalBuildInfo'.
   , componentNameCLBIs
   -- NB: the primes mean that they take a 'PackageDescription'
   -- which may not match 'localPkgDescr' in 'LocalBuildInfo'.
@@ -144,7 +144,7 @@ data LocalBuildInfo = NewLocalBuildInfo
 {-# COMPLETE LocalBuildInfo #-}
 
 -- | This pattern synonym is for backwards compatibility, to adapt
--- to 'LocalBuildInfo' being split into 'LocalBuildDescr' and 'LocalBuildConfig'.
+-- to t'LocalBuildInfo' being split into 'LocalBuildDescr' and 'LocalBuildConfig'.
 pattern LocalBuildInfo
   :: ConfigFlags
   -> FlagAssignment
@@ -317,7 +317,7 @@ progSuffix (LocalBuildInfo{programSuffix = sfix}) =
 -- a bit useful in some cases, but you should be very careful!
 
 -- | Extract the 'ComponentId' from the public library component of a
--- 'LocalBuildInfo' if it exists, or make a fake component ID based
+-- t'LocalBuildInfo' if it exists, or make a fake component ID based
 -- on the package ID.
 localComponentId :: LocalBuildInfo -> ComponentId
 localComponentId lbi =
@@ -326,13 +326,13 @@ localComponentId lbi =
       cid
     _ -> mkComponentId (prettyShow (localPackage lbi))
 
--- | Extract the 'PackageIdentifier' of a 'LocalBuildInfo'.
+-- | Extract the t'PackageIdentifier' of a t'LocalBuildInfo'.
 -- This is a "safe" use of 'localPkgDescr'
 localPackage :: LocalBuildInfo -> PackageId
 localPackage (LocalBuildInfo{localPkgDescr = pkg}) = package pkg
 
 -- | Extract the 'UnitId' from the library component of a
--- 'LocalBuildInfo' if it exists, or make a fake unit ID based on
+-- t'LocalBuildInfo' if it exists, or make a fake unit ID based on
 -- the package ID.
 localUnitId :: LocalBuildInfo -> UnitId
 localUnitId lbi =
@@ -342,7 +342,7 @@ localUnitId lbi =
     _ -> mkLegacyUnitId $ localPackage lbi
 
 -- | Extract the compatibility package key from the public library component of a
--- 'LocalBuildInfo' if it exists, or make a fake package key based
+-- t'LocalBuildInfo' if it exists, or make a fake package key based
 -- on the package ID.
 localCompatPackageKey :: LocalBuildInfo -> String
 localCompatPackageKey lbi =
@@ -351,9 +351,9 @@ localCompatPackageKey lbi =
       pk
     _ -> prettyShow (localPackage lbi)
 
--- | Convenience function to generate a default 'TargetInfo' from a
+-- | Convenience function to generate a default t'TargetInfo' from a
 -- 'ComponentLocalBuildInfo'.  The idea is to call this once, and then
--- use 'TargetInfo' everywhere else.  Private to this module.
+-- use t'TargetInfo' everywhere else.  Private to this module.
 mkTargetInfo :: PackageDescription -> LocalBuildInfo -> ComponentLocalBuildInfo -> TargetInfo
 mkTargetInfo pkg_descr _lbi clbi =
   TargetInfo
@@ -365,10 +365,10 @@ mkTargetInfo pkg_descr _lbi clbi =
           (componentLocalName clbi)
     }
 
--- | Return all 'TargetInfo's associated with 'ComponentName'.
+-- | Return all t'TargetInfo's associated with 'ComponentName'.
 -- In the presence of Backpack there may be more than one!
--- Has a prime because it takes a 'PackageDescription' argument
--- which may disagree with 'localPkgDescr' in 'LocalBuildInfo'.
+-- Has a prime because it takes a t'PackageDescription' argument
+-- which may disagree with 'localPkgDescr' in t'LocalBuildInfo'.
 componentNameTargets' :: PackageDescription -> LocalBuildInfo -> ComponentName -> [TargetInfo]
 componentNameTargets' pkg_descr lbi@(LocalBuildInfo{componentNameMap = comps}) cname =
   case Map.lookup cname comps of
@@ -389,36 +389,36 @@ componentNameCLBIs (LocalBuildInfo{componentNameMap = comps}) cname =
 
 -- TODO: Maybe cache topsort (Graph can do this)
 
--- | Return the list of default 'TargetInfo's associated with a
+-- | Return the list of default t'TargetInfo's associated with a
 -- configured package, in the order they need to be built.
--- Has a prime because it takes a 'PackageDescription' argument
--- which may disagree with 'localPkgDescr' in 'LocalBuildInfo'.
+-- Has a prime because it takes a t'PackageDescription' argument
+-- which may disagree with 'localPkgDescr' in t'LocalBuildInfo'.
 allTargetsInBuildOrder' :: PackageDescription -> LocalBuildInfo -> [TargetInfo]
 allTargetsInBuildOrder' pkg_descr lbi@(LocalBuildInfo{componentGraph = compsGraph}) =
   map (mkTargetInfo pkg_descr lbi) (Graph.revTopSort compsGraph)
 
--- | Execute @f@ for every 'TargetInfo' in the package, respecting the
+-- | Execute @f@ for every t'TargetInfo' in the package, respecting the
 -- build dependency order.  (TODO: We should use Shake!)
--- Has a prime because it takes a 'PackageDescription' argument
--- which may disagree with 'localPkgDescr' in 'LocalBuildInfo'.
+-- Has a prime because it takes a t'PackageDescription' argument
+-- which may disagree with 'localPkgDescr' in t'LocalBuildInfo'.
 withAllTargetsInBuildOrder' :: PackageDescription -> LocalBuildInfo -> (TargetInfo -> IO ()) -> IO ()
 withAllTargetsInBuildOrder' pkg_descr lbi f =
   sequence_ [f target | target <- allTargetsInBuildOrder' pkg_descr lbi]
 
 -- | Return the list of all targets needed to build the @uids@, in
 -- the order they need to be built.
--- Has a prime because it takes a 'PackageDescription' argument
--- which may disagree with 'localPkgDescr' in 'LocalBuildInfo'.
+-- Has a prime because it takes a t'PackageDescription' argument
+-- which may disagree with 'localPkgDescr' in t'LocalBuildInfo'.
 neededTargetsInBuildOrder' :: PackageDescription -> LocalBuildInfo -> [UnitId] -> [TargetInfo]
 neededTargetsInBuildOrder' pkg_descr lbi@(LocalBuildInfo{componentGraph = compsGraph}) uids =
   case Graph.closure compsGraph uids of
     Nothing -> error $ "localBuildPlan: missing uids " ++ intercalate ", " (map prettyShow uids)
     Just clos -> map (mkTargetInfo pkg_descr lbi) (Graph.revTopSort (Graph.fromDistinctList clos))
 
--- | Execute @f@ for every 'TargetInfo' needed to build @uid@s, respecting
+-- | Execute @f@ for every t'TargetInfo' needed to build @uid@s, respecting
 -- the build dependency order.
--- Has a prime because it takes a 'PackageDescription' argument
--- which may disagree with 'localPkgDescr' in 'LocalBuildInfo'.
+-- Has a prime because it takes a t'PackageDescription' argument
+-- which may disagree with 'localPkgDescr' in t'LocalBuildInfo'.
 withNeededTargetsInBuildOrder' :: PackageDescription -> LocalBuildInfo -> [UnitId] -> (TargetInfo -> IO ()) -> IO ()
 withNeededTargetsInBuildOrder' pkg_descr lbi uids f =
   sequence_ [f target | target <- neededTargetsInBuildOrder' pkg_descr lbi uids]

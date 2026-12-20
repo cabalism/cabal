@@ -56,22 +56,22 @@ import Text.PrettyPrint
 -- Alternate strategy: go ahead and unify, and then if it is revealed
 -- that some requirements got filled "out-of-thin-air", error.
 
--- | A 'ModuleScope' describes the modules and requirements that
+-- | A t'ModuleScope' describes the modules and requirements that
 -- are in-scope as we are processing a Cabal package.  Unlike
--- a 'ModuleShape', there may be multiple modules in scope at
+-- a t'ModuleShape', there may be multiple modules in scope at
 -- the same 'ModuleName'; this is only an error if we attempt
--- to use those modules to fill a requirement.  A 'ModuleScope'
--- can influence the 'ModuleShape' via a reexport.
+-- to use those modules to fill a requirement.  A t'ModuleScope'
+-- can influence the t'ModuleShape' via a reexport.
 data ModuleScope = ModuleScope
   { modScopeProvides :: ModuleProvides
   , modScopeRequires :: ModuleRequires
   }
 
--- | An empty 'ModuleScope'.
+-- | An empty t'ModuleScope'.
 emptyModuleScope :: ModuleScope
 emptyModuleScope = ModuleScope Map.empty Map.empty
 
--- | Every 'Module' in scope at a 'ModuleName' is annotated with
+-- | Every t'Module' in scope at a 'ModuleName' is annotated with
 -- the 'PackageName' it comes from.
 type ModuleProvides = Map ModuleName [ModuleWithSource]
 
@@ -117,7 +117,7 @@ dispComponent pn cn =
     -- Case below shouldn't happen
     _ -> pretty pn <+> parens (pretty cn)
 
--- | An 'OpenModule', annotated with where it came from in a Cabal file.
+-- | An t'OpenModule', annotated with where it came from in a Cabal file.
 data WithSource a = WithSource ModuleSource a
   deriving (Functor, Foldable, Traversable)
 

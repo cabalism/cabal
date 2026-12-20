@@ -17,7 +17,7 @@ import qualified Text.PrettyPrint as Disp
 --
 -- /Note:/ the NOASSERTION case is omitted.
 --
--- Old 'License' can be migrated using following rules:
+-- Old t'License' can be migrated using following rules:
 --
 -- * @AllRightsReserved@ and @UnspecifiedLicense@ to 'NONE'.
 --   No license specified which legally defaults to /All Rights Reserved/.

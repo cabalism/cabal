@@ -26,7 +26,7 @@ import qualified Text.PrettyPrint as Disp
 newtype PackageName = PackageName Text
   deriving (Generic, Read, Show, Eq, Ord, Data)
 
--- | Convert 'PackageName' to 'String'
+-- | Convert t'PackageName' to 'String'
 unPackageName :: PackageName -> String
 unPackageName (PackageName s) = Text.unpack s
 
@@ -34,21 +34,21 @@ unPackageName (PackageName s) = Text.unpack s
 unPackageNameST :: PackageName -> Text
 unPackageNameST (PackageName s) = s
 
--- | Construct a 'PackageName' from a 'Text'
+-- | Construct a t'PackageName' from a 'Text'
 --
 -- 'mkPackageName' is the inverse to 'unPackageName'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'PackageName' is valid
+-- t'PackageName' is valid
 --
 -- @since 2.0.0.2
 mkPackageName :: String -> PackageName
 mkPackageName = PackageName . Text.pack
 
--- | Construct a 'PackageName' from a 'Text'
+-- | Construct a t'PackageName' from a 'Text'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'PackageName' is valid
+-- t'PackageName' is valid
 --
 -- @since 3.4.0.0
 mkPackageNameST :: Text -> PackageName

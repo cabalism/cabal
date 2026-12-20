@@ -7,7 +7,7 @@
 -- |
 -- Module: Distribution.Simple.SetupHooks.Internal
 --
--- Internal implementation module for 'SetupHooks'.
+-- Internal implementation module for t'SetupHooks'.
 --
 -- Users of @build-type: Hooks@ should import "Distribution.Simple.SetupHooks"
 -- instead.
@@ -159,7 +159,7 @@ data SetupHooks = SetupHooks
   -- ^ Hooks into the copy/install phase.
   }
 
--- | 'SetupHooks' can be combined monoidally. This is useful to combine
+-- | t'SetupHooks' can be combined monoidally. This is useful to combine
 -- setup hooks defined by another package with your own package-specific
 -- hooks.
 --
@@ -202,7 +202,7 @@ type PreConfPackageHook = PreConfPackageInputs -> IO PreConfPackageOutputs
 data PreConfPackageInputs = PreConfPackageInputs
   { configFlags :: ConfigFlags
   , localBuildConfig :: LocalBuildConfig
-  -- ^ Warning: the 'ProgramDb' in the 'withPrograms' field
+  -- ^ Warning: the t'ProgramDb' in the 'LBC.withPrograms' field
   -- will not contain any unconfigured programs.
   , compiler :: Compiler
   , platform :: Platform
@@ -738,7 +738,7 @@ illegalBuildInfoDiffReasons
            | not $ target_build_depends == targetBuildDepends bi || target_build_depends == targetBuildDepends emptyBuildInfo
            ]
 
--- | Traverse the components of a 'PackageDescription'.
+-- | Traverse the components of a t'PackageDescription'.
 --
 -- The function must preserve the component type, i.e. map a 'CLib' to a 'CLib',
 -- a 'CExe' to a 'CExe', etc.

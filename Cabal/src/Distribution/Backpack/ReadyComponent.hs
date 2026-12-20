@@ -47,7 +47,7 @@ import Text.PrettyPrint
 import Distribution.Pretty
 import Distribution.Version
 
--- | A 'ReadyComponent' is one that we can actually generate build
+-- | A t'ReadyComponent' is one that we can actually generate build
 -- products for.  We have a ready component for the typecheck-only
 -- products of every indefinite package, as well as a ready component
 -- for every way these packages can be fully instantiated.
@@ -57,7 +57,7 @@ data ReadyComponent = ReadyComponent
   -- ^ The 'OpenUnitId' for this package.  At the moment, this
   -- is used in only one case, which is to determine if an
   -- export is of a module from this library (indefinite
-  -- libraries record these exports as 'OpenModule');
+  -- libraries record these exports as t'OpenModule');
   -- 'rc_open_uid' can be conveniently used to test for
   -- equality, whereas 'UnitId' cannot always be used in this
   -- case.
@@ -87,7 +87,7 @@ rc_uid = ann_id . rc_ann_id
 rc_pkgid :: ReadyComponent -> PackageId
 rc_pkgid = ann_pid . rc_ann_id
 
--- | An 'InstantiatedComponent' is a library which is fully instantiated
+-- | An t'InstantiatedComponent' is a library which is fully instantiated
 -- (or, possibly, has no requirements at all.)
 data InstantiatedComponent = InstantiatedComponent
   { instc_insts :: [(ModuleName, Module)]
@@ -104,7 +104,7 @@ data InstantiatedComponent = InstantiatedComponent
   -- fully instantiated libraries.
   }
 
--- | An 'IndefiniteComponent' is a library with requirements
+-- | An t'IndefiniteComponent' is a library with requirements
 -- which we will typecheck only.
 data IndefiniteComponent = IndefiniteComponent
   { indefc_requires :: [ModuleName]
@@ -117,7 +117,7 @@ data IndefiniteComponent = IndefiniteComponent
   -- these may refer to partially instantiated libraries.
   }
 
--- | Compute the dependencies of a 'ReadyComponent' that should
+-- | Compute the dependencies of a t'ReadyComponent' that should
 -- be recorded in the @depends@ field of 'InstalledPackageInfo'.
 rc_depends :: ReadyComponent -> [(UnitId, MungedPackageId)]
 rc_depends rc = ordNub $
@@ -145,7 +145,7 @@ rc_depends rc = ordNub $
                   ++ prettyShow (ci_id ci)
         )
 
--- | Get the 'MungedPackageId' of a 'ReadyComponent' IF it is
+-- | Get the t'MungedPackageId' of a t'ReadyComponent' IF it is
 -- a library.
 rc_munged_id :: ReadyComponent -> MungedPackageId
 rc_munged_id rc =
@@ -194,7 +194,7 @@ dispReadyComponent rc =
       | uid <- nodeNeighbors rc
       ]
 
--- | The state of 'InstM'; a mapping from 'UnitId's to their
+-- | The state of t'InstM'; a mapping from 'UnitId's to their
 -- ready component, or @Nothing@ if its an external
 -- component which we don't know how to build.
 type InstS = Map UnitId (Maybe ReadyComponent)
@@ -220,7 +220,7 @@ instance Monad InstM where
     let (x, s') = m s
      in runInstM (f x) s'
 
--- | Given a list of 'LinkedComponent's, expand the module graph
+-- | Given a list of t'LinkedComponent's, expand the module graph
 -- so that we have an instantiated graph containing all of the
 -- instantiated components we need to build.
 --

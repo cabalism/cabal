@@ -796,7 +796,7 @@ simpleGhcEnvironmentFile packageDBs pkgids =
 
 -- | Write a @.ghc.environment-$arch-$os-$ver@ file in the given directory.
 --
--- The 'Platform' and GHC 'Version' are needed as part of the file name.
+-- The t'Platform' and GHC 'Version' are needed as part of the file name.
 --
 -- Returns the name of the file written.
 writeGhcEnvironmentFile

@@ -119,7 +119,7 @@ buildHaskellModules
   -> PreBuildComponentInputs
   -- ^ The context and component being built in it.
   -> IO (BuildWay -> GhcOptions)
-  -- ^ Returns a mapping from build ways to the 'GhcOptions' used in the
+  -- ^ Returns a mapping from build ways to the t'GhcOptions' used in the
   -- invocation used to compile the component in that 'BuildWay'.
   -- This can be useful in, eg, a linker invocation, in which we want to use the
   -- same options and list the same inputs as those used for building.
@@ -385,7 +385,7 @@ buildWayHpcWay = \case
   ProfDynWay -> Hpc.ProfDyn
 
 -- | Returns a function to extract the extra haskell compiler options from a
--- 'BuildInfo' and 'CompilerFlavor'
+-- t'BuildInfo' and 'CompilerFlavor'
 buildWayExtraHcOptions :: BuildWay -> CompilerFlavor -> BuildInfo -> [Text]
 buildWayExtraHcOptions = \case
   StaticWay -> hcStaticOptions

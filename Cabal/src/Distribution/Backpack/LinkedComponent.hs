@@ -44,8 +44,8 @@ import Text.PrettyPrint (Doc, hang, hsep, quotes, text, vcat, ($+$))
 -- | A linked component is a component that has been mix-in linked, at
 -- which point we have determined how all the dependencies of the
 -- component are explicitly instantiated (in the form of an OpenUnitId).
--- 'ConfiguredComponent' is mix-in linked into 'LinkedComponent', which
--- is then instantiated into 'ReadyComponent'.
+-- t'ConfiguredComponent' is mix-in linked into t'LinkedComponent', which
+-- is then instantiated into t'ReadyComponent'.
 data LinkedComponent = LinkedComponent
   { lc_ann_id :: AnnotatedId ComponentId
   -- ^ Uniquely identifies linked component
@@ -60,18 +60,18 @@ data LinkedComponent = LinkedComponent
   , lc_includes :: [ComponentInclude OpenUnitId ModuleRenaming]
   -- ^ Corresponds to 'cc_includes', but (1) this does not contain
   -- includes of signature packages (packages with no exports),
-  -- and (2) the 'ModuleRenaming' for requirements (stored in
-  -- 'IncludeRenaming') has been removed, as it is reflected in
+  -- and (2) the t'ModuleRenaming' for requirements (stored in
+  -- t'IncludeRenaming') has been removed, as it is reflected in
   -- 'OpenUnitId'.)
   , lc_sig_includes :: [ComponentInclude OpenUnitId ModuleRenaming]
   -- ^ Like 'lc_includes', but this specifies includes on
   -- signature packages which have no exports.
   , lc_shape :: ModuleShape
   -- ^ The module shape computed by mix-in linking.  This is
-  -- newly computed from 'ConfiguredComponent'
+  -- newly computed from t'ConfiguredComponent'
   }
 
--- | Uniquely identifies a 'LinkedComponent'.  Corresponds to
+-- | Uniquely identifies a t'LinkedComponent'.  Corresponds to
 -- 'cc_cid'.
 lc_cid :: LinkedComponent -> ComponentId
 lc_cid = ann_id . lc_ann_id
@@ -81,7 +81,7 @@ lc_pkgid :: LinkedComponent -> PackageId
 lc_pkgid = ann_pid . lc_ann_id
 
 -- | The 'OpenUnitId' of this component in the "default" instantiation.
--- See also 'lc_insts'.  'LinkedComponent's cannot be instantiated
+-- See also 'lc_insts'.  t'LinkedComponent's cannot be instantiated
 -- (e.g., there is no 'ModSubst' instance for them).
 lc_uid :: LinkedComponent -> OpenUnitId
 lc_uid lc = IndefFullUnitId (lc_cid lc) . Map.fromList $ lc_insts lc

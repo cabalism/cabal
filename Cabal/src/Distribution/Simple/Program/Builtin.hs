@@ -7,7 +7,7 @@
 -- Maintainer  :  cabal-devel@haskell.org
 -- Portability :  portable
 --
--- The module defines all the known built-in 'Program's.
+-- The module defines all the known built-in t'Program's.
 --
 -- Where possible we try to find their version numbers.
 module Distribution.Simple.Program.Builtin

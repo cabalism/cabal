@@ -76,7 +76,7 @@ cc_pkgid = ann_pid . cc_ann_id
 cc_name :: ConfiguredComponent -> ComponentName
 cc_name = ann_cname . cc_ann_id
 
--- | Pretty-print a 'ConfiguredComponent'.
+-- | Pretty-print a t'ConfiguredComponent'.
 dispConfiguredComponent :: ConfiguredComponent -> Doc
 dispConfiguredComponent cc =
   hang
@@ -92,7 +92,7 @@ dispConfiguredComponent cc =
         ]
     )
 
--- | Construct a 'ConfiguredComponent', given that the 'ComponentId'
+-- | Construct a t'ConfiguredComponent', given that the 'ComponentId'
 -- and library/executable dependencies are known.  The primary
 -- work this does is handling implicit @backpack-include@ fields.
 mkConfiguredComponent

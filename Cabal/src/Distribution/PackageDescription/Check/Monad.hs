@@ -95,7 +95,7 @@ data CheckPackageContentOps m = CheckPackageContentOps
   }
 
 -- | A record of operations needed to check contents *of the work tree*
--- (compare it with 'CheckPackageContentOps'). This is still `m` abstracted
+-- (compare it with t'CheckPackageContentOps'). This is still `m` abstracted
 -- in case in the future we can obtain the same infos other than from IO
 -- (e.g. a VCS work tree).
 data CheckPreDistributionOps m = CheckPreDistributionOps
@@ -130,7 +130,7 @@ data CheckCtx m = CheckCtx
     -- benchs), convenience.
   }
 
--- | Creates a pristing 'CheckCtx'. With pristine we mean everything that
+-- | Creates a pristing t'CheckCtx'. With pristine we mean everything that
 -- can be deduced by GPD but *not* user flags information.
 pristineCheckCtx
   :: CheckInterface m
@@ -145,12 +145,12 @@ pristineCheckCtx ci gpd =
         (desugarBuildToolSimple (packageName gpd) ens)
         (initPNames gpd)
 
--- | Adds useful bits to 'CheckCtx' (as now, whether we are operating under
+-- | Adds useful bits to t'CheckCtx' (as now, whether we are operating under
 -- a user off-by-default flag).
 initCheckCtx :: TargetAnnotation a -> CheckCtx m -> CheckCtx m
 initCheckCtx t c = c{ccFlag = taPackageFlag t}
 
--- | 'TargetAnnotation' collects contextual information on the target we are
+-- | t'TargetAnnotation' collects contextual information on the target we are
 -- realising: a buildup of the various slices of the target (a library,
 -- executable, etc. — is a monoid) whether we are under an off-by-default
 -- package flag.

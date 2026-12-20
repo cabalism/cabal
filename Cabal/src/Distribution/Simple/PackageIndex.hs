@@ -13,7 +13,7 @@
 -- rename it to 'UnitIndex'); but in the absence of internal libraries
 -- or Backpack each unit is equivalent to a package.
 --
--- While 'PackageIndex' is parametric over what it actually records,
+-- While t'PackageIndex' is parametric over what it actually records,
 -- it is in fact only ever instantiated with a single element:
 -- The 'InstalledPackageIndex' (defined here) contains a graph of
 -- 'InstalledPackageInfo's representing the packages in a
@@ -33,7 +33,7 @@
 --     preprocessors must know about the include paths of all
 --     transitive dependencies.)
 --
--- This 'PackageIndex' is NOT to be confused with
+-- This t'PackageIndex' is NOT to be confused with
 -- 'Distribution.Client.PackageIndex', which indexes packages only by
 -- 'PackageName' (this makes it suitable for indexing source packages,
 -- for which we don't know 'UnitId's.)

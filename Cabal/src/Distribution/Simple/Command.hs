@@ -10,7 +10,7 @@
 --
 -- This is to do with command line handling. The Cabal command line is
 -- organised into a number of named sub-commands (much like darcs). The
--- 'CommandUI' abstraction represents one of these sub-commands, with a name,
+-- t'CommandUI' abstraction represents one of these sub-commands, with a name,
 -- description, a set of flags. Commands can be associated with actions and
 -- run. It handles some common stuff automatically, like the @--help@ and
 -- command line completion flags. It is designed to allow other tools make

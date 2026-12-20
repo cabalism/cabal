@@ -127,7 +127,7 @@ defaultCompilerFlavor = case buildCompilerFlavor of
 -- Per compiler data
 -------------------------------------------------------------------------------
 
--- | 'PerCompilerFlavor' carries only info per GHC and GHCJS
+-- | t'PerCompilerFlavor' carries only info per GHC and GHCJS
 --
 -- Cabal parses only @ghc-options@ and @ghcjs-options@, others are omitted.
 data PerCompilerFlavor v = PerCompilerFlavor v v

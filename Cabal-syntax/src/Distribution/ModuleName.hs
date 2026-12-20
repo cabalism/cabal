@@ -85,7 +85,7 @@ validModuleComponent :: String -> Bool
 validModuleComponent [] = False
 validModuleComponent (c : cs) = isUpper c && all validModuleChar cs
 
--- | Construct a 'ModuleName' from a valid module name 'String'.
+-- | Construct a t'ModuleName' from a valid module name 'String'.
 --
 -- This is just a convenience function intended for valid module strings. It is
 -- an error if it is used with a string that is not a valid module name. If you
@@ -93,7 +93,7 @@ validModuleComponent (c : cs) = isUpper c && all validModuleChar cs
 instance IsString ModuleName where
   fromString = ModuleName . Text.pack
 
--- | Construct a 'ModuleName' from valid module components, i.e. parts
+-- | Construct a t'ModuleName' from valid module components, i.e. parts
 -- separated by dots.
 fromComponents :: [String] -> ModuleName
 fromComponents comps = fromString (intercalate "." comps)

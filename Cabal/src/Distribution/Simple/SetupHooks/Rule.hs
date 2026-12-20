@@ -194,7 +194,7 @@ data RulesNameSpace = RulesNameSpace
   deriving stock (Show, Eq, Ord, Generic)
   deriving anyclass (Binary, Structured)
 
--- | Internal function: create a 'RulesNameSpace' from a 'StaticPtrInfo'.
+-- | Internal function: create a t'RulesNameSpace' from a t'StaticPtrInfo'.
 staticPtrNameSpace :: StaticPtrInfo -> RulesNameSpace
 staticPtrNameSpace
   StaticPtrInfo
@@ -208,7 +208,7 @@ staticPtrNameSpace
       , rulesSrcLoc = srcLoc
       }
 
--- | 'Rule's are defined with rich types by the package.
+-- | t'Rule's are defined with rich types by the package.
 --
 -- The build system only has a limited view of these; most data consists of
 -- opaque 'ByteString's.
@@ -233,7 +233,7 @@ type RuleBinary = RuleData System
 --  - a description of the rule inputs and outputs.
 --
 -- Use 'staticRule' or 'dynamicRule' to construct a rule, overriding specific
--- fields, rather than directly using the 'Rule' constructor.
+-- fields, rather than directly using the v'Rule' constructor.
 data RuleData (scope :: Scope)
   = -- | Please use the 'staticRule' or 'dynamicRule' smart constructors
     -- instead of this constructor, in order to avoid relying on internal
@@ -345,7 +345,7 @@ dynamicRule dict depsCmd action dep res =
 -- consisting of a base directory and of a file path relative to that base
 -- directory path.
 --
--- In practice, this will be something like @'Location' dir ('moduleNameSymbolicPath' mod <.> "hs")@,
+-- In practice, this will be something like @v'Location' dir ('moduleNameSymbolicPath' mod <.> "hs")@,
 -- where:
 --
 --  - for a file dependency, @dir@ is one of the Cabal search directories,
@@ -389,7 +389,7 @@ instance Structured Location where
     where
       tr = Typeable.SomeTypeRep $ Typeable.typeRep @Location
 
--- | Get a (relative or absolute) un-interpreted path to a 'Location'.
+-- | Get a (relative or absolute) un-interpreted path to a t'Location'.
 location :: Location -> SymbolicPath Pkg File
 location (Location base rel) = base </> rel
 
@@ -526,8 +526,8 @@ rulesInNameSpace nameSpace f =
       runRulesT $
         f env
 
--- | Internal function: run the monadic 'Rules' computations in order
--- to obtain all the 'Rule's with their 'RuleId's.
+-- | Internal function: run the monadic t'Rules' computations in order
+-- to obtain all the t'Rule's with their t'RuleId's.
 computeRules
   :: Verbosity
   -> env
@@ -593,7 +593,7 @@ instance Binary (Static User fnTy) where
 -- component of the command, e.g. the specific file to run @happy@ on.
 type Command = CommandData User
 
--- | Internal datatype used for commands, both for the Hooks API ('Command')
+-- | Internal datatype used for commands, both for the Hooks API (t'Command')
 -- and for the build system.
 data CommandData (scope :: Scope) (arg :: Hs.Type) (res :: Hs.Type) = Command
   { actionPtr :: !(Static scope (arg -> res))
@@ -620,7 +620,7 @@ mkCommand dict action arg =
     , cmdInstances = UserStatic dict
     }
 
--- | Run a 'Command'.
+-- | Run a t'Command'.
 runCommand :: Command args res -> res
 runCommand (Command{actionPtr = UserStatic ptr, actionArg = ScopedArgument arg}) =
   deRefStaticPtr ptr arg

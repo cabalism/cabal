@@ -15,11 +15,11 @@
 --
 -- This manages everything to do with where files get installed (though does
 -- not get involved with actually doing any installation). It provides an
--- 'InstallDirs' type which is a set of directories for where to install
+-- t'InstallDirs' type which is a set of directories for where to install
 -- things. It also handles the fact that we use templates in these install
 -- dirs. For example most install dirs are relative to some @$prefix@ and by
 -- changing the prefix all other dirs still end up changed appropriately. So it
--- provides a 'PathTemplate' type and functions for substituting for these
+-- provides a t'PathTemplate' type and functions for substituting for these
 -- templates.
 module Distribution.Simple.InstallDirs
   ( InstallDirs (..)
@@ -148,7 +148,7 @@ appendSubdirs append dirs =
     , datasubdir = error "internal error InstallDirs.datasubdir"
     }
 
--- | The installation directories in terms of 'PathTemplate's that contain
+-- | The installation directories in terms of t'PathTemplate's that contain
 -- variables.
 --
 -- The defaults for most of the directories are relative to each other, in
@@ -257,7 +257,7 @@ defaultInstallDirs' False userInstall _hasLibs = do
 --
 -- The reason it is done this way is so that in 'prefixRelativeInstallDirs' we
 -- can replace 'prefix' with the 'PrefixVar' and get resulting
--- 'PathTemplate's that still have the 'PrefixVar' in them. Doing this makes it
+-- t'PathTemplate's that still have the 'PrefixVar' in them. Doing this makes it
 -- each to check which paths are relative to the $prefix.
 substituteInstallDirTemplates
   :: PathTemplateEnv
@@ -394,7 +394,7 @@ instance Structured PathTemplate
 
 type PathTemplateEnv = [(PathTemplateVariable, PathTemplate)]
 
--- | Convert a 'FilePath' to a 'PathTemplate' including any template vars.
+-- | Convert a 'FilePath' to a t'PathTemplate' including any template vars.
 toPathTemplate :: FilePath -> PathTemplate
 toPathTemplate fp =
   PathTemplate

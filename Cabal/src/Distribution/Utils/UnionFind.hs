@@ -24,17 +24,17 @@ import Data.STRef
 newtype Point s a = Point (STRef s (Link s a))
   deriving (Eq)
 
--- | Mutable write to a 'Point'
+-- | Mutable write to a t'Point'
 writePoint :: Point s a -> Link s a -> ST s ()
 writePoint (Point v) = writeSTRef v
 
--- | Read the current value of 'Point'.
+-- | Read the current value of t'Point'.
 readPoint :: Point s a -> ST s (Link s a)
 readPoint (Point v) = readSTRef v
 
--- | The internal data structure for a 'Point', which either records
+-- | The internal data structure for a t'Point', which either records
 -- the representative element of an equivalence class, or a link to
--- the 'Point' that actually stores the representative type.
+-- the t'Point' that actually stores the representative type.
 data Link s a
   = -- NB: it is too bad we can't say STRef Int#; the weights remain boxed
     Info {-# UNPACK #-} !(STRef s Int) {-# UNPACK #-} !(STRef s a)
@@ -47,7 +47,7 @@ fresh desc = do
   descriptor <- newSTRef desc
   Point `fmap` newSTRef (Info weight descriptor)
 
--- | Flatten any chains of links, returning a 'Point'
+-- | Flatten any chains of links, returning a t'Point'
 -- which points directly to the canonical representation.
 repr :: Point s a -> ST s (Point s a)
 repr point =
@@ -60,7 +60,7 @@ repr point =
     Info _ _ -> return point
 
 -- | Return the canonical element of an equivalence
--- class 'Point'.
+-- class t'Point'.
 find :: Point s a -> ST s a
 find point =
   -- Optimize length 0 and 1 case at expense of

@@ -9,7 +9,7 @@
 -- Portability :  portable
 --
 -- This has code for checking for various problems in packages. There is one
--- set of checks that just looks at a 'PackageDescription' in isolation and
+-- set of checks that just looks at a t'PackageDescription' in isolation and
 -- another set of checks that also looks at files in the package. Some of the
 -- checks are basic sanity checks, others are portability standards that we'd
 -- like to encourage. There is a 'PackageCheck' type that distinguishes the
@@ -149,7 +149,7 @@ checkConfiguredPackage pd = checkPackage (pd2gpd pd)
 
 -- | Sanity check things that requires looking at files in the package.
 -- This is a generalised version of 'checkPackageFiles' that can work in any
--- monad for which you can provide 'CheckPackageContentOps' operations.
+-- monad for which you can provide t'CheckPackageContentOps' operations.
 --
 -- The point of this extra generality is to allow doing checks in some virtual
 -- file system, for example a tarball in memory.
@@ -188,10 +188,10 @@ checkPackageFilesGPD verbosity gpd root =
     relative :: FilePath -> FilePath
     relative path = root </> path
 
--- | Same as  'checkPackageFilesGPD', but working with 'PackageDescription'.
+-- | Same as  'checkPackageFilesGPD', but working with t'PackageDescription'.
 --
 -- This function is included for legacy reasons, use 'checkPackageFilesGPD'
--- if you are working with 'GenericPackageDescription'.
+-- if you are working with t'GenericPackageDescription'.
 checkPackageFiles
   :: Verbosity -- Glob warn message verbosity.
   -> PackageDescription
@@ -213,14 +213,14 @@ checkPackageFiles verbosity pd oot =
 -- This way it is easier to see which one we are missing if we run into
 -- an “GPD should have 20 arguments but has been given only 19” error.
 
--- | 'GenericPackageDescription' checks. Remember that for historical quirks
+-- | t'GenericPackageDescription' checks. Remember that for historical quirks
 -- in the cabal codebase we have both `GenericPackageDescription` and
 -- `PackageDescription` and that PD is both a *field* of GPD and a concept
 -- of its own (i.e. a fully realised GPD).
 -- In this case we are checking (correctly) GPD, so for target info/checks
 -- you should walk condLibrary_ etc. and *not* the (empty) target info in
 -- PD. See 'pd2gpd' for a convenient hack when you only have
--- 'PackageDescription'.
+-- t'PackageDescription'.
 checkGenericPackageDescription
   :: Monad m
   => GenericPackageDescription

@@ -6,8 +6,8 @@
 -- Portability :  portable
 --
 -- This provides an abstraction which deals with configuring and running
--- programs. A 'Program' is a static notion of a known program. A
--- 'ConfiguredProgram' is a 'Program' that has been found on the current
+-- programs. A t'Program' is a static notion of a known program. A
+-- t'ConfiguredProgram' is a t'Program' that has been found on the current
 -- machine and is ready to be run (possibly with some user-supplied default
 -- args). Configuring a program involves finding its location and if necessary
 -- finding its version. There's reasonable default behavior for trying to find
@@ -118,7 +118,7 @@ instance Structured ProgramSearchPathEntry
 
 -- | Represents a program which has been configured and is thus ready to be run.
 --
--- These are usually made by configuring a 'Program', but if you have to
+-- These are usually made by configuring a t'Program', but if you have to
 -- construct one directly then start with 'simpleConfiguredProgram' and
 -- override any extra fields.
 data ConfiguredProgram = ConfiguredProgram
@@ -177,7 +177,7 @@ programPath = locationPath . programLocation
 suppressOverrideArgs :: ConfiguredProgram -> ConfiguredProgram
 suppressOverrideArgs prog = prog{programOverrideArgs = []}
 
--- | Make a simple 'ConfiguredProgram'.
+-- | Make a simple t'ConfiguredProgram'.
 --
 -- > simpleConfiguredProgram "foo" (FoundOnSystem path)
 simpleConfiguredProgram :: String -> ProgramLocation -> ConfiguredProgram

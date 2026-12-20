@@ -9,7 +9,7 @@
 -- Portability :  portable
 --
 -- This module defines 'PPSuffixHandler', which is a combination of a file
--- extension and a function for configuring a 'PreProcessor'. It also defines
+-- extension and a function for configuring a t'PreProcessor'. It also defines
 -- a bunch of known built-in preprocessors like @cpp@, @cpphs@, @c2hs@,
 -- @hsc2hs@, @happy@, @alex@ etc and lists them in 'knownSuffixHandlers'.
 -- On top of this it provides a function for actually preprocessing some sources
@@ -122,7 +122,7 @@ runSimplePreProcessor
 runSimplePreProcessor pp inFile outFile verbosity =
   runPreProcessor pp (".", inFile) (".", outFile) verbosity
 
--- | A preprocessor for turning non-Haskell files with the given 'Suffix'
+-- | A preprocessor for turning non-Haskell files with the given t'Suffix'
 -- (i.e. file extension) into plain Haskell source files.
 type PPSuffixHandler =
   (Suffix, BuildInfo -> LocalBuildInfo -> ComponentLocalBuildInfo -> PreProcessor)

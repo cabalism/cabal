@@ -74,7 +74,7 @@ versionGuardMultilibs = do
         , "To use this syntax the package needs to specify at least 'cabal-version: 3.4'."
         ]
 
--- | Smart constructor of 'Mixin', enforces invariant.
+-- | Smart constructor of t'Mixin', enforces invariant.
 --
 -- @since 3.4.0.0
 mkMixin :: PackageName -> LibraryName -> IncludeRenaming -> Mixin

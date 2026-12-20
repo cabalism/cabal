@@ -21,9 +21,9 @@ import qualified Data.Set as Set
 -----------------------------------------------------------------------
 -- Module shapes
 
--- | A 'ModuleShape' describes the provisions and requirements of
--- a library.  We can extract a 'ModuleShape' from an
--- 'InstalledPackageInfo'.
+-- | A t'ModuleShape' describes the provisions and requirements of
+-- a library.  We can extract a t'ModuleShape' from an
+-- t'InstalledPackageInfo'.
 data ModuleShape = ModuleShape
   { modShapeProvides :: OpenModuleSubst
   , modShapeRequires :: Set ModuleName

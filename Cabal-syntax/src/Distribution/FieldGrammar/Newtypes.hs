@@ -132,7 +132,7 @@ instance Sep NoCommaFSep where
 -- type @a@ are parsed and pretty-printed as @b@.
 newtype List sep b a = List {_getList :: [a]}
 
--- | 'alaList' and 'alaList'' are simply 'List', with additional phantom
+-- | 'alaList' and 'alaList'' are simply t'List', with additional phantom
 -- arguments to constrain the resulting type
 --
 -- >>> :t alaList VCat
@@ -155,12 +155,12 @@ instance (Coercible a b, Sep sep, Pretty b) => Pretty (List sep b a) where
 
 --
 
--- | Like 'List', but for 'Set'.
+-- | Like t'List', but for 'Set'.
 --
 -- @since 3.2.0.0
 newtype Set' sep b a = Set' {_getSet :: Set a}
 
--- | 'alaSet' and 'alaSet'' are simply 'Set'' constructor, with additional phantom
+-- | 'alaSet' and 'alaSet'' are simply t'Set'' constructor, with additional phantom
 -- arguments to constrain the resulting type
 --
 -- >>> :t alaSet VCat
@@ -187,12 +187,12 @@ instance (Coercible a b, Sep sep, Pretty b) => Pretty (Set' sep b a) where
 
 --
 
--- | Like 'List', but for 'NonEmpty'.
+-- | Like t'List', but for 'NonEmpty'.
 --
 -- @since 3.2.0.0
 newtype NonEmpty' sep b a = NonEmpty' {_getNonEmpty :: NonEmpty a}
 
--- | 'alaNonEmpty' and 'alaNonEmpty'' are simply 'NonEmpty'' constructor, with additional phantom
+-- | 'alaNonEmpty' and 'alaNonEmpty'' are simply t'NonEmpty'' constructor, with additional phantom
 -- arguments to constrain the resulting type
 --
 -- >>> :t alaNonEmpty VCat
@@ -245,7 +245,7 @@ instance Parsec a => Parsec (MQuoted a) where
 instance Pretty a => Pretty (MQuoted a) where
   pretty = pretty . getMQuoted
 
--- | Filepath are parsed as 'Token'.
+-- | Filepath are parsed as t'Token'.
 newtype FilePathNT = FilePathNT {getFilePathNT :: String}
 
 instance Parsec FilePathNT where

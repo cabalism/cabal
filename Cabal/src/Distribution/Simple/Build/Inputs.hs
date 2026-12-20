@@ -43,7 +43,7 @@ data PreBuildComponentInputs = PreBuildComponentInputs
   -- ^ Information about an individual component
   }
 
--- | Get the @'Verbosity'@ from the context the component being built is in.
+-- | Get the @t'Verbosity'@ from the context the component being built is in.
 buildVerbosity :: PreBuildComponentInputs -> VerbosityFlags
 buildVerbosity = buildingWhatVerbosity . buildingWhat
 
@@ -65,10 +65,10 @@ buildIsLib = do
 buildCLBI :: PreBuildComponentInputs -> ComponentLocalBuildInfo
 buildCLBI = targetCLBI . targetInfo
 
--- | Get the @'BuildInfo'@ of the component being built.
+-- | Get the @t'BuildInfo'@ of the component being built.
 buildBI :: PreBuildComponentInputs -> BuildInfo
 buildBI = componentBuildInfo . buildComponent
 
--- | Get the @'Compiler'@ being used to build the component.
+-- | Get the @t'Compiler'@ being used to build the component.
 buildCompiler :: PreBuildComponentInputs -> Compiler
 buildCompiler = compiler . localBuildInfo

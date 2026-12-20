@@ -390,7 +390,7 @@ flibBuildDir lbi flib = buildDir lbi </> makeRelativePathEx (nm </> nm ++ "-tmp"
   where
     nm = unUnqualComponentName $ foreignLibName flib
 
--- | The name of the stub executable associated with a library 'TestSuite'.
+-- | The name of the stub executable associated with a library t'TestSuite'.
 stubName :: TestSuite -> FilePath
 stubName t = unUnqualComponentName (testName t) ++ "Stub"
 

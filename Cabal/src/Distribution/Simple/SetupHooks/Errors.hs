@@ -68,7 +68,7 @@ data RulesException
       -- ^ outputs of dependency
       Word
       -- ^ the invalid index
-  | -- | A duplicate 'RuleId' in the construction of pre-build rules.
+  | -- | A duplicate t'RuleId' in the construction of pre-build rules.
     DuplicateRuleId !RuleId !Rule !Rule
 
 deriving instance Show RulesException

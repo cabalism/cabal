@@ -36,7 +36,7 @@ newtype UnqualComponentName = UnqualComponentName Text
     , Monoid -- TODO: bad enabler of bad monoids
     )
 
--- | Convert 'UnqualComponentName' to 'String'
+-- | Convert t'UnqualComponentName' to 'String'
 --
 -- @since 2.0.0.2
 unUnqualComponentName :: UnqualComponentName -> String
@@ -46,12 +46,12 @@ unUnqualComponentName (UnqualComponentName s) = Text.unpack s
 unUnqualComponentNameST :: UnqualComponentName -> Text
 unUnqualComponentNameST (UnqualComponentName s) = s
 
--- | Construct a 'UnqualComponentName' from a 'String'
+-- | Construct a t'UnqualComponentName' from a 'String'
 --
 -- 'mkUnqualComponentName' is the inverse to 'unUnqualComponentName'
 --
 -- Note: No validations are performed to ensure that the resulting
--- 'UnqualComponentName' is valid
+-- t'UnqualComponentName' is valid
 --
 -- @since 2.0.0.2
 mkUnqualComponentName :: String -> UnqualComponentName

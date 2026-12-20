@@ -235,14 +235,14 @@ testOption pkg_descr lbi suite template =
 -- Test stub ----------
 
 -- | The filename of the source file for the stub executable associated with a
--- library 'TestSuite'.
+-- library t'TestSuite'.
 stubFilePath :: PD.TestSuite -> FilePath
 stubFilePath t = stubName t <.> "hs"
 
--- | Write the source file for a library 'TestSuite' stub executable.
+-- | Write the source file for a library t'TestSuite' stub executable.
 writeSimpleTestStub
   :: PD.TestSuite
-  -- ^ library 'TestSuite' for which a stub
+  -- ^ library t'TestSuite' for which a stub
   -- is being created
   -> FilePath
   -- ^ path to directory where stub source
@@ -290,8 +290,8 @@ stubMain tests = do
             }
 
 -- | The test runner used in library "TestSuite" stub executables.  Runs a list
--- of 'Test's.  An executable calling this function is meant to be invoked as
--- the child of a Cabal process during @.\/setup test@.  A 'TestSuiteLog',
+-- of t'Test's.  An executable calling this function is meant to be invoked as
+-- the child of a Cabal process during @.\/setup test@.  A t'TestSuiteLog',
 -- provided by Cabal, is read from the standard input; it supplies the name of
 -- the test suite and the location of the machine-readable test suite log file.
 -- Human-readable log information is written to the standard output for capture
@@ -322,7 +322,7 @@ stubRunTests tests = do
       (\d -> Just (optionName opt, d)) =<< optionDefault opt
     defaultOptions testInst = mapMaybe maybeDefaultOption $ options testInst
 
--- | From a test stub, write the 'TestSuiteLog' to temporary file for the calling
+-- | From a test stub, write the t'TestSuiteLog' to temporary file for the calling
 -- Cabal process to read.
 stubWriteLog :: FilePath -> UnqualComponentName -> TestLogs -> IO ()
 stubWriteLog f n logs = do

@@ -79,7 +79,7 @@ mkComponentsGraph enabled pkg_descr =
           ln <- NES.toList lns
           return (CLibName ln)
 
--- | Given the package description and a 'PackageDescription' (used
+-- | Given the package description and a t'PackageDescription' (used
 -- to determine if a package name is internal or not), sort the
 -- components in dependency order (fewest dependencies first).  This is
 -- NOT necessarily the build order (although it is in the absence of

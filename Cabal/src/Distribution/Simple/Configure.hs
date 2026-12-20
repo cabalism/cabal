@@ -16,10 +16,10 @@
 -- description; resolve the package dependencies; check if all the extensions
 -- used by this package are supported by the compiler; check that all the build
 -- tools are available (including version checks if appropriate); checks for
--- any required @pkg-config@ packages (updating the 'BuildInfo' with the
+-- any required @pkg-config@ packages (updating the t'BuildInfo' with the
 -- results)
 --
--- Then based on all this it saves the info in the 'LocalBuildInfo' and writes
+-- Then based on all this it saves the info in the t'LocalBuildInfo' and writes
 -- it out to the @dist\/setup-config@ file. It also displays various details to
 -- the user, the amount of information displayed depending on the verbosity
 -- level.
@@ -330,7 +330,7 @@ maybeGetPersistBuildConfig
 maybeGetPersistBuildConfig mbWorkDir =
   fmap (either (const Nothing) Just) . tryGetPersistBuildConfig mbWorkDir
 
--- | After running configure, output the 'LocalBuildInfo' to the
+-- | After running configure, output the t'LocalBuildInfo' to the
 -- 'localBuildInfoFile'.
 writePersistBuildConfig
   :: Maybe (SymbolicPath CWD (Dir Pkg))
@@ -338,7 +338,7 @@ writePersistBuildConfig
   -> SymbolicPath Pkg (Dir Dist)
   -- ^ The @dist@ directory path.
   -> LocalBuildInfo
-  -- ^ The 'LocalBuildInfo' to write.
+  -- ^ The t'LocalBuildInfo' to write.
   -> IO ()
 writePersistBuildConfig mbWorkDir distPref lbi = do
   createDirectoryIfMissing False (i distPref)
@@ -479,7 +479,7 @@ configure p cfg = do
 
 -- | Run the @Cabal@ library configure phase.
 --
--- NB: this function does /not/ persist the resulting 'LocalBuildInfo' to the
+-- NB: this function does /not/ persist the resulting t'LocalBuildInfo' to the
 -- @setup-config@ file; that is the responsibility of callers.
 configure_setupHooks
   :: ConfigureHooks
@@ -811,7 +811,7 @@ computeLocalBuildConfig verbHandles cfg comp programDb = do
       , withBuildOptions = buildOptions
       }
 
--- | Compute a default 'LBC.BuildOptions' from 'ConfigFlags', applying
+-- | Compute a default 'LBC.BuildOptions' from t'ConfigFlags', applying
 -- compiler-specific defaults but without compiler capability checks
 -- (see 'adjustBuildOptionsAndWarn' for that).
 buildOptionsFromConfigFlags
@@ -916,8 +916,8 @@ buildOptionsFromConfigFlags verbosity cfg comp = do
         , programSuffix = flagToMaybe $ configProgSuffix cfg
         }
 
--- | Adjust 'LBC.BuildOptions' to be compatible with the given 'Compiler' and
--- 'ProgramDb'.
+-- | Adjust 'LBC.BuildOptions' to be compatible with the given t'Compiler' and
+-- t'ProgramDb'.
 --
 -- See also 'adjustBuildOptionsAndWarn', which additionally informs the user
 -- of unavailable requested features via warning messages.
@@ -2028,7 +2028,7 @@ selectDependencies
     return (externalPkgDeps, promisedPkgDeps)
 
 -- | Select and apply coverage settings for the build based on the
--- 'ConfigFlags' and 'Compiler'.
+-- t'ConfigFlags' and t'Compiler'.
 configureCoverage
   :: Verbosity
   -> ConfigFlags
@@ -2068,7 +2068,7 @@ configureCoverage verbosity cfg comp = do
 
 -- | Compute the effective value of the profiling flags
 -- @--enable-library-profiling@ and @--enable-executable-profiling@
--- from the specified 'ConfigFlags'.  This may be useful for
+-- from the specified t'ConfigFlags'.  This may be useful for
 -- external Cabal tools which need to interact with Setup in
 -- a backwards-compatible way: the most predictable mechanism
 -- for enabling profiling across many legacy versions is to
@@ -2100,7 +2100,7 @@ computeEffectiveProfiling cfg =
    in (tryLibProfiling, tryLibProfilingShared, tryExeProfiling)
 
 -- | Select and apply profiling settings for the build based on the
--- 'ConfigFlags' and 'Compiler'.
+-- t'ConfigFlags' and t'Compiler'.
 configureProfiling
   :: Verbosity
   -> ConfigFlags
@@ -2429,7 +2429,7 @@ getInstalledPackagesMonitorFiles verbosity comp mbWorkDir packageDBs progdb plat
       return []
 
 -- | Looks up the 'InstalledPackageInfo' of the given 'UnitId's from the
--- 'PackageDBStack' in the 'LocalBuildInfo'.
+-- 'PackageDBStack' in the t'LocalBuildInfo'.
 getInstalledPackagesById
   :: Exception (VerboseException exception)
   => Verbosity
@@ -2592,8 +2592,8 @@ configureRequiredPrograms verbosity deps progdb =
 
 -- | Configure a required program, ensuring that it exists in the PATH
 -- (or where the user has specified the program must live) and making it
--- available for use via the 'ProgramDb' interface.  If the program is
--- known (exists in the input 'ProgramDb'), we will make sure that the
+-- available for use via the t'ProgramDb' interface.  If the program is
+-- known (exists in the input t'ProgramDb'), we will make sure that the
 -- program matches the required version; otherwise we will accept
 -- any version of the program and assume that it is a simpleProgram.
 configureRequiredProgram
@@ -2770,7 +2770,7 @@ configurePkgconfigPackages verbosity pkg_descr progdb enabled
       ldflags_static <- pkgconfig ("--libs" : "--static" : pkgs)
       return (ccLdOptionsBuildInfo (words ccflags) (words ldflags) (words ldflags_static))
 
--- | Makes a 'BuildInfo' from C compiler and linker flags.
+-- | Makes a t'BuildInfo' from C compiler and linker flags.
 --
 -- This can be used with the output from configuration programs like pkg-config
 -- and similar package-specific programs like mysql-config, freealut-config etc.
@@ -2835,7 +2835,7 @@ configCompilerEx (Just hcFlavor) hcPath hcPkg progdb verbosity = do
   return (comp, fromMaybe buildPlatform maybePlatform, programDb)
 
 -- | The compiler and its package tool (@ghc@ and @ghc-pkg@), looked up in the
--- 'ProgramDb' that 'configCompilerEx' returned together with the 'Compiler'.
+-- t'ProgramDb' that 'configCompilerEx' returned together with the t'Compiler'.
 --
 -- 'configCompilerEx' always puts both programs there, so a missing one is a
 -- bug and this function crashes rather than search for another executable.
