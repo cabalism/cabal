@@ -83,7 +83,7 @@ tests =
   , buildDependsTwiceTest
   , testGroup "a value the option accepts can be shown" (map acceptedTest v2Commands)
   , testGroup "the options shown parse back to the same" (map roundTripTest v2Commands)
-  , testCase "the names that begin another name" $ sort (ordNub (concatMap beginAnother v2Commands)) @?= namesThatBeginAnother
+  , testCase "the names that begin another name" $ Map.toList (Map.fromListWith (\new old -> sort (ordNub (old ++ new))) (concatMap beginAnother v2Commands)) @?= namesThatBeginAnother
   , testCase "the options with an optional argument" $ sort (ordNub (concatMap optionalArguments v2Commands)) @?= optionalArgumentOptions
   ]
 
@@ -578,53 +578,51 @@ roundTripTest (SomeCommand command) =
       pure . forAllShrink (genSome es) (shrinkList (const [])) $ \given ->
         flagsFor command (shown command given) === Just (shown command given)
 
--- | The long names that another long name of the same command begins with.
--- Each is taken as itself, not as an abbreviation of the longer name.
---
--- Besides the singular of each pair such as @--ghc-option@ and
--- @--ghc-options@, these include @--ghc@, which begins @--ghc-options@,
--- @--lib@, which begins @--library-profiling-detail@, and @--ignore@,
--- which begins @--ignore-project@.
-namesThatBeginAnother :: [String]
+-- | The long names that another long name of the same command begins
+-- with, each with the names it begins. Each is taken as itself, not as an
+-- abbreviation of a longer name.
+namesThatBeginAnother :: [(String, [String])]
 namesThatBeginAnother =
-  [ "alex-option"
-  , "ar-option"
-  , "benchmark-option"
-  , "c2hs-option"
-  , "cpphs-option"
-  , "disable-profiling"
-  , "doctest-option"
-  , "enable-profiling"
-  , "extra-lib-dirs"
-  , "gcc-option"
-  , "ghc"
-  , "ghc-option"
-  , "ghc-pkg-option"
-  , "haddock-html"
-  , "haddock-hyperlink-source"
-  , "haddock-option"
-  , "happy-option"
-  , "hpc-option"
-  , "hsc2hs-option"
-  , "hscolour-option"
-  , "ignore"
-  , "jhc-option"
-  , "ld-option"
-  , "lib"
-  , "pkg-config-option"
-  , "project-file"
-  , "runghc-option"
-  , "strip-option"
-  , "tar-option"
-  , "test-option"
-  , "with-ghc"
+  [ "alex-option" `begins` ["alex-options"]
+  , "ar-option" `begins` ["ar-options"]
+  , "benchmark-option" `begins` ["benchmark-options"]
+  , "c2hs-option" `begins` ["c2hs-options"]
+  , "cpphs-option" `begins` ["cpphs-options"]
+  , "disable-profiling" `begins` ["disable-profiling-shared"]
+  , "doctest-option" `begins` ["doctest-options"]
+  , "enable-profiling" `begins` ["enable-profiling-shared"]
+  , "extra-lib-dirs" `begins` ["extra-lib-dirs-static"]
+  , "gcc-option" `begins` ["gcc-options"]
+  , "ghc" `begins` ["ghc-option", "ghc-options", "ghc-pkg-option", "ghc-pkg-options"]
+  , "ghc-option" `begins` ["ghc-options"]
+  , "ghc-pkg-option" `begins` ["ghc-pkg-options"]
+  , "haddock-html" `begins` ["haddock-html-location"]
+  , "haddock-hyperlink-source" `begins` ["haddock-hyperlink-sources"]
+  , "haddock-option" `begins` ["haddock-options"]
+  , "happy-option" `begins` ["happy-options"]
+  , "hpc-option" `begins` ["hpc-options"]
+  , "hsc2hs-option" `begins` ["hsc2hs-options"]
+  , "hscolour-option" `begins` ["hscolour-options"]
+  , "ignore" `begins` ["ignore-project"]
+  , "jhc-option" `begins` ["jhc-options"]
+  , "ld-option" `begins` ["ld-options"]
+  , "lib" `begins` ["library-profiling-detail"]
+  , "pkg-config-option" `begins` ["pkg-config-options"]
+  , "project-file" `begins` ["project-file-parser"]
+  , "runghc-option" `begins` ["runghc-options"]
+  , "strip-option" `begins` ["strip-options"]
+  , "tar-option" `begins` ["tar-options"]
+  , "test-option" `begins` ["test-options"]
+  , "with-ghc" `begins` ["with-ghc-pkg"]
   ]
+  where
+    begins name longerNames = (name, longerNames)
 
 -- | The long names of a command that another of its long names begins
--- with.
-beginAnother :: SomeCommand -> [String]
+-- with, each with the names it begins.
+beginAnother :: SomeCommand -> [(String, [String])]
 beginAnother (SomeCommand command) =
-  [name | name <- names, any (\other -> name /= other && name `isPrefixOf` other) names]
+  [(name, others) | name <- names, let others = [other | other <- names, name /= other, name `isPrefixOf` other], not (null others)]
   where
     names = ordNub [long | OptionField _ descrs <- commandOptions command ParseArgs, descr <- descrs, (_, longs) <- descrNames descr, long <- longs]
 
