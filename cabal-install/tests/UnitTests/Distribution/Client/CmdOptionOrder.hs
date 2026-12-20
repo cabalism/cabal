@@ -16,6 +16,12 @@
 -- other options as well, and 'defaults' what each command shows before any
 -- option is given.
 --
+-- The rest of the tests are of behaviour that a parser would have to keep.
+-- 'repeatTest' is for an option given twice, 'acceptedTest' for a value
+-- that is accepted and only later found to be bad, 'roundTripTest' for
+-- showing the flags as options and parsing those, and two tables list the
+-- names that begin another name and the options with an optional argument.
+--
 -- 'positiveNegativeTest' checks the positive and the negative spelling of
 -- each option that has both against each other, and
 -- 'negativeSameAsPositive' lists the options that fail it.
@@ -55,7 +61,7 @@ import Control.Applicative ((<|>))
 import Control.Exception (SomeException, evaluate, try)
 import Control.Monad (filterM)
 import Data.Either (isRight)
-import Data.List (find, isSuffixOf, mapAccumL, (\\))
+import Data.List (find, isPrefixOf, isSuffixOf, mapAccumL, sort, (\\))
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Set as Set
@@ -73,6 +79,12 @@ tests =
   , testGroup "an option leaves what the other groups show alone" (map othersTest v2Commands)
   , testGroup "the negative of an option differs from the positive, and the last one wins" (map positiveNegativeTest v2Commands)
   , noPreferOldestTest
+  , testGroup "an option given twice adds to a list or the last one wins" (map repeatTest v2Commands)
+  , buildDependsTwiceTest
+  , testGroup "a value the option accepts can be shown" (map acceptedTest v2Commands)
+  , testGroup "the options shown parse back to the same" (map roundTripTest v2Commands)
+  , testCase "the names that begin another name" $ sort (ordNub (concatMap beginAnother v2Commands)) @?= namesThatBeginAnother
+  , testCase "the options with an optional argument" $ sort (ordNub (concatMap optionalArguments v2Commands)) @?= optionalArgumentOptions
   ]
 
 -- | The exceptions found, one or two for each of the groups of more than
@@ -222,12 +234,20 @@ instance Show (Edit flags) where
 -- Some readers accept a value that is only found to be bad when the flags
 -- are shown, so each candidate is tried on the default flags first.
 edits :: CommandUI flags -> IO [Edit flags]
-edits command = concat <$> traverse keepValid candidates
+edits command = concat <$> traverse keepValid (candidates command)
   where
-    keepValid (keep, cs) = take keep <$> filterM valid cs
-    valid e = isRight <$> (try (evaluate (length (concat (shown command [e])))) :: IO (Either SomeException Int))
+    keepValid (keep, cs) = take keep <$> filterM (valid command) cs
 
-    candidates =
+-- | Whether the flags can be shown after this option.
+valid :: CommandUI flags -> Edit flags -> IO Bool
+valid command e = isRight <$> (try (evaluate (length (concat (shown command [e])))) :: IO (Either SomeException Int))
+
+-- | For each option, the values to try and how many of them to keep.
+candidates :: CommandUI flags -> [(Int, [Edit flags])]
+candidates command =
+  found
+  where
+    found =
       [ (keep, [Edit name lbl setter | (lbl, setter) <- cs])
       | (n, OptionField name descrs) <- zip [0 :: Int ..] (commandOptions command ParseArgs)
       , descr <- descrs
@@ -486,3 +506,161 @@ noPreferOldestTest :: TestTree
 noPreferOldestTest =
   expectFailBecause "--no-prefer-oldest prefers the oldest versions" . testCase "v2-build --no-prefer-oldest" $
     changesFor CmdBuild.buildCommand ["--no-prefer-oldest"] @?= Just []
+
+-- | The options that, given twice, neither add to a list nor let the last
+-- one win.
+--
+-- The setter of @--build-depends@ is handed the dependencies so far with
+-- the new one added, and adds the dependencies so far to that again.
+--
+-- >>> changesFor CmdRepl.replCommand ["--build-depends=a", "--build-depends=b"]
+-- Just ["--build-depends=a","--build-depends=b","--build-depends=a"]
+repeatOddly :: [String]
+repeatOddly = ["build-depends"]
+
+-- | An option that takes an argument, given twice with different values,
+-- shows either both values in the order given or the second value. The
+-- options of 'repeatOddly' are the only ones that do neither.
+repeatTest :: SomeCommand -> TestTree
+repeatTest (SomeCommand command) =
+  testCase (commandName command) $ do
+    es <- edits command
+    let changes = (\\ shown command []) . shown command
+        twice = [(a, b) | (a, b) <- zip es (drop 1 es), editOption a == editOption b, all (('=' `elem`) . editLabel) [a, b]]
+        odd' = ordNub [editOption a | (a, b) <- twice, changes [a, b] `notElem` [changes [a] ++ changes [b], changes [b]]]
+    odd' @?= [name | name <- ordNub (map (editOption . fst) twice), name `elem` repeatOddly]
+
+-- | A known failure. The first dependency is there twice.
+buildDependsTwiceTest :: TestTree
+buildDependsTwiceTest =
+  expectFailBecause "--build-depends given twice repeats the first" . testCase "v2-repl --build-depends=a --build-depends=b" $
+    changesFor CmdRepl.replCommand ["--build-depends=a", "--build-depends=b"] @?= Just ["--build-depends=a", "--build-depends=b"]
+
+-- | The options that accept a value when parsing that is only found to be
+-- bad later, with a call to 'error', when the flag is used. For these two
+-- the argument is a level, and any text is accepted.
+acceptedThenBad :: [String]
+acceptedThenBad = ["optimization", "debug-info"]
+
+-- | Each value an option accepts leaves flags that can be shown. The options
+-- of 'acceptedThenBad' are the only ones with a value that fails this.
+acceptedTest :: SomeCommand -> TestTree
+acceptedTest (SomeCommand command) =
+  testCase (commandName command) $ do
+    let cs = concatMap snd (candidates command)
+    bad <- filterM (fmap not . valid command) cs
+    ordNub (map editOption bad) @?= [name | name <- ordNub (map editOption cs), name `elem` acceptedThenBad]
+
+-- | The options that are left out of 'roundTripTest', as the flags they
+-- leave do not parse back to the same flags.
+--
+-- The flags are shown in the order the command lists its options, which
+-- puts @--project-file@ before @--ignore-project@, and in that order
+-- @--ignore-project@ is ignored (#12651).
+--
+-- >>> flagsFor CmdSdist.sdistCommand ["--ignore-project", "--project-file=x"]
+-- Just ["--project-file=x","--ignore-project","--verbose=1"]
+--
+-- >>> flagsFor CmdSdist.sdistCommand ["--project-file=x", "--ignore-project", "--verbose=1"]
+-- Just ["--project-file=x","--no-ignore-project","--verbose=1"]
+--
+-- @--build-depends@ is in 'repeatOddly'.
+shownDifferently :: [String]
+shownDifferently = ["ignore-project", "build-depends"]
+
+-- | The flags after any number of options, shown as options, parse back to
+-- flags that are shown the same.
+roundTripTest :: SomeCommand -> TestTree
+roundTripTest (SomeCommand command) =
+  withResource (edits command) (const (pure ())) $ \getEdits ->
+    testProperty (commandName command) . idempotentIOProperty $ do
+      es <- filter ((`notElem` shownDifferently) . editOption) <$> getEdits
+      pure . forAllShrink (genSome es) (shrinkList (const [])) $ \given ->
+        flagsFor command (shown command given) === Just (shown command given)
+
+-- | The long names that another long name of the same command begins with.
+-- Each is taken as itself, not as an abbreviation of the longer name.
+--
+-- Besides the singular of each pair such as @--ghc-option@ and
+-- @--ghc-options@, these include @--ghc@, which begins @--ghc-options@,
+-- @--lib@, which begins @--library-profiling-detail@, and @--ignore@,
+-- which begins @--ignore-project@.
+namesThatBeginAnother :: [String]
+namesThatBeginAnother =
+  [ "alex-option"
+  , "ar-option"
+  , "benchmark-option"
+  , "c2hs-option"
+  , "cpphs-option"
+  , "disable-profiling"
+  , "doctest-option"
+  , "enable-profiling"
+  , "extra-lib-dirs"
+  , "gcc-option"
+  , "ghc"
+  , "ghc-option"
+  , "ghc-pkg-option"
+  , "haddock-html"
+  , "haddock-hyperlink-source"
+  , "haddock-option"
+  , "happy-option"
+  , "hpc-option"
+  , "hsc2hs-option"
+  , "hscolour-option"
+  , "ignore"
+  , "jhc-option"
+  , "ld-option"
+  , "lib"
+  , "pkg-config-option"
+  , "project-file"
+  , "runghc-option"
+  , "strip-option"
+  , "tar-option"
+  , "test-option"
+  , "with-ghc"
+  ]
+
+-- | The long names of a command that another of its long names begins
+-- with.
+beginAnother :: SomeCommand -> [String]
+beginAnother (SomeCommand command) =
+  [name | name <- names, any (\other -> name /= other && name `isPrefixOf` other) names]
+  where
+    names = ordNub [long | OptionField _ descrs <- commandOptions command ParseArgs, descr <- descrs, (_, longs) <- descrNames descr, long <- longs]
+
+-- | The options with an optional argument, each with its names. Given
+-- without an argument, each takes a default.
+--
+-- >>> changesFor CmdBuild.buildCommand ["-j"]
+-- Just ["--jobs=$ncpus"]
+--
+-- >>> changesFor CmdBuild.buildCommand ["-j4"]
+-- Just ["--jobs=4"]
+optionalArgumentOptions :: [(String, [String])]
+optionalArgumentOptions =
+  [ ("allow-newer", ["--allow-newer"])
+  , ("allow-older", ["--allow-older"])
+  , ("debug-info", ["-g", "--enable-debug-info"])
+  , ("jobs", ["-j", "--jobs"])
+  , ("minor", ["--minor"])
+  , ("optimization", ["-O", "--enable-optimization", "--enable-optimisation"])
+  , ("output", ["--output"])
+  , ("prologue", ["--prologue"])
+  , ("verbose", ["-v", "--verbose"])
+  ]
+
+-- | The options of a command with an optional argument.
+optionalArguments :: SomeCommand -> [(String, [String])]
+optionalArguments (SomeCommand command) =
+  [ (name, [['-', short] | short <- shorts] ++ ["--" ++ long | long <- longs])
+  | OptionField name descrs <- commandOptions command ParseArgs
+  , OptArg _ (shorts, longs) _ _ _ _ <- descrs
+  ]
+
+-- | The short and long names of each spelling of an option.
+descrNames :: OptDescr flags -> [(String, [String])]
+descrNames descr = case descr of
+  ReqArg _ names _ _ _ -> [names]
+  OptArg _ names _ _ _ _ -> [names]
+  ChoiceOpt choices -> [names | (_, names, _, _) <- choices]
+  BoolOpt _ positive negative _ _ -> [positive, negative]
