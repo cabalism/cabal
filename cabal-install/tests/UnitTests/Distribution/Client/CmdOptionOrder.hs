@@ -337,28 +337,30 @@ candidates command =
 
     -- Values of its own for an option that takes any text, then the sample
     -- values for the options that are particular.
-    values n = ["a" ++ show n, "b" ++ show n] ++ sampleValues ++ ["2", "never", "foo ==2.0"]
+    values n = ["a" ++ show n, "b" ++ show n] ++ concat sampleValues
 
     spelling (shorts, longs) = case (longs, shorts) of
       (long : _, _) -> "--" ++ long
       (_, short : _) -> ['-', short]
       _ -> ""
 
--- | Values for the options that do not take any text. This is the smallest
--- set that gives each of them, across all the commands, a value it accepts.
--- Each entry names the options that accept no other value in the set.
-sampleValues :: [String]
+-- | Values for the options that do not take any text. Each row has the
+-- values for the options named beside it, which accept no other value here.
+-- A row with two values lets its options be given twice with different
+-- values.
+sampleValues :: [[String]]
 sampleValues =
-  [ "1" -- --verbose, --jobs, --max-backjumps, --cabal-lib-version
-  , "always" -- --test-show-details, --overwrite-policy, --write-ghc-environment-files
-  , "foo ==1.0" -- --constraint
-  , "HEAD" -- --index-state
-  , "Sig=foo-1.0:Impl" -- --instantiate-with
-  , "copy" -- --install-method
-  , "latest" -- --prefer-version
-  , "legacy" -- --project-file-parser
-  , "modular" -- --solver
-  , "none" -- --remote-build-reporting, --reject-unconstrained-dependencies
+  [ ["1", "2"] -- --verbose, --jobs, --max-backjumps, --cabal-lib-version
+  , ["always", "never"] -- --test-show-details, --overwrite-policy, --write-ghc-environment-files
+  , ["foo ==1.0", "foo ==2.0"] -- --constraint
+  , ["HEAD", "2020-01-01T00:00:00Z"] -- --index-state
+  , ["Sig=foo-1.0:Impl", "Sig=foo-2.0:Impl"] -- --instantiate-with
+  , ["copy", "symlink"] -- --install-method
+  , ["latest", "oldest"] -- --prefer-version
+  , ["legacy", "parsec"] -- --project-file-parser
+  , ["modular"] -- --solver, which accepts nothing else
+  , ["none", "anonymous"] -- --remote-build-reporting
+  , ["none", "all"] -- --reject-unconstrained-dependencies
   ]
 
 -- | The flags after the options are given in this order, shown as options.
