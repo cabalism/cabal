@@ -6,10 +6,10 @@
 -- matters, as with @--enable-tests --disable-tests@, where the last one
 -- wins.
 --
--- Most groups are a single option. 'sharedGroups' lists the others. An
--- option that starts to depend on an option outside its group fails
--- 'orderTest', and a group that no longer needs to be one fails
--- 'groupsTest'.
+-- Most groups are a single option. 'sharedGroups' lists the others, and
+-- 'exceptions' shows each of them as an expected failure. An option that
+-- starts to depend on an option outside its group fails 'orderTest', and a
+-- group that no longer needs to be one fails 'groupsTest'.
 module UnitTests.Distribution.Client.CmdOptionOrder (tests) where
 
 import Distribution.ReadE (runReadE)
@@ -58,18 +58,43 @@ tests :: [TestTree]
 tests =
   [ testGroup "options in different groups can be given in any order" (map orderTest v2Commands)
   , testGroup "every option in a shared group depends on another in it" (map groupsTest v2Commands)
-  , testGroup "--ignore-project means the same before and after" (map ignoreProjectTest ["--project-file=x", "--project-dir=x"])
+  , testGroup "the exceptions, two options that mean the same in either order" (map exceptionTest exceptions)
   ]
 
--- | A known failure of 'orderTest', were @--ignore-project@ not in a group
--- with the other two. It takes effect when it comes first, and is ignored
--- when it comes second.
-ignoreProjectTest :: String -> TestTree
-ignoreProjectTest other =
-  expectFailBecause "#12651" . testCase other $
-    flagsFor ["--ignore-project", other] @?= flagsFor [other, "--ignore-project"]
+-- | The exceptions found, one or two for each of the groups of more than
+-- one option. Each is a command, two of its options, and why their order
+-- matters. Only the first is a bug.
+exceptions :: [(SomeCommand, String, String, String)]
+exceptions =
+  [ -- --ignore-project takes effect when it comes first, and is itself
+    -- ignored when it comes second.
+    (sdist, "--ignore-project", "--project-file=x", "#12651")
+  , (sdist, "--ignore-project", "--project-dir=x", "#12651")
+  , -- The singular and the plural option add to one list, so the arguments
+    -- are passed on in the order they were given. This holds for each
+    -- program, for tests and for benchmarks.
+    (build, "--ghc-option=a", "--ghc-options=b", passedOnInOrder)
+  , (test, "--test-option=a", "--test-options=b", passedOnInOrder)
+  , -- Two names for one setting, kept as two options.
+    (build, "--only-dependencies", "--no-dependencies-only", lastOneWins)
+  , -- Both say which versions the solver prefers.
+    (build, "--prefer-oldest", "--prefer-version=latest", lastOneWins)
+  ]
   where
-    command = CmdSdist.sdistCommand
+    sdist = SomeCommand CmdSdist.sdistCommand
+    build = SomeCommand CmdBuild.buildCommand
+    test = SomeCommand CmdTest.testCommand
+    passedOnInOrder = "by design, the arguments are passed on in the order given"
+    lastOneWins = "by design, the last one wins"
+
+-- | An exception as a failure of what 'orderTest' expects of options in
+-- different groups, were the two options not in one group. Parse them in
+-- both orders and expect the same flags.
+exceptionTest :: (SomeCommand, String, String, String) -> TestTree
+exceptionTest (SomeCommand command, a, b, why) =
+  expectFailBecause why . testCase (unwords [commandName command, a, b]) $
+    flagsFor [a, b] @?= flagsFor [b, a]
+  where
     flagsFor args = case commandParseArgs command False args of
       CommandReadyToGo (setFlags, _) -> Just (commandShowOptions command (setFlags (commandDefaultFlags command)))
       _ -> Nothing
@@ -100,7 +125,7 @@ v2Commands =
   ]
 
 -- | The groups of more than one option, by option name, besides those that
--- 'programGroup' finds.
+-- 'programGroup' finds. 'exceptions' has an example of each.
 sharedGroups :: [[String]]
 sharedGroups =
   [ -- Two names for one setting.
