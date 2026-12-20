@@ -15,6 +15,10 @@
 -- show, which 'othersTest' checks. 'setsOthers' lists the options that set
 -- other options as well, and 'defaults' what each command shows before any
 -- option is given.
+--
+-- 'positiveNegativeTest' checks the positive and the negative spelling of
+-- each option that has both against each other, and
+-- 'negativeSameAsPositive' lists the options that fail it.
 module UnitTests.Distribution.Client.CmdOptionOrder (tests) where
 
 import Distribution.ReadE (runReadE)
@@ -67,6 +71,8 @@ tests =
   , testGroup "the exceptions, two options that mean the same in either order" (map exceptionTest exceptions)
   , testGroup "the options shown before any are given" (map defaultsTest v2Commands)
   , testGroup "an option leaves what the other groups show alone" (map othersTest v2Commands)
+  , testGroup "the negative of an option differs from the positive, and the last one wins" (map positiveNegativeTest v2Commands)
+  , noPreferOldestTest
   ]
 
 -- | The exceptions found, one or two for each of the groups of more than
@@ -432,3 +438,51 @@ othersTest (SomeCommand command) =
         let others = (`Map.withoutKeys` Set.fromList (concatMap (groupsOf . editOption) given))
             changed = Map.filter (uncurry (/=)) (Map.intersectionWith (,) (others (shownByGroup command [])) (others (shownByGroup command given)))
          in changed === Map.empty
+
+-- | The options whose negative spelling does what the positive spelling
+-- does.
+--
+-- The setter of @--prefer-oldest@ does not look at whether it was given as
+-- positive or as negative, so @--no-prefer-oldest@ prefers the oldest
+-- versions too.
+--
+-- >>> changesFor CmdBuild.buildCommand ["--prefer-oldest"]
+-- Just ["--prefer-oldest","--prefer-version=oldest"]
+--
+-- >>> changesFor CmdBuild.buildCommand ["--no-prefer-oldest"]
+-- Just ["--prefer-oldest","--prefer-version=oldest"]
+negativeSameAsPositive :: [String]
+negativeSameAsPositive = ["prefer-oldest"]
+
+-- | For each option of the command with a positive and a negative
+-- spelling, the negative differs from the positive, and when both are given
+-- the last one wins. The options of 'negativeSameAsPositive' are the only
+-- ones that fail this.
+positiveNegativeTest :: SomeCommand -> TestTree
+positiveNegativeTest (SomeCommand command) =
+  testCase (commandName command) $
+    assertEqual "options and what is wrong with each" expected problems
+  where
+    shownAfter = commandShowOptions command . foldr ($) (commandDefaultFlags command) . reverse
+    options =
+      [ (name, set True, set False)
+      | OptionField name descrs <- commandOptions command ParseArgs
+      , BoolOpt _ _ negativeNames set _ <- descrs
+      , negativeNames /= ([], [])
+      ]
+    expected = [(name, "the negative is the same as the positive") | (name, _, _) <- options, name `elem` negativeSameAsPositive]
+    problems =
+      [ (name, problem)
+      | (name, positive, negative) <- options
+      , problem <-
+          ["the negative is the same as the positive" | shownAfter [positive] == shownAfter [negative]]
+            ++ ["the negative after the positive is not the negative" | shownAfter [positive, negative] /= shownAfter [negative]]
+            ++ ["the positive after the negative is not the positive" | shownAfter [negative, positive] /= shownAfter [positive]]
+      ]
+
+-- | A known failure. @--no-prefer-oldest@ should change nothing, as the
+-- oldest versions are not preferred to begin with.
+noPreferOldestTest :: TestTree
+noPreferOldestTest =
+  expectFailBecause "--no-prefer-oldest prefers the oldest versions" . testCase "v2-build --no-prefer-oldest" $
+    changesFor CmdBuild.buildCommand ["--no-prefer-oldest"] @?= Just []
