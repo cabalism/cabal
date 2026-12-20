@@ -220,7 +220,8 @@ flibBuildName lbi flib
     nm = unUnqualComponentName $ foreignLibName flib
 
 -- | Gets the target name (name of actual executable file) from the name of an
--- executable-like component (t'Executable', t'TestSuite', t'Benchmark').
+-- executable-like component (t'Distribution.Types.Executable.Executable',
+-- t'TestSuite', t'Benchmark').
 exeTargetName :: Platform -> UnqualComponentName -> String
 exeTargetName platform name = unUnqualComponentName name `withExt` exeExtension platform
   where

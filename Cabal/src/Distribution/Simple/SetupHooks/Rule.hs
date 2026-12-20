@@ -593,8 +593,8 @@ instance Binary (Static User fnTy) where
 -- component of the command, e.g. the specific file to run @happy@ on.
 type Command = CommandData User
 
--- | Internal datatype used for commands, both for the Hooks API (t'Command')
--- and for the build system.
+-- | Internal datatype used for commands, both for the Hooks API
+-- (t'Distribution.Simple.SetupHooks.Rule.Command') and for the build system.
 data CommandData (scope :: Scope) (arg :: Hs.Type) (res :: Hs.Type) = Command
   { actionPtr :: !(Static scope (arg -> res))
   -- ^ The (statically-known) action to execute.
