@@ -64,6 +64,32 @@ tests =
 -- | The exceptions found, one or two for each of the groups of more than
 -- one option. Each is a command, two of its options, and why their order
 -- matters. Only the first is a bug.
+--
+-- The arguments for GHC are passed on in the order given, whichever of the
+-- two options each came with.
+--
+-- >>> flagsFor CmdBuild.buildCommand ["--ghc-option=a", "--ghc-options=b"]
+-- Just ["--ghc-option=a","--ghc-option=b","--no-only-configure"]
+--
+-- >>> flagsFor CmdBuild.buildCommand ["--ghc-options=b", "--ghc-option=a"]
+-- Just ["--ghc-option=b","--ghc-option=a","--no-only-configure"]
+--
+-- With two options for one setting, the last one wins.
+--
+-- >>> flagsFor CmdBuild.buildCommand ["--prefer-oldest", "--prefer-version=latest"]
+-- Just ["--prefer-version=latest","--no-only-configure"]
+--
+-- >>> flagsFor CmdBuild.buildCommand ["--prefer-version=latest", "--prefer-oldest"]
+-- Just ["--prefer-oldest","--prefer-version=oldest","--no-only-configure"]
+--
+-- The bug is that @--ignore-project@ takes effect when it comes first and
+-- is switched off when it comes second.
+--
+-- >>> flagsFor CmdSdist.sdistCommand ["--ignore-project", "--project-file=x"]
+-- Just ["--project-file=x","--ignore-project","--verbose=1"]
+--
+-- >>> flagsFor CmdSdist.sdistCommand ["--project-file=x", "--ignore-project"]
+-- Just ["--project-file=x","--no-ignore-project","--verbose=1"]
 exceptions :: [(SomeCommand, String, String, String)]
 exceptions =
   [ -- --ignore-project takes effect when it comes first, and is itself
@@ -93,11 +119,15 @@ exceptions =
 exceptionTest :: (SomeCommand, String, String, String) -> TestTree
 exceptionTest (SomeCommand command, a, b, why) =
   expectFailBecause why . testCase (unwords [commandName command, a, b]) $
-    flagsFor [a, b] @?= flagsFor [b, a]
-  where
-    flagsFor args = case commandParseArgs command False args of
-      CommandReadyToGo (setFlags, _) -> Just (commandShowOptions command (setFlags (commandDefaultFlags command)))
-      _ -> Nothing
+    flagsFor command [a, b] @?= flagsFor command [b, a]
+
+-- | The flags a command has after parsing these arguments, shown as
+-- options, or 'Nothing' if they are rejected. The flags are shown in the
+-- order the command lists its options, not the order of the arguments.
+flagsFor :: CommandUI flags -> [String] -> Maybe [String]
+flagsFor command args = case commandParseArgs command False args of
+  CommandReadyToGo (setFlags, _) -> Just (commandShowOptions command (setFlags (commandDefaultFlags command)))
+  _ -> Nothing
 
 -- | A command whose flags type is hidden, so the commands can be listed.
 data SomeCommand = forall flags. SomeCommand (CommandUI flags)
