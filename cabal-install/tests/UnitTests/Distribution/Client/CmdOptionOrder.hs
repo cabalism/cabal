@@ -10,6 +10,11 @@
 -- 'exceptions' shows each of them as an expected failure. An option that
 -- starts to depend on an option outside its group fails 'orderTest', and a
 -- group that no longer needs to be one fails 'groupsTest'.
+--
+-- Giving an option also leaves alone what the options of other groups
+-- show, which 'othersTest' checks. 'setsOthers' lists the options that set
+-- other options as well, and 'defaults' what each command shows before any
+-- option is given.
 module UnitTests.Distribution.Client.CmdOptionOrder (tests) where
 
 import Distribution.ReadE (runReadE)
@@ -49,6 +54,7 @@ import Data.Either (isRight)
 import Data.List (find, isSuffixOf, mapAccumL)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, listToMaybe)
+import qualified Data.Set as Set
 import Test.Tasty
 import Test.Tasty.ExpectedFailure (expectFailBecause)
 import Test.Tasty.HUnit
@@ -59,6 +65,8 @@ tests =
   [ testGroup "options in different groups can be given in any order" (map orderTest v2Commands)
   , testGroup "every option in a shared group depends on another in it" (map groupsTest v2Commands)
   , testGroup "the exceptions, two options that mean the same in either order" (map exceptionTest exceptions)
+  , testGroup "the options shown before any are given" (map defaultsTest v2Commands)
+  , testGroup "an option leaves what the other groups show alone" (map othersTest v2Commands)
   ]
 
 -- | The exceptions found, one or two for each of the groups of more than
@@ -321,3 +329,100 @@ groupsTest (SomeCommand command) =
               ]
           ]
     assertEqual "options that do not depend on the order within their group" [] independent
+
+-- | The options each command shows before any are given. These are the
+-- options whose flag starts out set, and they differ from command to
+-- command. Every result of 'flagsFor' for the command has them, until an
+-- option that is given replaces one.
+--
+-- >>> flagsFor CmdSdist.sdistCommand []
+-- Just ["--no-ignore-project","--verbose=1"]
+--
+-- >>> flagsFor CmdSdist.sdistCommand ["--verbose=2"]
+-- Just ["--no-ignore-project","--verbose=2"]
+--
+-- >>> flagsFor CmdBuild.buildCommand []
+-- Just ["--no-only-configure"]
+--
+-- >>> flagsFor CmdConfigure.configureCommand []
+-- Just []
+defaults :: [(String, [String])]
+defaults =
+  [ ("v2-configure", [])
+  , ("v2-update", ["--no-ignore-project"])
+  , ("v2-build", ["--no-only-configure"])
+  , ("v2-repl", ["--no-ignore-project"])
+  , ("v2-freeze", ["--no-ignore-project"])
+  , ("v2-haddock", ["--no-ignore-project"])
+  , ("v2-haddock-project", ["--verbose=1", "--output=./haddocks"])
+  , ("v2-install", ["--no-ignore-project"])
+  , ("v2-run", ["--no-ignore-project"])
+  , ("v2-test", ["--no-ignore-project"])
+  , ("v2-bench", ["--no-ignore-project"])
+  , ("v2-exec", [])
+  , ("v2-clean", ["--verbose=1", "--save-config"])
+  , ("v2-sdist", ["--no-ignore-project", "--verbose=1"])
+  , ("v2-target", ["--no-ignore-project"])
+  , ("v2-gen-bounds", [])
+  , ("v2-outdated", ["--no-ignore-project"])
+  ]
+
+-- | Before any options are given, the command shows the options that
+-- 'defaults' has for it.
+defaultsTest :: SomeCommand -> TestTree
+defaultsTest (SomeCommand command) =
+  testCase (commandName command) $
+    Just (flagsFor command []) @?= lookup (commandName command) (map (fmap Just) defaults)
+
+-- | What the options of each group show after the options are given in
+-- this order.
+shownByGroup :: CommandUI flags -> [Edit flags] -> Map.Map String [String]
+shownByGroup command es =
+  Map.fromListWith
+    (flip (++))
+    [ (groupOf name, commandShowOptions command{commandOptions = const [field]} flags)
+    | field@(OptionField name _) <- commandOptions command ParseArgs
+    ]
+  where
+    flags = foldr editSetter (commandDefaultFlags command) (reverse es)
+
+-- | Either a few options or up to all of them, in any order.
+genSome :: [Edit flags] -> Gen [Edit flags]
+genSome es = do
+  count <- oneof [choose (1, 3), choose (1, length es)]
+  take count <$> shuffle es
+
+-- | The options that set other options as well, by option name.
+--
+-- >>> flagsFor CmdHaddock.haddockCommand ["--haddock-all"]
+-- Just ["--haddock-executables","--haddock-tests","--haddock-benchmarks","--haddock-all","--no-ignore-project"]
+--
+-- >>> flagsFor CmdHaddockProject.haddockProjectCommand ["--executables", "--tests", "--benchmarks", "--foreign-libraries"]
+-- Just ["--verbose=1","--output=./haddocks","--executables","--tests","--benchmarks","--foreign-libraries","--all"]
+setsOthers :: [(String, [String])]
+setsOthers =
+  [ ("haddock-all", ["haddock-executables", "haddock-tests", "haddock-benchmarks"])
+  , -- For the haddock-project command, --all sets the four, and the four
+    -- together show as --all too.
+    ("all", allParts)
+  ]
+    ++ [(part, ["all"]) | part <- allParts]
+  where
+    allParts = ["executables", "tests", "benchmarks", "foreign-libraries"]
+
+-- | The groups an option can change, which are its own and those of the
+-- options it sets.
+groupsOf :: String -> [String]
+groupsOf name = map groupOf (name : fromMaybe [] (lookup name setsOthers))
+
+-- | After any number of options, each group that none of them can change
+-- shows what it showed before.
+othersTest :: SomeCommand -> TestTree
+othersTest (SomeCommand command) =
+  withResource (edits command) (const (pure ())) $ \getEdits ->
+    testProperty (commandName command) . idempotentIOProperty $ do
+      es <- getEdits
+      pure . forAllShrink (genSome es) (shrinkList (const [])) $ \given ->
+        let others = (`Map.withoutKeys` Set.fromList (concatMap (groupsOf . editOption) given))
+            changed = Map.filter (uncurry (/=)) (Map.intersectionWith (,) (others (shownByGroup command [])) (others (shownByGroup command given)))
+         in changed === Map.empty
