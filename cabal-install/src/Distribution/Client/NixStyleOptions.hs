@@ -5,6 +5,11 @@
 module Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
   , nixStyleOptions
+  , nixStyleOptionsFor
+  , Tier (..)
+  , optionTier
+  , projectTierOptionNames
+  , buildTierOptionNames
   , configureOptionNames
   , excludedConfigureOptionNames
   , installOptionNames
@@ -18,7 +23,7 @@ module Distribution.Client.NixStyleOptions
 import Distribution.Client.Compat.Prelude hiding (get)
 import Prelude ()
 
-import Distribution.Simple.Command (OptDescr (..), OptionField (..), ShowOrParseArgs)
+import Distribution.Simple.Command (OptDescr (..), OptionField (..), ShowOrParseArgs (..))
 import Distribution.Simple.Setup
   ( BenchmarkFlags (benchmarkCommonFlags)
   , CommonSetupFlags (..)
@@ -63,7 +68,101 @@ nixStyleOptions
   :: (ShowOrParseArgs -> [OptionField a])
   -> ShowOrParseArgs
   -> [OptionField (NixStyleFlags a)]
-nixStyleOptions commandOptions showOrParseArgs =
+nixStyleOptions = nixStyleOptionsFor BuildTier
+
+-- | How far a nix-style command goes, which decides the shared options it
+-- has a use for. Each tier has a use for the options of the tiers before it.
+data Tier
+  = -- | The command finds the project and reads its configuration. It does
+    -- not make a plan.
+    ProjectTier
+  | -- | The command makes a plan and does not build.
+    PlanTier
+  | -- | The command builds, or as the configure command does, saves options
+    -- for a later build.
+    BuildTier
+  deriving (Eq, Ord, Show, Enum, Bounded)
+
+-- | The first tier that has a use for the shared option of this name.
+--
+-- >>> optionTier "project-file"
+-- ProjectTier
+--
+-- >>> optionTier "constraint"
+-- PlanTier
+--
+-- >>> optionTier "jobs"
+-- BuildTier
+optionTier :: String -> Tier
+optionTier name
+  | name `elem` projectTierOptionNames = ProjectTier
+  | name `elem` buildTierOptionNames = BuildTier
+  | otherwise = PlanTier
+
+-- | The shared options that say where the project is and how much to
+-- report. Every nix-style command has a use for these.
+projectTierOptionNames :: [String]
+projectTierOptionNames =
+  [ "verbose"
+  , "builddir"
+  , "project-dir"
+  , "project-file"
+  , "ignore-project"
+  , "project-file-parser"
+  ]
+
+-- | The shared options that only a build has a use for. They set the part
+-- of the project configuration that is not part of the plan, or they are
+-- read by one command that builds or saves options for a build.
+buildTierOptionNames :: [String]
+buildTierOptionNames =
+  [ -- how to build
+    "jobs"
+  , "semaphore"
+  , "keep-going"
+  , "offline"
+  , "keep-temp-files"
+  , -- how much of the build to do
+    "dry-run"
+  , "only-download"
+  , "only-dependencies"
+  , "dependencies-only"
+  , -- what to report of the build
+    "build-summary"
+  , "build-log"
+  , "build-timings"
+  , "remote-build-reporting"
+  , "report-planning-failure"
+  , -- written after a build
+    "write-ghc-environment-files"
+  , -- read by the configure command only
+    "append"
+  , "backup"
+  , -- read by @install --lib@ only
+    "force-reinstalls"
+  ]
+
+-- | The options of a nix-style command of this tier. Every shared option is
+-- parsed whatever the tier, so that the same options can be given to every
+-- command. Only the shared options of the tier, and of the tiers before it,
+-- are shown in the help of the command.
+nixStyleOptionsFor
+  :: Tier
+  -> (ShowOrParseArgs -> [OptionField a])
+  -> ShowOrParseArgs
+  -> [OptionField (NixStyleFlags a)]
+nixStyleOptionsFor tier commandOptions showOrParseArgs =
+  shown (sharedOptions showOrParseArgs)
+    ++ liftOptions extraFlags set8 (commandOptions showOrParseArgs)
+  where
+    shown = case showOrParseArgs of
+      ParseArgs -> id
+      ShowArgs -> filter ((<= tier) . optionTier . optionName)
+    set8 x flags = flags{extraFlags = x}
+
+-- | The options that the nix-style commands share.
+sharedOptions :: ShowOrParseArgs -> [OptionField (NixStyleFlags a)]
+sharedOptions showOrParseArgs =
   liftOptions
     configFlags
     set1
@@ -89,7 +188,6 @@ nixStyleOptions commandOptions showOrParseArgs =
     ++ liftOptions testFlags set5 (testOptions showOrParseArgs)
     ++ liftOptions benchmarkFlags set6 (benchmarkOptions showOrParseArgs)
     ++ liftOptions projectFlags set7 (projectFlagsOptions showOrParseArgs)
-    ++ liftOptions extraFlags set8 (commandOptions showOrParseArgs)
   where
     set1 x flags = flags{configFlags = x}
     set2 x flags = flags{configExFlags = x}
@@ -98,7 +196,6 @@ nixStyleOptions commandOptions showOrParseArgs =
     set5 x flags = flags{testFlags = x}
     set6 x flags = flags{benchmarkFlags = x}
     set7 x flags = flags{projectFlags = x}
-    set8 x flags = flags{extraFlags = x}
 
 -- Note [v2 Hidden Flags]
 -- ~~~~~~~~~~~~~~~~~~~~~~~

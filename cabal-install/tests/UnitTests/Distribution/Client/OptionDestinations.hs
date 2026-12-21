@@ -13,11 +13,16 @@ import qualified Data.Map as Map
 import qualified Data.Set as Set
 
 import Distribution.Client.CmdRun (runCommand)
+import Distribution.Client.CmdUpdate (updateCommand)
 import Distribution.Client.GlobalFlags (defaultGlobalFlags)
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags
+  , Tier (..)
+  , buildTierOptionNames
   , defaultNixStyleFlags
   , nixStyleOptions
+  , optionTier
+  , projectTierOptionNames
   )
 import Distribution.Client.ProjectConfig (commandLineFlagsToProjectConfig)
 import Distribution.Client.ProjectConfig.FieldGrammar
@@ -30,6 +35,7 @@ import Distribution.FieldGrammar (fieldGrammarKnownFieldList)
 import Distribution.ReadE (runReadE)
 import Distribution.Simple.Command
   ( CommandParse (..)
+  , CommandUI (commandOptions)
   , OptDescr (..)
   , OptionField (..)
   , ShowOrParseArgs (..)
@@ -56,6 +62,49 @@ tests =
   , testCase "every field of the project file has an option" $
       assertEqual "" fieldsWithoutOption . filter (`notElem` optionNames) $
         Map.keys fields
+  , testGroup
+      "tiers"
+      [ testCase "every tier name is a shared option" $
+          assertEqual "" [] . filter (`notElem` optionNames) $
+            projectTierOptionNames ++ buildTierOptionNames
+      , testCase "no option is in two tiers" $
+          assertEqual "" [] (filter (`elem` buildTierOptionNames) projectTierOptionNames)
+      , testCase "a build tier option sets nothing that is part of the plan" $ do
+          found <- optionDestinations
+          assertEqual
+            ""
+            setPlanFromBuildTier
+            [ name
+            | (name, Just parts) <- Map.toList found
+            , optionTier name == BuildTier
+            , not (parts `Set.isSubsetOf` Set.singleton BuildOnly)
+            ]
+      , testCase "an option of an earlier tier sets something that is part of the plan" $ do
+          found <- optionDestinations
+          assertEqual
+            ""
+            setBuildOnlyFromEarlierTier
+            [ name
+            | (name, Just parts) <- Map.toList found
+            , optionTier name /= BuildTier
+            , parts `Set.isSubsetOf` Set.singleton BuildOnly
+            ]
+      , testCase "a project tier option sets nothing of the packages" $ do
+          found <- optionDestinations
+          assertEqual
+            ""
+            []
+            [ name
+            | (name, Just parts) <- Map.toList found
+            , optionTier name == ProjectTier
+            , not (parts `Set.isSubsetOf` Set.fromList [Shared, BuildOnly])
+            ]
+      , testCase "update shows the project tier and parses every tier" $ do
+          assertEqual "" (sort projectTierOptionNames) . sort . map optionName $
+            commandOptions updateCommand ShowArgs
+          assertEqual "" (map optionName (nixStyleOptions (const []) ParseArgs)) . map optionName $
+            commandOptions updateCommand ParseArgs
+      ]
   , testGroup "examples" $
       [ testCase (unwords args) $ assertEqual "" expected (setBy args)
       | (args, expected) <-
@@ -291,6 +340,18 @@ destinations =
       ]
     )
   ]
+
+-- | The build tier options that set a part of the project configuration
+-- that is part of the plan. The policy for GHC environment files is held
+-- with the settings of the plan, but is only read after a build.
+setPlanFromBuildTier :: [String]
+setPlanFromBuildTier = ["write-ghc-environment-files"]
+
+-- | The options of the earlier tiers that only set the part of the project
+-- configuration that is not part of the plan. Every command reports, so
+-- @--verbose@ is a project tier option.
+setBuildOnlyFromEarlierTier :: [String]
+setBuildOnlyFromEarlierTier = ["verbose"]
 
 -- | The fields of the project file that are not the name of an option.
 fieldsWithoutOption :: [String]
