@@ -36,6 +36,7 @@ import Distribution.Client.NixStyleOptions
   , cfgVerbosity
   , defaultNixStyleFlags
   , nixStyleOptionsFor
+  , notingHiddenOptions
   )
 import Distribution.Client.ProjectConfig
   ( ProjectConfig (..)
@@ -104,14 +105,9 @@ updateCommand =
     , commandUsage = usageAlternatives "v2-update" ["[FLAGS] [REPOS]"]
     , commandDescription = Just $ \_ ->
         wrapText "For all known remote repositories, download the package list."
-    , commandNotes = Just $ \pname ->
+    , commandNotes = notingHiddenOptions . Just $ \pname ->
         "REPO has the format <repo-id>[,<index-state>] where index-state follows\n"
           ++ "the same format and syntax that is supported by the --index-state flag.\n\n"
-          ++ "The options that the build commands share are accepted too, so that the\n"
-          ++ "same options can be given to every command. Only those that this command\n"
-          ++ "has a use for are shown here. See '"
-          ++ pname
-          ++ " v2-build --help' for the rest.\n\n"
           ++ "Examples:\n"
           ++ "  "
           ++ pname

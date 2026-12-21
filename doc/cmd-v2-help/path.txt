@@ -33,6 +33,11 @@ Flags for path:
  --config-file                # Print cabal's config-file
  --installdir                 # Print cabal's installdir
 
+TODO: Reword this for users or move it to the users guide. The options
+that the build commands share are accepted too, so that the same options
+can be given to every command. Only those that this command has a use
+for are shown here. See 'cabal v2-build --help' for the rest.
+
 Examples:
   cabal path --store-dir
     Print the store-dir location of cabal.

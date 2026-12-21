@@ -266,6 +266,11 @@ Flags for gen-bounds:
                                 relative)
  --project-file-parser=PARSER # Set the parser to use for the project file
 
+TODO: Reword this for users or move it to the users guide. The options
+that the build commands share are accepted too, so that the same options
+can be given to every command. Only those that this command has a use
+for are shown here. See 'cabal build --help' for the rest.
+
 Examples:
   cabal gen-bounds
     Generate bounds for the package in the current directory or all packages in the project

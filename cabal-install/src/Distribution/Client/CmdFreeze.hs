@@ -21,6 +21,7 @@ import Distribution.Client.NixStyleOptions
   , cfgVerbosity
   , defaultNixStyleFlags
   , nixStyleOptionsShowing
+  , notingHiddenOptions
   )
 import Distribution.Client.ProjectConfig
   ( ProjectConfig (..)
@@ -100,7 +101,7 @@ freezeCommand =
             ++ "solver flags such as '--constraint=\"pkg < 1.2\"' and once you have "
             ++ "a satisfactory solution to freeze it using the 'v2-freeze' command "
             ++ "with the same set of flags."
-    , commandNotes = Just $ \pname ->
+    , commandNotes = notingHiddenOptions . Just $ \pname ->
         "Examples:\n"
           ++ "  "
           ++ pname

@@ -99,7 +99,7 @@ outdatedCommand =
         wrapText $
           "Checks for outdated dependencies in the package description file "
             ++ "or freeze file"
-    , commandNotes = Nothing
+    , commandNotes = notingHiddenOptions Nothing
     , commandUsage = usageAlternatives "v2-outdated" ["[FLAGS] [PACKAGES]"]
     , commandDefaultFlags = defaultNixStyleFlags defaultOutdatedFlags
     , commandOptions = nixStyleOptionsShowing ProjectTier ["constraint"] $ \showOrParseArgs ->

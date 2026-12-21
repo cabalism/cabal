@@ -57,7 +57,7 @@ genBoundsCommand =
     , commandUsage = usageAlternatives "v2-gen-bounds" ["[TARGETS] [FLAGS]"]
     , commandDescription = Just $ \_ ->
         "Generate PVP-compliant dependency bounds for packages in the project."
-    , commandNotes = Just $ \pname ->
+    , commandNotes = notingHiddenOptions . Just $ \pname ->
         "Examples:\n"
           ++ "  "
           ++ pname
