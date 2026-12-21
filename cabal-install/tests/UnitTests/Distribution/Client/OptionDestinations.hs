@@ -12,6 +12,7 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 
+import Distribution.Client.CmdRun (runCommand)
 import Distribution.Client.GlobalFlags (defaultGlobalFlags)
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags
@@ -28,9 +29,11 @@ import Distribution.Client.ProjectConfig.Types (ProjectConfig (..))
 import Distribution.FieldGrammar (fieldGrammarKnownFieldList)
 import Distribution.ReadE (runReadE)
 import Distribution.Simple.Command
-  ( OptDescr (..)
+  ( CommandParse (..)
+  , OptDescr (..)
   , OptionField (..)
   , ShowOrParseArgs (..)
+  , commandParseArgs
   )
 import Distribution.Simple.Program.Db (defaultProgramDb, knownPrograms)
 import Distribution.Simple.Program.Types (programName)
@@ -53,6 +56,35 @@ tests =
   , testCase "every field of the project file has an option" $
       assertEqual "" fieldsWithoutOption . filter (`notElem` optionNames) $
         Map.keys fields
+  , testGroup "examples" $
+      [ testCase (unwords args) $ assertEqual "" expected (setBy args)
+      | (args, expected) <-
+          [ (["--jobs=2"], Just [BuildOnly])
+          , (["--enable-tests"], Just [LocalPackages])
+          , (["--project-file=x.project"], Just [Shared])
+          , (["--enable-documentation"], Just [LocalPackages, AllPackages])
+          , (["--jobs=2", "--enable-tests"], Just [LocalPackages, BuildOnly])
+          , (["--enable-append"], Just [])
+          , ([], Just [])
+          , (["--no-such-option"], Nothing)
+          ]
+      ]
+        ++ [ testCase ("field " ++ name) $ assertEqual "" expected (fieldDestinations name)
+           | (name, expected) <-
+              [ ("jobs", [BuildOnly])
+              , ("tests", [LocalPackages])
+              , ("documentation", [LocalPackages])
+              , ("dry-run", [])
+              ]
+           ]
+        ++ [ testCase ("shape " ++ name) $ assertEqual "" expected (shape name)
+           | (name, expected) <-
+              [ ("with-ghc", "with-PROG")
+              , ("ghc-options", "PROG-options")
+              , ("with-compiler", "with-compiler")
+              , ("test-options", "test-options")
+              ]
+           ]
   ]
   where
     optionNames = map (shape . optionName) (nixStyleOptions (const []) ParseArgs)
@@ -288,6 +320,19 @@ fieldsWithoutOption =
   ]
 
 -- | The options generated for each known program are kept under one name.
+-- A name is only changed when what is left of it is the name of a program.
+--
+-- >>> shape "with-ghc"
+-- "with-PROG"
+--
+-- >>> shape "ghc-options"
+-- "PROG-options"
+--
+-- >>> shape "with-compiler"
+-- "with-compiler"
+--
+-- >>> shape "test-options"
+-- "test-options"
 shape :: String -> String
 shape name
   | Just prog <- stripPrefix "with-" name, known prog = "with-PROG"
@@ -298,7 +343,25 @@ shape name
     known = (`elem` map (programName . fst) (knownPrograms defaultProgramDb))
     stripSuffix suffix = fmap reverse . stripPrefix (reverse suffix) . reverse
 
--- | The parts of the project file that have a field of this name.
+-- | The parts of the project file that have a field of this name. The names
+-- come from the field grammars of the project file parser.
+--
+-- >>> fieldDestinations "jobs"
+-- [BuildOnly]
+--
+-- >>> fieldDestinations "tests"
+-- [LocalPackages]
+--
+-- The @--enable-documentation@ option sets the local packages and all
+-- packages, but the field is one for the local packages.
+--
+-- >>> fieldDestinations "documentation"
+-- [LocalPackages]
+--
+-- There is no field for @--dry-run@.
+--
+-- >>> fieldDestinations "dry-run"
+-- []
 fieldDestinations :: String -> [Destination]
 fieldDestinations name = maybe [] Set.toList (Map.lookup name fields)
 
@@ -318,7 +381,65 @@ fields =
     known = map BS.unpack . fieldGrammarKnownFieldList
     source = ProjectConfigPath ("cabal.project" NE.:| [])
 
--- | The parts of the project configuration that each option changes.
+-- | The parts of the project configuration that these options set, when
+-- given to a nix-style command. 'Nothing' is for options that do not parse.
+--
+-- The options are parsed to flags, the flags are converted to a project
+-- configuration, and each part of it is compared with the same part when no
+-- options are given.
+--
+-- >>> setBy ["--jobs=2"]
+-- Just [BuildOnly]
+--
+-- >>> setBy ["--enable-tests"]
+-- Just [LocalPackages]
+--
+-- >>> setBy ["--project-file=x.project"]
+-- Just [Shared]
+--
+-- An option can set more than one part.
+--
+-- >>> setBy ["--enable-documentation"]
+-- Just [LocalPackages,AllPackages]
+--
+-- >>> setBy ["--jobs=2", "--enable-tests"]
+-- Just [LocalPackages,BuildOnly]
+--
+-- The @--enable-append@ option is taken but sets no part. It is read from
+-- the flags by the configure command and is not converted.
+--
+-- >>> setBy ["--enable-append"]
+-- Just []
+--
+-- >>> setBy []
+-- Just []
+--
+-- >>> setBy ["--no-such-option"]
+-- Nothing
+setBy :: [String] -> Maybe [Destination]
+setBy args = case commandParseArgs runCommand False args of
+  CommandReadyToGo (setter, _) -> Just . Set.toList . partsChanged $ setter defaultFlags
+  _ -> Nothing
+
+-- | The parts of the project configuration that differ from what they are
+-- for the default flags, after the flags are converted.
+partsChanged :: NixStyleFlags () -> Set.Set Destination
+partsChanged flags =
+  Set.fromList $
+    [Shared | projectConfigShared config /= projectConfigShared base]
+      ++ [LocalPackages | projectConfigLocalPackages config /= projectConfigLocalPackages base]
+      ++ [AllPackages | projectConfigAllPackages config /= projectConfigAllPackages base]
+      ++ [BuildOnly | projectConfigBuildOnly config /= projectConfigBuildOnly base]
+  where
+    config = convert flags
+    base = convert defaultFlags
+    convert fs = commandLineFlagsToProjectConfig defaultGlobalFlags fs mempty
+
+defaultFlags :: NixStyleFlags ()
+defaultFlags = defaultNixStyleFlags ()
+
+-- | The parts of the project configuration that each shared option sets,
+-- trying each way of giving the option and each sample value it accepts.
 --
 -- 'Nothing' is for an option that could not be tried, as its reader took
 -- none of the sample values or the flags could not be converted after it.
@@ -332,22 +453,9 @@ optionDestinations =
 
     destinationsOf setter =
       either (const Nothing :: SomeException -> Maybe a) Just
-        <$> try (evaluate (force' (differences (convert (setter defaultFlags)))))
+        <$> try (evaluate (force' (partsChanged (setter defaultFlags))))
 
     force' ds = length (show ds) `seq` ds
-
-    differences config =
-      Set.fromList $
-        [Shared | projectConfigShared config /= projectConfigShared base]
-          ++ [LocalPackages | projectConfigLocalPackages config /= projectConfigLocalPackages base]
-          ++ [AllPackages | projectConfigAllPackages config /= projectConfigAllPackages base]
-          ++ [BuildOnly | projectConfigBuildOnly config /= projectConfigBuildOnly base]
-
-    base = convert defaultFlags
-    convert flags = commandLineFlagsToProjectConfig defaultGlobalFlags flags mempty
-
-    defaultFlags :: NixStyleFlags ()
-    defaultFlags = defaultNixStyleFlags ()
 
 -- | What an option can do to the flags, for each way of giving it and each
 -- sample value its reader accepts.
