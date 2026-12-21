@@ -10,6 +10,7 @@ module Distribution.Client.NixStyleOptions
   , Tier (..)
   , optionTier
   , tieredOptions
+  , notUsedMark
   , projectTierOptionNames
   , buildTierOptionNames
   , configureOptionNames
@@ -27,7 +28,8 @@ import Prelude ()
 
 import Distribution.ReadE (parsecToReadE)
 import Distribution.Simple.Command
-  ( OptionField (..)
+  ( OptDescr (..)
+  , OptionField (..)
   , ShowOrParseArgs (..)
   , option
   , reqArg
@@ -182,16 +184,39 @@ nixStyleOptionsShowing
   -- and are always shown.
   -> ShowOrParseArgs
   -- ^ Whether the options are wanted for showing in the help or for
-  -- parsing. Every shared option is given for parsing.
+  -- parsing. Every shared option is given for parsing. One that is not
+  -- shown has 'notUsedMark' added to its description, which is seen when
+  -- the option is listed as a candidate for an ambiguous abbreviation.
   -> [OptionField (NixStyleFlags a)]
 nixStyleOptionsShowing tier laterNames commandOptions showOrParseArgs =
-  [o | (optTier, o) <- tieredOptions showOrParseArgs, shown optTier o]
+  concat
+    [ case showOrParseArgs of
+      ShowArgs -> [o | used]
+      ParseArgs -> [if used then o else describing (++ notUsedMark) o]
+    | (optTier, o) <- tieredOptions showOrParseArgs
+    , let used = optTier <= tier || optionName o `elem` laterNames
+    ]
     ++ liftOptions extraFlags set8 (commandOptions showOrParseArgs)
   where
-    shown optTier o = case showOrParseArgs of
-      ParseArgs -> True
-      ShowArgs -> optTier <= tier || optionName o `elem` laterNames
     set8 x flags = flags{extraFlags = x}
+
+-- | What is added to the description of a shared option that a command
+-- accepts and has no use for.
+notUsedMark :: String
+notUsedMark = " (not used by this command)"
+
+-- | Change the description of an option.
+--
+-- The description of an option that is parsed is not shown in the help. It
+-- is shown when the option is one of the candidates for an abbreviation
+-- that is ambiguous.
+describing :: (String -> String) -> OptionField a -> OptionField a
+describing f (OptionField name descrs) = OptionField name (map describe descrs)
+  where
+    describe (ReqArg d flags placeholder set get) = ReqArg (f d) flags placeholder set get
+    describe (OptArg d flags placeholder set def get) = OptArg (f d) flags placeholder set def get
+    describe (ChoiceOpt choices) = ChoiceOpt [(f d, flags, set, get) | (d, flags, set, get) <- choices]
+    describe (BoolOpt d flagsTrue flagsFalse set get) = BoolOpt (f d) flagsTrue flagsFalse set get
 
 -- | The options that the nix-style commands share, each with the first tier
 -- that has a use for it. There are three groups.

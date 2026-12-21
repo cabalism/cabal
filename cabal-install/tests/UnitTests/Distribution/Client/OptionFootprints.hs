@@ -32,6 +32,7 @@ import Distribution.Client.NixStyleOptions
   , buildTierOptionNames
   , defaultNixStyleFlags
   , nixStyleOptions
+  , notUsedMark
   , projectTierOptionNames
   , tieredOptions
   )
@@ -115,7 +116,7 @@ tests =
             ""
             []
             [ (command, name)
-            | (command, tier, laterNames, _) <- commandTiers
+            | (command, tier, laterNames, _, _) <- commandTiers
             , name <- laterNames
             , name `notElem` optionNames || tierOf name <= tier
             ]
@@ -125,13 +126,27 @@ tests =
               ""
               (sort (filter (shownBy tier laterNames (names ParseArgs)) sharedShown))
               (sort (filter (`elem` sharedShown) (names ShowArgs)))
-          | (command, tier, laterNames, names) <- commandTiers
+          | (command, tier, laterNames, names, _) <- commandTiers
           ]
       , testGroup "a command parses every shared option" $
           [ testCase command $
             assertEqual "" [] (filter (`notElem` ("ignore-project" : names ParseArgs)) sharedParsed)
-          | (command, _, _, names) <- commandTiers
+          | (command, _, _, names, _) <- commandTiers
           ]
+      , testGroup "a command marks the shared options it does not show" $
+          [ testCase command $
+            assertEqual
+              ""
+              [ name
+              | name <- names ParseArgs
+              , name `elem` sharedParsed
+              , not (tierOf (shape name) <= tier || name `elem` laterNames)
+              ]
+              marked
+          | (command, tier, laterNames, names, marked) <- commandTiers
+          ]
+      , testCase "a command of the build tier marks no option" $
+          assertEqual "" [] (markedNames (nixStyleOptions (const []) ParseArgs :: [OptionField (NixStyleFlags ())]))
       ]
   , testGroup "examples" $
       [ testCase (unwords args) $ assertEqual "" expected (footprints args)
@@ -180,21 +195,46 @@ tests =
 
 -- | The commands that do not build, with the tier of each, the shared
 -- options of a later tier that it also has a use for, and the names of its
--- options. Some of these commands do not take @--ignore-project@.
-commandTiers :: [(String, Tier, [String], ShowOrParseArgs -> [String])]
+-- options. Some of these commands do not take @--ignore-project@. Last are
+-- the names of the options that the command parses and marks as not used.
+commandTiers :: [(String, Tier, [String], ShowOrParseArgs -> [String], [String])]
 commandTiers =
-  [ ("update", ProjectTier, [], names updateCommand)
-  , ("outdated", ProjectTier, ["constraint"], names outdatedCommand)
-  , ("path", ProjectTier, ["compiler", "with-compiler", "with-hc-pkg"], names pathCommand)
-  , ("freeze", PlanTier, ["dry-run", "only-download"], names freezeCommand)
-  , ("gen-bounds", PlanTier, [], names genBoundsCommand)
-  , ("target", PlanTier, [], names targetCommand)
-  , ("list-bin", PlanTier, [], names listbinCommand)
-  , ("exec", PlanTier, ["dry-run", "only-download"], names execCommand)
+  [ row "update" ProjectTier [] updateCommand
+  , row "outdated" ProjectTier ["constraint"] outdatedCommand
+  , row "path" ProjectTier ["compiler", "with-compiler", "with-hc-pkg"] pathCommand
+  , row "freeze" PlanTier ["dry-run", "only-download"] freezeCommand
+  , row "gen-bounds" PlanTier [] genBoundsCommand
+  , row "target" PlanTier [] targetCommand
+  , row "list-bin" PlanTier [] listbinCommand
+  , row "exec" PlanTier ["dry-run", "only-download"] execCommand
   ]
   where
-    names :: CommandUI flags -> ShowOrParseArgs -> [String]
-    names command = map optionName . commandOptions command
+    row
+      :: String
+      -> Tier
+      -> [String]
+      -> CommandUI flags
+      -> (String, Tier, [String], ShowOrParseArgs -> [String], [String])
+    row name tier laterNames command =
+      ( name
+      , tier
+      , laterNames
+      , map optionName . commandOptions command
+      , markedNames (commandOptions command ParseArgs)
+      )
+
+-- | The names of the options that have 'notUsedMark' in a description.
+markedNames :: [OptionField flags] -> [String]
+markedNames options =
+  [ name
+  | OptionField name descrs <- options
+  , any (any (notUsedMark `isSuffixOf`) . descriptions) descrs
+  ]
+  where
+    descriptions (ReqArg d _ _ _ _) = [d]
+    descriptions (OptArg d _ _ _ _ _) = [d]
+    descriptions (ChoiceOpt choices) = [d | (d, _, _, _) <- choices]
+    descriptions (BoolOpt d _ _ _ _) = [d]
 
 -- | The mark an option leaves on the project configuration, named for the
 -- one of its four fields of settings that the option sets.
