@@ -71,6 +71,40 @@ Commands
      [legacy command aliases]
       No legacy commands are described.
 
+.. _shared-options:
+
+Shared options
+--------------
+
+The commands that work with a project share a large set of options, so that
+the same options can be given to every one of them. For example, ``cabal
+freeze --enable-tests`` and ``cabal build --enable-tests`` make the same
+plan.
+
+A command accepts every shared option, and its ``--help`` lists the ones it
+has a use for. Which those are depends on how far the command goes.
+
+Commands that make no plan
+    ``update``, ``outdated`` and ``path`` read the configuration of the
+    project and go no further. Their help lists the options for how much to
+    report, for the build directory and for choosing the project, such as
+    ``--verbose``, ``--builddir`` and ``--project-file``.
+
+Commands that make a plan and do not build
+    ``freeze``, ``gen-bounds``, ``target``, ``list-bin`` and ``exec``. Their
+    help adds the options that a plan depends on, such as ``--constraint``,
+    ``--enable-tests`` and ``--with-compiler``.
+
+Commands that build
+    ``build``, ``configure``, ``repl``, ``run``, ``test``, ``bench``,
+    ``haddock`` and ``install`` list every shared option. This adds the
+    options that affect a build and not the plan, such as ``--jobs``,
+    ``--keep-going`` and ``--dry-run``.
+
+A shared option that a command's help does not list is accepted by that
+command, which has no use for it. Run ``cabal build --help`` to see all of
+the shared options.
+
 Common Arguments and Flags
 --------------------------
 
