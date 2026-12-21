@@ -1,4 +1,5 @@
 {-# LANGUAGE DerivingVia #-}
+{-# LANGUAGE NamedFieldPuns #-}
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE PatternSynonyms #-}
 
@@ -6,6 +7,11 @@ module Distribution.Client.ProjectFlags
   ( ProjectFlags (..)
   , defaultProjectFlags
   , projectFlagsOptions
+  , ProjectLocation (..)
+  , ProjectError (..)
+  , projectLocation
+  , projectFlagsErrors
+  , renderProjectError
   , removeIgnoreProjectOption
   ) where
 
@@ -26,6 +32,7 @@ import Distribution.Simple.Setup
   ( Flag
   , flagToList
   , flagToMaybe
+  , fromFlagOrDefault
   , toFlag
   , trueArg
   , pattern Flag
@@ -63,6 +70,78 @@ defaultProjectFlags =
     , flagProjectFileParser = mempty
     }
 
+-- | Where a command is to look for its project. This is what the flags come
+-- to once they are known to go together. See 'projectLocation'.
+data ProjectLocation
+  = -- | There is no project. The command works without one, or with a
+    -- project made up for the occasion.
+    NoProject
+  | -- | The project is looked for. With neither a directory nor a file it
+    -- is the @cabal.project@ of the current directory or of the nearest
+    -- directory above it that has one.
+    ProjectAt
+      (Maybe FilePath)
+      -- ^ The project directory.
+      (Maybe FilePath)
+      -- ^ The project file.
+  deriving (Eq, Show)
+
+-- | A way that the project options do not go together.
+data ProjectError
+  = -- | The project is to be ignored and is also said to be in this
+    -- directory or this file.
+    IgnoredProjectLocated (Maybe FilePath) (Maybe FilePath)
+  deriving (Eq, Show)
+
+-- | Where the project is, or the ways that the flags do not go together.
+-- The order the options were given in makes no difference, as each option
+-- sets a field of its own.
+--
+-- >>> projectLocation mempty
+-- Right (ProjectAt Nothing Nothing)
+--
+-- >>> projectLocation mempty{flagProjectDir = Flag "sub", flagProjectFile = Flag "other.project"}
+-- Right (ProjectAt (Just "sub") (Just "other.project"))
+--
+-- >>> projectLocation mempty{flagIgnoreProject = Flag True}
+-- Right NoProject
+--
+-- A project cannot be both ignored and located.
+--
+-- >>> projectLocation mempty{flagIgnoreProject = Flag True, flagProjectFile = Flag "other.project"}
+-- Left [IgnoredProjectLocated Nothing (Just "other.project")]
+--
+-- Saying not to ignore the project is the same as not saying.
+--
+-- >>> projectLocation mempty{flagIgnoreProject = Flag False, flagProjectFile = Flag "other.project"}
+-- Right (ProjectAt Nothing (Just "other.project"))
+projectLocation :: ProjectFlags -> Either [ProjectError] ProjectLocation
+projectLocation ProjectFlags{flagProjectDir, flagProjectFile, flagIgnoreProject}
+  | not ignore = Right (ProjectAt dir file)
+  | isNothing dir && isNothing file = Right NoProject
+  | otherwise = Left [IgnoredProjectLocated dir file]
+  where
+    ignore = fromFlagOrDefault False flagIgnoreProject
+    dir = flagToMaybe flagProjectDir
+    file = flagToMaybe flagProjectFile
+
+-- | The errors of the project options, each as it is shown to the user.
+projectFlagsErrors :: ProjectFlags -> [String]
+projectFlagsErrors = either (map renderProjectError) (const []) . projectLocation
+
+-- | A project error as it is shown to the user.
+--
+-- >>> putStr $ renderProjectError (IgnoredProjectLocated Nothing (Just "other.project"))
+-- --ignore-project cannot be given with --project-file
+--
+-- >>> putStr $ renderProjectError (IgnoredProjectLocated (Just "sub") (Just "other.project"))
+-- --ignore-project cannot be given with --project-dir or --project-file
+renderProjectError :: ProjectError -> String
+renderProjectError (IgnoredProjectLocated dir file) =
+  "--ignore-project cannot be given with "
+    ++ intercalate " or " (["--project-dir" | isJust dir] ++ ["--project-file" | isJust file])
+    ++ "\n"
+
 projectFlagsOptions :: ShowOrParseArgs -> [OptionField ProjectFlags]
 projectFlagsOptions showOrParseArgs =
   [ option
@@ -82,15 +161,9 @@ projectFlagsOptions showOrParseArgs =
   , option
       ['z']
       ["ignore-project"]
-      "Ignore local project configuration (unless --project-dir or --project-file is also set)"
+      "Ignore local project configuration (not with --project-dir or --project-file)"
       flagIgnoreProject
-      ( \v flags ->
-          flags
-            { flagIgnoreProject = case v of
-                Flag True -> toFlag (flagProjectDir flags == NoFlag && flagProjectFile flags == NoFlag)
-                _ -> v
-            }
-      )
+      (\v flags -> flags{flagIgnoreProject = v})
       (yesNoOpt showOrParseArgs)
   , option
       []

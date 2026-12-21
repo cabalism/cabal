@@ -452,9 +452,9 @@ Project options
 .. option:: -z, --ignore-project
 
     Ignores the local ``cabal.project`` file and uses the default
-    configuration with the local ``foo.cabal`` file. Note that
-    this flag will be ignored if either of the ``--project-dir`` or
-    ``--project-file`` flags are also set.
+    configuration with the local ``foo.cabal`` file. It is an error to give
+    this option with either of ``--project-dir`` or ``--project-file``, in
+    any order.
 
 Environment options
 -------------------

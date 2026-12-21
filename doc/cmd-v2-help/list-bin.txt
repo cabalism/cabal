@@ -265,8 +265,8 @@ Flags for list-bin:
  --project-file=FILE          # Set the path of the cabal.project file
                                 (relative to the project directory when
                                 relative)
- -z, --ignore-project         # Ignore local project configuration (unless
-                                --project-dir or --project-file is also set)
+ -z, --ignore-project         # Ignore local project configuration (not with
+                                --project-dir or --project-file)
  --project-file-parser=PARSER # Set the parser to use for the project file
 
 TODO: Reword this for users or move it to the users guide. The options

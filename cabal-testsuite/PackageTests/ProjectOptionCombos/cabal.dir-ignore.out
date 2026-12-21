@@ -1,4 +1,3 @@
-# --project-dir --ignore-project* (* = ignored)
+# --project-dir --ignore-project
+# An error, as --ignore-project cannot be given with --project-dir
 # cabal v2-sdist
-Configuration is affected by cabal.project at '<ROOT>/sub'.
-sub-cabal-project/sub-cabal-project.cabal

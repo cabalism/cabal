@@ -350,6 +350,7 @@ test-suite unit-tests
       UnitTests.Distribution.Client.NixStyleOptions
       UnitTests.Distribution.Client.OptionDestinations
       UnitTests.Distribution.Client.ProjectConfig
+      UnitTests.Distribution.Client.ProjectFlags
       UnitTests.Distribution.Client.ProjectPlanning
       UnitTests.Distribution.Client.Store
       UnitTests.Distribution.Client.Tar

@@ -2,7 +2,7 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
 
-module Distribution.Client.CmdLegacy (legacyCmd, legacyWrapperCmd, newCmd) where
+module Distribution.Client.CmdLegacy (legacyCmd, legacyWrapperCmd, newCmd, newCmdChecked) where
 
 import Distribution.Client.Compat.Prelude
 import Prelude ()
@@ -166,9 +166,19 @@ legacyWrapperCmd
 legacyWrapperCmd ui commonFlags = toLegacyCmd (wrapperCmd ui commonFlags)
 
 newCmd :: CommandUI flags -> (flags -> [String] -> globals -> IO action) -> [CommandSpec (globals -> IO action)]
-newCmd origUi@CommandUI{..} action = [cmd defaultUi, cmd newUi, cmd origUi]
+newCmd ui = newCmdChecked ui (const [])
+
+-- | As 'newCmd', for a command that checks its flags before it runs. The
+-- check gives the errors in the flags, and there are none when the flags
+-- are good.
+newCmdChecked
+  :: CommandUI flags
+  -> (flags -> [String])
+  -> (flags -> [String] -> globals -> IO action)
+  -> [CommandSpec (globals -> IO action)]
+newCmdChecked origUi@CommandUI{..} check action = [cmd defaultUi, cmd newUi, cmd origUi]
   where
-    cmd ui = CommandSpec ui (`commandAddAction` action) NormalCommand
+    cmd ui = CommandSpec ui (\ui' -> commandAddActionChecked ui' check action) NormalCommand
 
     newMsg = T.unpack . T.replace "v2-" "new-" . T.pack
     newUi =

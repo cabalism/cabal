@@ -1,4 +1,3 @@
-# --ignore-project --project-file* (* = ignored)
-# BUG: the users guide says --ignore-project is the one ignored, which would make the missing project file an error
+# --ignore-project --project-file
+# An error, as --ignore-project cannot be given with --project-file
 # cabal v2-sdist
-./no-project.cabal

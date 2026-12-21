@@ -139,6 +139,8 @@ import qualified Distribution.Client.CmdSdist as CmdSdist
 import qualified Distribution.Client.CmdTarget as CmdTarget
 import qualified Distribution.Client.CmdTest as CmdTest
 import qualified Distribution.Client.CmdUpdate as CmdUpdate
+import Distribution.Client.NixStyleOptions (NixStyleFlags (projectFlags))
+import Distribution.Client.ProjectFlags (ProjectFlags, projectFlagsErrors)
 
 import Distribution.Client.Check as Check (check)
 import Distribution.Client.Configure (configure, writeConfigFlags)
@@ -198,6 +200,7 @@ import Distribution.Simple.Command
   , CommandType (..)
   , CommandUI (..)
   , commandAddAction
+  , commandAddActionChecked
   , commandFromSpec
   , commandShowOptions
   , commandsRunWithFallback
@@ -467,33 +470,33 @@ mainWorker args = do
       , regularCmd reportCommand reportAction
       , regularCmd initCommand initAction
       , regularCmd userConfigCommand userConfigAction
-      , regularCmd CmdPath.pathCommand CmdPath.pathAction
+      , regularNixStyleCmd CmdPath.pathCommand CmdPath.pathAction
       , wrapperCmd hscolourCommand hscolourCommonFlags
       , hiddenCmd formatCommand formatAction
       , hiddenCmd actAsSetupCommand actAsSetupAction
       , hiddenCmd manpageCommand (manpageAction commandSpecs)
-      , regularCmd CmdListBin.listbinCommand CmdListBin.listbinAction
+      , regularNixStyleCmd CmdListBin.listbinCommand CmdListBin.listbinAction
       ]
         ++ concat
-          [ newCmd CmdConfigure.configureCommand CmdConfigure.configureAction
-          , newCmd CmdUpdate.updateCommand CmdUpdate.updateAction
-          , newCmd CmdBuild.buildCommand CmdBuild.buildAction
-          , newCmd CmdRepl.replCommand CmdRepl.replAction
-          , newCmd CmdFreeze.freezeCommand CmdFreeze.freezeAction
-          , newCmd CmdHaddock.haddockCommand CmdHaddock.haddockAction
+          [ nixStyleCmd CmdConfigure.configureCommand CmdConfigure.configureAction
+          , nixStyleCmd CmdUpdate.updateCommand CmdUpdate.updateAction
+          , nixStyleCmd CmdBuild.buildCommand CmdBuild.buildAction
+          , nixStyleCmd CmdRepl.replCommand CmdRepl.replAction
+          , nixStyleCmd CmdFreeze.freezeCommand CmdFreeze.freezeAction
+          , nixStyleCmd CmdHaddock.haddockCommand CmdHaddock.haddockAction
           , newCmd
               CmdHaddockProject.haddockProjectCommand
               CmdHaddockProject.haddockProjectAction
-          , newCmd CmdInstall.installCommand CmdInstall.installAction
-          , newCmd CmdRun.runCommand CmdRun.runAction
-          , newCmd CmdTest.testCommand CmdTest.testAction
-          , newCmd CmdBench.benchCommand CmdBench.benchAction
-          , newCmd CmdExec.execCommand CmdExec.execAction
-          , newCmd CmdClean.cleanCommand CmdClean.cleanAction
-          , newCmd CmdSdist.sdistCommand CmdSdist.sdistAction
-          , newCmd CmdTarget.targetCommand CmdTarget.targetAction
-          , newCmd CmdGenBounds.genBoundsCommand CmdGenBounds.genBoundsAction
-          , newCmd CmdOutdated.outdatedCommand CmdOutdated.outdatedAction
+          , nixStyleCmd CmdInstall.installCommand CmdInstall.installAction
+          , nixStyleCmd CmdRun.runCommand CmdRun.runAction
+          , nixStyleCmd CmdTest.testCommand CmdTest.testAction
+          , nixStyleCmd CmdBench.benchCommand CmdBench.benchAction
+          , nixStyleCmd CmdExec.execCommand CmdExec.execAction
+          , projectCmd CmdClean.cleanCommand CmdClean.cleanAction
+          , projectCmd CmdSdist.sdistCommand CmdSdist.sdistAction
+          , nixStyleCmd CmdTarget.targetCommand CmdTarget.targetAction
+          , nixStyleCmd CmdGenBounds.genBoundsCommand CmdGenBounds.genBoundsAction
+          , nixStyleCmd CmdOutdated.outdatedCommand CmdOutdated.outdatedAction
           , legacyCmd configureExCommand configureAction
           , legacyCmd genBoundsCommand genBoundsAction
           , legacyCmd buildCommand buildAction
@@ -511,6 +514,33 @@ mainWorker args = do
           ]
 
 type Action = GlobalFlags -> IO ()
+
+-- | A nix-style command, which checks that its project options go together
+-- before it runs.
+nixStyleCmd
+  :: CommandUI (NixStyleFlags a)
+  -> (NixStyleFlags a -> [String] -> globals -> IO action)
+  -> [CommandSpec (globals -> IO action)]
+nixStyleCmd ui = newCmdChecked ui (projectFlagsErrors . projectFlags)
+
+-- | As 'nixStyleCmd', for a command with one name.
+regularNixStyleCmd
+  :: CommandUI (NixStyleFlags a)
+  -> (NixStyleFlags a -> [String] -> action)
+  -> CommandSpec action
+regularNixStyleCmd ui action =
+  CommandSpec
+    ui
+    (\ui' -> commandAddActionChecked ui' (projectFlagsErrors . projectFlags) action)
+    NormalCommand
+
+-- | As 'nixStyleCmd', for a command that has the project flags paired with
+-- its own.
+projectCmd
+  :: CommandUI (ProjectFlags, flags)
+  -> ((ProjectFlags, flags) -> [String] -> globals -> IO action)
+  -> [CommandSpec (globals -> IO action)]
+projectCmd ui = newCmdChecked ui (projectFlagsErrors . fst)
 
 -- Duplicated in Distribution.Client.CmdLegacy. Any changes must be
 -- reflected there, as well.

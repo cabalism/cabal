@@ -14,16 +14,11 @@ import Test.Cabal.Prelude
 --  | no project        | no-project        |
 --  +-------------------+-------------------+
 --
--- The users guide says that --ignore-project "will be ignored if either of the
--- --project-dir or --project-file flags are also set".
+-- Giving --ignore-project with either of the others is an error, in any
+-- order. The project cannot be both ignored and located.
 --
 -- Each case has expected output of its own, which opens with the options in
--- the order given, those that are ignored marked with a star.
---
--- A case marked BUG is one where what cabal does differs from what the users
--- guide says. Its expected output records what cabal does. Whether the users
--- guide describes the best behaviour is a separate question: it may be that
--- --ignore-project with either of the others should be an error.
+-- the order given.
 main = do
   uses "none" [] "cabal-project"
 
@@ -36,24 +31,23 @@ main = do
   uses "dir-file" [dir, file] "sub-other-project"
   uses "file-dir" [file, dir] "sub-other-project"
 
-  -- --ignore-project is ignored when it comes after either of the others.
-  uses "file-ignore" [file, ignored ignore] "other-project"
-  uses "dir-ignore" [dir, ignored ignore] "sub-cabal-project"
-  uses "dir-file-ignore" [dir, file, ignored ignore] "sub-other-project"
-  uses "dir-ignore-file" [dir, ignored ignore, file] "sub-other-project"
-
   cabalTest' "missing" . recordMode RecordMarked $ do
     given [missing]
     recordHeader ["An error, as the project file does not exist"]
     r <- fails $ sdist [missing]
     assertOutputContains "missing.project" r
 
-  -- BUG: when --ignore-project comes before either of the others it takes
-  -- effect, and they are the ones ignored.
-  bug "ignore-file" [ignore, ignored file] "no-project" "the users guide says --ignore-project is the one ignored"
-  bug "ignore-dir" [ignore, ignored dir] "no-project" "the users guide says --ignore-project is the one ignored"
-  bug "ignore-dir-file" [ignore, ignored dir, ignored file] "no-project" "the users guide says --ignore-project is the one ignored"
-  bug "ignore-missing" [ignore, ignored missing] "no-project" "the users guide says --ignore-project is the one ignored, which would make the missing project file an error"
+  -- --ignore-project is refused with either of the others, wherever it comes.
+  refused "file-ignore" [file, ignore] "--project-file"
+  refused "dir-ignore" [dir, ignore] "--project-dir"
+  refused "dir-file-ignore" [dir, file, ignore] "--project-dir or --project-file"
+  refused "dir-ignore-file" [dir, ignore, file] "--project-dir or --project-file"
+  refused "ignore-file" [ignore, file] "--project-file"
+  refused "ignore-dir" [ignore, dir] "--project-dir"
+  refused "ignore-dir-file" [ignore, dir, file] "--project-dir or --project-file"
+
+  -- The options are refused before the project file is looked for.
+  refused "ignore-missing" [ignore, missing] "--project-file"
 
 -- An option as it is given to cabal and as it is shown in expected output.
 data Option = Option {argument :: String, shown :: String}
@@ -64,10 +58,6 @@ dir = Option "--project-dir=sub" "--project-dir"
 ignore = Option "--ignore-project" "--ignore-project"
 missing = Option "--project-file=missing.project" "--project-file"
 
--- Mark an option as ignored.
-ignored :: Option -> Option
-ignored option = option{shown = shown option ++ "*"}
-
 -- A named case with expected output of its own. With these options, this
 -- package is the one listed.
 uses :: String -> [Option] -> String -> IO ()
@@ -75,20 +65,19 @@ uses mode options package = cabalTest' mode . recordMode RecordMarked $ do
   given options
   listed options package
 
--- A named case that records a bug. With these options this package is the one
--- listed, though the expected output says what should happen.
-bug :: String -> [Option] -> String -> String -> IO ()
-bug mode options package should = cabalTest' mode . recordMode RecordMarked $ do
+-- A named case with expected output of its own. These options are refused,
+-- and the error names --ignore-project and these other options.
+refused :: String -> [Option] -> String -> IO ()
+refused mode options others = cabalTest' mode . recordMode RecordMarked $ do
   given options
-  recordHeader ["BUG: " ++ should]
-  listed options package
+  recordHeader ["An error, as --ignore-project cannot be given with " ++ others]
+  r <- fails $ sdist options
+  assertOutputContains "--ignore-project cannot be given with" r
 
 -- Introduce a case in the expected output by its options, in the order given.
 given :: [Option] -> TestM ()
 given [] = recordHeader ["No project options"]
-given options = recordHeader (map shown options ++ legend)
-  where
-    legend = ["(* = ignored)" | any (('*' ==) . last . shown) options]
+given options = recordHeader (map shown options)
 
 sdist :: [Option] -> TestM Result
 sdist options = cabal' "v2-sdist" (map argument options ++ ["--list-only", "all"])
