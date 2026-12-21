@@ -32,9 +32,11 @@ import Distribution.Client.JobControl
   )
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , cfgVerbosity
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsFor
+  , notingHiddenOptions
   )
 import Distribution.Client.ProjectConfig
   ( ProjectConfig (..)
@@ -103,7 +105,7 @@ updateCommand =
     , commandUsage = usageAlternatives "v2-update" ["[FLAGS] [REPOS]"]
     , commandDescription = Just $ \_ ->
         wrapText "For all known remote repositories, download the package list."
-    , commandNotes = Just $ \pname ->
+    , commandNotes = notingHiddenOptions . Just $ \pname ->
         "REPO has the format <repo-id>[,<index-state>] where index-state follows\n"
           ++ "the same format and syntax that is supported by the --index-state flag.\n\n"
           ++ "Examples:\n"
@@ -130,7 +132,7 @@ updateCommand =
           ++ "    Download hackage.haskell.org and head.hackage\n"
           ++ "    head.hackage must be a known repo-id. E.g. from\n"
           ++ "    your cabal.project(.local) file.\n"
-    , commandOptions = nixStyleOptions $ const []
+    , commandOptions = nixStyleOptionsFor ProjectTier $ const []
     , commandDefaultFlags = defaultNixStyleFlags ()
     }
 

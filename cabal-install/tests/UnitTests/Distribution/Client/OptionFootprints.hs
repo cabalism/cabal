@@ -16,12 +16,24 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 
+import Distribution.Client.CmdExec (execCommand)
+import Distribution.Client.CmdFreeze (freezeCommand)
+import Distribution.Client.CmdGenBounds (genBoundsCommand)
+import Distribution.Client.CmdListBin (listbinCommand)
+import Distribution.Client.CmdOutdated (outdatedCommand)
+import Distribution.Client.CmdPath (pathCommand)
 import Distribution.Client.CmdRun (runCommand)
+import Distribution.Client.CmdTarget (targetCommand)
+import Distribution.Client.CmdUpdate (updateCommand)
 import Distribution.Client.GlobalFlags (defaultGlobalFlags)
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags
+  , Tier (..)
+  , buildTierOptionNames
   , defaultNixStyleFlags
   , nixStyleOptions
+  , projectTierOptionNames
+  , tieredOptions
   )
 import Distribution.Client.ProjectConfig (commandLineFlagsToProjectConfig)
 import Distribution.Client.ProjectConfig.FieldGrammar
@@ -34,6 +46,7 @@ import Distribution.FieldGrammar (fieldGrammarKnownFieldList)
 import Distribution.ReadE (runReadE)
 import Distribution.Simple.Command
   ( CommandParse (..)
+  , CommandUI (commandOptions)
   , OptDescr (..)
   , OptionField (..)
   , ShowOrParseArgs (..)
@@ -60,6 +73,66 @@ tests =
   , testCase "every field of the project file has an option" $
       assertEqual "" fieldsWithoutOption . filter (`notElem` optionNames) $
         Map.keys fields
+  , testGroup
+      "tiers"
+      [ testCase "every tier name is a shared option" $
+          assertEqual "" [] . filter (`notElem` optionNames) $
+            projectTierOptionNames ++ buildTierOptionNames
+      , testCase "no option is in two tiers" $
+          assertEqual "" [] (filter (`elem` buildTierOptionNames) projectTierOptionNames)
+      , testCase "a build tier option sets nothing the plan depends on" $ do
+          found <- parsedFootprints
+          assertEqual
+            ""
+            setPlanFromBuildTier
+            [ name
+            | (name, Just prints) <- Map.toList found
+            , tierOf name == BuildTier
+            , not (prints `Set.isSubsetOf` Set.singleton BuildOnly)
+            ]
+      , testCase "an option of an earlier tier sets something the plan depends on" $ do
+          found <- parsedFootprints
+          assertEqual
+            ""
+            setBuildOnlyFromEarlierTier
+            [ name
+            | (name, Just prints) <- Map.toList found
+            , tierOf name /= BuildTier
+            , prints `Set.isSubsetOf` Set.singleton BuildOnly
+            ]
+      , testCase "a project tier option sets nothing of the packages" $ do
+          found <- parsedFootprints
+          assertEqual
+            ""
+            []
+            [ name
+            | (name, Just prints) <- Map.toList found
+            , tierOf name == ProjectTier
+            , not (prints `Set.isSubsetOf` Set.fromList [Shared, BuildOnly])
+            ]
+      , testCase "a later name is a shared option of a later tier" $
+          assertEqual
+            ""
+            []
+            [ (command, name)
+            | (command, tier, laterNames, _) <- commandTiers
+            , name <- laterNames
+            , name `notElem` optionNames || tierOf name <= tier
+            ]
+      , testGroup "a command shows the shared options of its tier" $
+          [ testCase command $
+            assertEqual
+              ""
+              (sort (filter (shownBy tier laterNames (names ParseArgs)) sharedShown))
+              (sort (filter (`elem` sharedShown) (names ShowArgs)))
+          | (command, tier, laterNames, names) <- commandTiers
+          ]
+      , testGroup "a command parses every shared option" $
+          [ testCase command $
+            assertEqual "" [] (filter (`notElem` ("ignore-project" : names ParseArgs)) sharedParsed)
+          | (command, _, _, names) <- commandTiers
+          ]
+      ]
   , testGroup "examples" $
       [ testCase (unwords args) $ assertEqual "" expected (footprints args)
       | (args, expected) <-
@@ -95,7 +168,33 @@ tests =
            ]
   ]
   where
-    optionNames = map (shape . optionName) (nixStyleOptions (const []) ParseArgs)
+    optionNames = map shape sharedParsed
+    sharedParsed = map optionName (nixStyleOptions (const []) ParseArgs)
+    sharedShown = map optionName (nixStyleOptions (const []) ShowArgs)
+    tierOf name =
+      maybe PlanTier fst . find ((== name) . shape . optionName . snd) $
+        (tieredOptions ParseArgs ++ tieredOptions ShowArgs :: [(Tier, OptionField (NixStyleFlags ()))])
+    shownBy tier laterNames parsed name =
+      (tierOf name <= tier || name `elem` laterNames)
+        && (name /= "ignore-project" || name `elem` parsed)
+
+-- | The commands that do not build, with the tier of each, the shared
+-- options of a later tier that it also has a use for, and the names of its
+-- options. Some of these commands do not take @--ignore-project@.
+commandTiers :: [(String, Tier, [String], ShowOrParseArgs -> [String])]
+commandTiers =
+  [ ("update", ProjectTier, [], names updateCommand)
+  , ("outdated", ProjectTier, ["constraint"], names outdatedCommand)
+  , ("path", ProjectTier, ["compiler", "with-compiler", "with-hc-pkg"], names pathCommand)
+  , ("freeze", PlanTier, ["dry-run", "only-download"], names freezeCommand)
+  , ("gen-bounds", PlanTier, [], names genBoundsCommand)
+  , ("target", PlanTier, [], names targetCommand)
+  , ("list-bin", PlanTier, [], names listbinCommand)
+  , ("exec", PlanTier, ["dry-run", "only-download"], names execCommand)
+  ]
+  where
+    names :: CommandUI flags -> ShowOrParseArgs -> [String]
+    names command = map optionName . commandOptions command
 
 -- | The mark an option leaves on the project configuration, named for the
 -- one of its four fields of settings that the option sets.
@@ -300,6 +399,19 @@ footprintTable =
       ]
     )
   ]
+
+-- | The build tier options that leave a footprint other than 'BuildOnly',
+-- so set something that the plan depends on. The policy for GHC environment
+-- files is held with the settings of the plan, but is only read after a
+-- build.
+setPlanFromBuildTier :: [String]
+setPlanFromBuildTier = ["write-ghc-environment-files"]
+
+-- | The options of the earlier tiers whose only footprint is 'BuildOnly',
+-- so set nothing that the plan depends on. Every command reports, so
+-- @--verbose@ is a project tier option.
+setBuildOnlyFromEarlierTier :: [String]
+setBuildOnlyFromEarlierTier = ["verbose"]
 
 -- | The fields of the project file that are not the name of an option.
 --

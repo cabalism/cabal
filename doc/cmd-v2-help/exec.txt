@@ -20,7 +20,6 @@ Flags for exec:
                                 verbosity level is 1)
  --builddir=DIR               # The directory where Cabal puts generated build
                                 files (default dist)
- --keep-temp-files            # Keep temporary files.
  --ghc                        # Compile with GHC
  -w PATH or -wPATH, --with-compiler=PATH
                               # Give the path to a particular compiler
@@ -143,10 +142,6 @@ Flags for exec:
                                 use "" to prevent splitting)
  --cabal-lib-version=VERSION  # Select which version of the Cabal lib to use
                                 to build packages (useful for testing).
- --[enable|disable]-append    # Toggle appending the new config to the old
-                                config file
- --[enable|disable]-backup    # Toggle the backup of the config file before
-                                any alterations
  -c CONSTRAINT or -cCONSTRAINT, --constraint=CONSTRAINT
                               # Specify constraints on a package (version,
                                 installed/source, flags)
@@ -158,17 +153,10 @@ Flags for exec:
                                 DEPS
  --allow-newer[=DEPS]         # Ignore upper bounds in all dependencies or
                                 DEPS
- --write-ghc-environment-files=always|never|ghc8.4.4+
-                              # Whether to create a .ghc.environment file
-                                after a successful build (v2-build only)
  --[enable|disable]-documentation
                               # Toggle building of documentation
  --doc-index-file=TEMPLATE    # A central index of haddock API documentation
                                 (template cannot use $pkgid)
- --dry-run                    # Do not install anything, only print what would
-                                be installed.
- --only-download              # Do not build anything, only fetch the
-                                packages.
  --max-backjumps=NUM          # Maximum number of backjumps allowed while
                                 solving (default: 4000). Use a negative number
                                 to enable unlimited backtracking. Use 0 to
@@ -213,36 +201,14 @@ Flags for exec:
                               # Require these packages to have constraints on
                                 them if they are to be selected (default:
                                 none).
- --force-reinstalls           # Reinstall packages even if they will most
-                                likely break other installed packages.
- --only-dependencies          # Build only the target dependencies
- --dependencies-only          # A synonym for --only-dependencies
  --index-state=STATE          # Use source package index state as it existed
                                 at a previous time. Accepts unix-timestamps
                                 (e.g. '@1474732068'), ISO8601 UTC timestamps
                                 (e.g. '2016-09-24T17:47:48Z'), or 'HEAD'
                                 (default: 'HEAD').
- --build-summary=TEMPLATE     # Save build summaries to file (name template
-                                can use $pkgid, $compiler, $os, $arch)
- --build-log=TEMPLATE         # Log all builds to file (name template can use
-                                $pkgid, $compiler, $os, $arch)
- --remote-build-reporting=LEVEL
-                              # Generate build reports to send to a remote
-                                server (none, anonymous or detailed).
- --report-planning-failure    # Generate build reports when the dependency
-                                solver fails. This is used by the Hackage
-                                build bot.
  --[enable|disable]-per-component
                               # Toggle Per-component builds when possible
  --run-tests                  # Run package test suites during installation.
- --semaphore                  # Use a semaphore so GHC can compile components
-                                in parallel
- -j[NUM], --jobs[=NUM]        # Run NUM jobs simultaneously (or '$ncpus' if no
-                                NUM is given).
- --keep-going                 # After a build failure, continue to build other
-                                unaffected packages.
- --offline                    # Don't download packages from the Internet.
- --build-timings              # Print elapsed time for each build phase.
  --haddock-hoogle             # Generate a hoogle database
  --haddock-html               # Generate HTML documentation (the default)
  --haddock-html-location=URL  # Location of HTML documentation for
@@ -310,3 +276,12 @@ Flags for exec:
                                 (relative to the project directory when
                                 relative)
  --project-file-parser=PARSER # Set the parser to use for the project file
+ --dry-run                    # Do not install anything, only print what would
+                                be installed.
+ --only-download              # Do not build anything, only fetch the
+                                packages.
+
+TODO: Reword this for users or move it to the users guide. The options
+that the build commands share are accepted too, so that the same options
+can be given to every command. Only those that this command has a use
+for are shown here. See 'cabal build --help' for the rest.

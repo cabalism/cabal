@@ -457,6 +457,7 @@ commandLineFlagsToProjectConfig globalFlags NixStyleFlags{..} clientInstallFlags
           haddockFlags
           testFlags
           benchmarkFlags
+          <> buildOnlyFlags
     , projectConfigShared =
         convertLegacyAllPackageFlags
           globalFlags

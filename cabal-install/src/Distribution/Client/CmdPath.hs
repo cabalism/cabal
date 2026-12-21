@@ -30,9 +30,11 @@ import Distribution.Client.Errors
 import Distribution.Client.GlobalFlags
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , cfgVerbosity
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsShowing
+  , notingHiddenOptions
   )
 import Distribution.Client.ProjectConfig.Types
   ( ProjectConfigBuildOnly (..)
@@ -98,7 +100,7 @@ pathCommand =
         wrapText $
           "Query for configuration and project information such as project GHC.\n"
             <> "The output order of query keys is implementation defined and should not be relied on.\n"
-    , commandNotes = Just $ \pname ->
+    , commandNotes = notingHiddenOptions . Just $ \pname ->
         "Examples:\n"
           <> "  "
           <> pname
@@ -123,7 +125,7 @@ pathCommand =
     , commandUsage = \pname ->
         "Usage: " <> pname <> " path [FLAGS]\n"
     , commandDefaultFlags = defaultNixStyleFlags defaultPathFlags
-    , commandOptions = nixStyleOptions pathOptions
+    , commandOptions = nixStyleOptionsShowing ProjectTier ["compiler", "with-compiler", "with-hc-pkg"] pathOptions
     }
 
 -------------------------------------------------------------------------------
