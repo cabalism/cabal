@@ -107,10 +107,10 @@ data Tier
     BuildTier
   deriving (Eq, Ord, Show, Enum, Bounded)
 
--- | The first tier that has a use for the option of this name, for a shared
--- option that is not one of 'buildOnlyOptions'.
+-- | The first tier that has a use for the option of this name, for one of
+-- the 'borrowedOptions'.
 --
--- >>> optionTier "project-file"
+-- >>> optionTier "builddir"
 -- ProjectTier
 --
 -- >>> optionTier "constraint"
@@ -124,21 +124,19 @@ optionTier name
   | name `elem` buildTierOptionNames = BuildTier
   | otherwise = PlanTier
 
--- | The shared options that say where the project is and how much to
--- report. Every nix-style command has a use for these.
+-- | The 'borrowedOptions' that every nix-style command has a use for,
+-- picked out by name. They say how much to report and where the build
+-- directory is. The other options of the project tier are 'projectOptions',
+-- which need no names.
 projectTierOptionNames :: [String]
 projectTierOptionNames =
   [ "verbose"
   , "builddir"
-  , "project-dir"
-  , "project-file"
-  , "ignore-project"
-  , "project-file-parser"
   ]
 
--- | The shared options that only a build has a use for and that are not
--- 'buildOnlyOptions', picked out by name. Most options of the build tier
--- are 'buildOnlyOptions', which need no names.
+-- | The 'borrowedOptions' that only a build has a use for, picked out by
+-- name. Most options of the build tier are 'buildOnlyOptions', which need
+-- no names.
 --
 -- * @--keep-temp-files@ is an option of @Setup@ that every command has. The
 --   repl command reads it from the flags of @Setup@, so it is not one of
@@ -197,17 +195,29 @@ nixStyleOptionsShowing tier laterNames commandOptions showOrParseArgs =
     set8 x flags = flags{extraFlags = x}
 
 -- | The options that the nix-style commands share, each with the first tier
--- that has a use for it. The tier of a 'buildOnlyOptions' option comes from
--- what it sets. The tier of any other shared option comes from its name,
--- with 'optionTier'.
+-- that has a use for it. There are three groups.
+--
+-- * The tier of one of the 'projectOptions' or 'buildOnlyOptions' comes from
+--   what it sets.
+--
+-- * The tier of one of the 'borrowedOptions' comes from its name, with
+--   'optionTier'.
 tieredOptions :: ShowOrParseArgs -> [(Tier, OptionField (NixStyleFlags a))]
 tieredOptions showOrParseArgs =
-  [(optionTier (optionName o), o) | o <- sharedOptions showOrParseArgs]
+  [(optionTier (optionName o), o) | o <- borrowedOptions showOrParseArgs]
+    ++ [(ProjectTier, o) | o <- projectOptions showOrParseArgs]
     ++ [ (BuildTier, o)
        | o <- liftOptions buildOnlyFlags setBuildOnly (buildOnlyOptions showOrParseArgs)
        ]
   where
     setBuildOnly x flags = flags{buildOnlyFlags = x}
+
+-- | The options that say which project to use. Every nix-style command has
+-- a use for these, so they are options of the project tier.
+projectOptions :: ShowOrParseArgs -> [OptionField (NixStyleFlags a)]
+projectOptions = liftOptions projectFlags setProject . projectFlagsOptions
+  where
+    setProject x flags = flags{projectFlags = x}
 
 -- | The options for the settings of a build that are not part of the plan.
 -- These are options of the build tier by what they set, so they need no
@@ -338,12 +348,11 @@ notingHiddenOptions notes = Just $ \pname ->
     ++ " v2-build --help' for the rest.\n"
     ++ maybe "" (\rest -> "\n" ++ rest pname) notes
 
--- | The options that the nix-style commands share, less 'buildOnlyOptions'.
--- Most are options of the v1 commands or of @Setup@, which set the flags of
--- those commands. The options of 'ProjectFlags' are the exception, as only
--- the nix-style commands have them.
-sharedOptions :: ShowOrParseArgs -> [OptionField (NixStyleFlags a)]
-sharedOptions showOrParseArgs =
+-- | The options that the nix-style commands borrow from the v1 commands
+-- and from @Setup@. These set the flags of those commands, which are
+-- converted to the project configuration afterwards.
+borrowedOptions :: ShowOrParseArgs -> [OptionField (NixStyleFlags a)]
+borrowedOptions showOrParseArgs =
   liftOptions
     configFlags
     set1
@@ -365,7 +374,6 @@ sharedOptions showOrParseArgs =
     ++ liftOptions haddockFlags set4 (haddockOptions showOrParseArgs)
     ++ liftOptions testFlags set5 (testOptions showOrParseArgs)
     ++ liftOptions benchmarkFlags set6 (benchmarkOptions showOrParseArgs)
-    ++ liftOptions projectFlags set7 (projectFlagsOptions showOrParseArgs)
   where
     set1 x flags = flags{configFlags = x}
     set2 x flags = flags{configExFlags = x}
@@ -373,7 +381,6 @@ sharedOptions showOrParseArgs =
     set4 x flags = flags{haddockFlags = x}
     set5 x flags = flags{testFlags = x}
     set6 x flags = flags{benchmarkFlags = x}
-    set7 x flags = flags{projectFlags = x}
 
 -- Note [v2 Hidden Flags]
 -- ~~~~~~~~~~~~~~~~~~~~~~~
