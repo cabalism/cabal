@@ -157,10 +157,6 @@ Flags for exec:
                               # Toggle building of documentation
  --doc-index-file=TEMPLATE    # A central index of haddock API documentation
                                 (template cannot use $pkgid)
- --dry-run                    # Do not install anything, only print what would
-                                be installed.
- --only-download              # Do not build anything, only fetch the
-                                packages.
  --max-backjumps=NUM          # Maximum number of backjumps allowed while
                                 solving (default: 4000). Use a negative number
                                 to enable unlimited backtracking. Use 0 to
@@ -280,6 +276,10 @@ Flags for exec:
                                 (relative to the project directory when
                                 relative)
  --project-file-parser=PARSER # Set the parser to use for the project file
+ --dry-run                    # Do not install anything, only print what would
+                                be installed.
+ --only-download              # Do not build anything, only fetch the
+                                packages.
 
 TODO: Reword this for users or move it to the users guide. The options
 that the build commands share are accepted too, so that the same options

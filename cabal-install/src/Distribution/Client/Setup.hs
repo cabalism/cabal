@@ -89,6 +89,7 @@ module Distribution.Client.Setup
   , filterRegisterFlags
   , liftOptions
   , yesNoOpt
+  , optionNumJobs
   ) where
 
 import Distribution.Client.Compat.Prelude hiding (get)

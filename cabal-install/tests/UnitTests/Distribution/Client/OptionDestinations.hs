@@ -28,8 +28,8 @@ import Distribution.Client.NixStyleOptions
   , buildTierOptionNames
   , defaultNixStyleFlags
   , nixStyleOptions
-  , optionTier
   , projectTierOptionNames
+  , tieredOptions
   )
 import Distribution.Client.ProjectConfig (commandLineFlagsToProjectConfig)
 import Distribution.Client.ProjectConfig.FieldGrammar
@@ -83,7 +83,7 @@ tests =
             setPlanFromBuildTier
             [ name
             | (name, Just parts) <- Map.toList found
-            , optionTier name == BuildTier
+            , tierOf name == BuildTier
             , not (parts `Set.isSubsetOf` Set.singleton BuildOnly)
             ]
       , testCase "an option of an earlier tier sets something that is part of the plan" $ do
@@ -93,7 +93,7 @@ tests =
             setBuildOnlyFromEarlierTier
             [ name
             | (name, Just parts) <- Map.toList found
-            , optionTier name /= BuildTier
+            , tierOf name /= BuildTier
             , parts `Set.isSubsetOf` Set.singleton BuildOnly
             ]
       , testCase "a project tier option sets nothing of the packages" $ do
@@ -103,7 +103,7 @@ tests =
             []
             [ name
             | (name, Just parts) <- Map.toList found
-            , optionTier name == ProjectTier
+            , tierOf name == ProjectTier
             , not (parts `Set.isSubsetOf` Set.fromList [Shared, BuildOnly])
             ]
       , testCase "a later name is a shared option of a later tier" $
@@ -113,7 +113,7 @@ tests =
             [ (command, name)
             | (command, tier, laterNames, _) <- commandTiers
             , name <- laterNames
-            , name `notElem` optionNames || optionTier name <= tier
+            , name `notElem` optionNames || tierOf name <= tier
             ]
       , testGroup "a command shows the shared options of its tier" $
           [ testCase command $
@@ -163,8 +163,11 @@ tests =
     optionNames = map shape sharedParsed
     sharedParsed = map optionName (nixStyleOptions (const []) ParseArgs)
     sharedShown = map optionName (nixStyleOptions (const []) ShowArgs)
+    tierOf name =
+      maybe PlanTier fst . find ((== name) . shape . optionName . snd) $
+        (tieredOptions ParseArgs ++ tieredOptions ShowArgs :: [(Tier, OptionField (NixStyleFlags ()))])
     shownBy tier laterNames parsed name =
-      (optionTier name <= tier || name `elem` laterNames)
+      (tierOf name <= tier || name `elem` laterNames)
         && (name /= "ignore-project" || name `elem` parsed)
 
 -- | The commands that do not build, with the tier of each, the shared

@@ -10,6 +10,7 @@ module Distribution.Client.NixStyleOptions
   , notingHiddenOptions
   , Tier (..)
   , optionTier
+  , tieredOptions
   , projectTierOptionNames
   , buildTierOptionNames
   , configureOptionNames
@@ -25,17 +26,30 @@ module Distribution.Client.NixStyleOptions
 import Distribution.Client.Compat.Prelude hiding (get)
 import Prelude ()
 
-import Distribution.Simple.Command (OptDescr (..), OptionField (..), ShowOrParseArgs (..))
+import Distribution.ReadE (parsecToReadE)
+import Distribution.Simple.Command
+  ( OptionField (..)
+  , ShowOrParseArgs (..)
+  , option
+  , reqArg
+  , reqArg'
+  )
+import Distribution.Simple.InstallDirs (fromPathTemplate, toPathTemplate)
 import Distribution.Simple.Setup
   ( BenchmarkFlags (benchmarkCommonFlags)
   , CommonSetupFlags (..)
   , HaddockFlags (..)
   , TestFlags (testCommonFlags)
+  , flagToList
   , fromFlagOrDefault
   , installDirsOptions
+  , toFlag
+  , trueArg
   )
 import Distribution.Solver.Types.ConstraintSource (ConstraintSource (..))
+import Distribution.Utils.NubList (fromNubList, toNubList)
 
+import Distribution.Client.ProjectConfig.Types (ProjectConfigBuildOnly (..))
 import Distribution.Client.ProjectFlags
   ( ProjectFlags (..)
   , defaultProjectFlags
@@ -51,7 +65,9 @@ import Distribution.Client.Setup
   , haddockOptions
   , installOptions
   , liftOptions
+  , optionNumJobs
   , testOptions
+  , yesNoOpt
   )
 import Distribution.Verbosity (VerbosityFlags, defaultVerbosityHandles, mkVerbosity)
 
@@ -63,6 +79,12 @@ data NixStyleFlags a = NixStyleFlags
   , testFlags :: TestFlags
   , benchmarkFlags :: BenchmarkFlags
   , projectFlags :: ProjectFlags
+  , buildOnlyFlags :: ProjectConfigBuildOnly
+  -- ^ The settings of a build that are not part of the plan. This field
+  -- has the type that the project configuration has for these settings, so
+  -- an option sets the setting itself. The other shared options set a field
+  -- of 'ConfigFlags', 'InstallFlags' or another record of a v1 command,
+  -- which is converted to the project configuration afterwards.
   , extraFlags :: a
   }
 
@@ -85,7 +107,8 @@ data Tier
     BuildTier
   deriving (Eq, Ord, Show, Enum, Bounded)
 
--- | The first tier that has a use for the shared option of this name.
+-- | The first tier that has a use for the option of this name, for a shared
+-- option that is not one of 'buildOnlyOptions'.
 --
 -- >>> optionTier "project-file"
 -- ProjectTier
@@ -93,7 +116,7 @@ data Tier
 -- >>> optionTier "constraint"
 -- PlanTier
 --
--- >>> optionTier "jobs"
+-- >>> optionTier "keep-temp-files"
 -- BuildTier
 optionTier :: String -> Tier
 optionTier name
@@ -113,35 +136,28 @@ projectTierOptionNames =
   , "project-file-parser"
   ]
 
--- | The shared options that only a build has a use for. They set the part
--- of the project configuration that is not part of the plan, or they are
--- read by one command that builds or saves options for a build.
+-- | The shared options that only a build has a use for and that are not
+-- 'buildOnlyOptions', picked out by name. Most options of the build tier
+-- are 'buildOnlyOptions', which need no names.
+--
+-- * @--keep-temp-files@ is an option of @Setup@ that every command has. The
+--   repl command reads it from the flags of @Setup@, so it is not one of
+--   'buildOnlyOptions' yet.
+--
+-- * @--write-ghc-environment-files@ is kept with the settings of the plan,
+--   but the files are only written after a build.
+--
+-- * @--enable-append@ and @--enable-backup@ are read by the configure
+--   command only.
+--
+-- * @--force-reinstalls@ is read by @install --lib@ only.
 buildTierOptionNames :: [String]
 buildTierOptionNames =
-  [ -- how to build
-    "jobs"
-  , "semaphore"
-  , "keep-going"
-  , "offline"
-  , "keep-temp-files"
-  , -- how much of the build to do
-    "dry-run"
-  , "only-download"
-  , "only-dependencies"
-  , "dependencies-only"
-  , -- what to report of the build
-    "build-summary"
-  , "build-log"
-  , "build-timings"
-  , "remote-build-reporting"
-  , "report-planning-failure"
-  , -- written after a build
-    "write-ghc-environment-files"
-  , -- read by the configure command only
-    "append"
+  [ "keep-temp-files"
+  , "write-ghc-environment-files"
+  , "append"
   , "backup"
-  , -- read by @install --lib@ only
-    "force-reinstalls"
+  , "force-reinstalls"
   ]
 
 -- | The options of a nix-style command of this tier. Every shared option is
@@ -172,13 +188,134 @@ nixStyleOptionsShowing
   -- parsing. Every shared option is given for parsing.
   -> [OptionField (NixStyleFlags a)]
 nixStyleOptionsShowing tier laterNames commandOptions showOrParseArgs =
-  filter shown (sharedOptions showOrParseArgs)
+  [o | (optTier, o) <- tieredOptions showOrParseArgs, shown optTier o]
     ++ liftOptions extraFlags set8 (commandOptions showOrParseArgs)
   where
-    shown o = case showOrParseArgs of
+    shown optTier o = case showOrParseArgs of
       ParseArgs -> True
-      ShowArgs -> optionTier (optionName o) <= tier || optionName o `elem` laterNames
+      ShowArgs -> optTier <= tier || optionName o `elem` laterNames
     set8 x flags = flags{extraFlags = x}
+
+-- | The options that the nix-style commands share, each with the first tier
+-- that has a use for it. The tier of a 'buildOnlyOptions' option comes from
+-- what it sets. The tier of any other shared option comes from its name,
+-- with 'optionTier'.
+tieredOptions :: ShowOrParseArgs -> [(Tier, OptionField (NixStyleFlags a))]
+tieredOptions showOrParseArgs =
+  [(optionTier (optionName o), o) | o <- sharedOptions showOrParseArgs]
+    ++ [ (BuildTier, o)
+       | o <- liftOptions buildOnlyFlags setBuildOnly (buildOnlyOptions showOrParseArgs)
+       ]
+  where
+    setBuildOnly x flags = flags{buildOnlyFlags = x}
+
+-- | The options for the settings of a build that are not part of the plan.
+-- These are options of the build tier by what they set, so they need no
+-- list of names to say so.
+--
+-- The v1 commands have options of the same names that set the flags of
+-- @v1-install@. These are defined apart from those.
+buildOnlyOptions :: ShowOrParseArgs -> [OptionField ProjectConfigBuildOnly]
+buildOnlyOptions showOrParseArgs =
+  [ option
+      []
+      ["dry-run"]
+      "Do not install anything, only print what would be installed."
+      projectConfigDryRun
+      (\v flags -> flags{projectConfigDryRun = v})
+      trueArg
+  , option
+      []
+      ["only-download"]
+      "Do not build anything, only fetch the packages."
+      projectConfigOnlyDownload
+      (\v flags -> flags{projectConfigOnlyDownload = v})
+      trueArg
+  , option
+      []
+      ["only-dependencies"]
+      "Build only the target dependencies"
+      projectConfigOnlyDeps
+      (\v flags -> flags{projectConfigOnlyDeps = v})
+      (yesNoOpt showOrParseArgs)
+  , option
+      []
+      ["dependencies-only"]
+      "A synonym for --only-dependencies"
+      projectConfigOnlyDeps
+      (\v flags -> flags{projectConfigOnlyDeps = v})
+      (yesNoOpt showOrParseArgs)
+  , option
+      []
+      ["build-summary"]
+      "Save build summaries to file (name template can use $pkgid, $compiler, $os, $arch)"
+      projectConfigSummaryFile
+      (\v flags -> flags{projectConfigSummaryFile = v})
+      (reqArg' "TEMPLATE" (\x -> toNubList [toPathTemplate x]) (map fromPathTemplate . fromNubList))
+  , option
+      []
+      ["build-log"]
+      "Log all builds to file (name template can use $pkgid, $compiler, $os, $arch)"
+      projectConfigLogFile
+      (\v flags -> flags{projectConfigLogFile = v})
+      ( reqArg'
+          "TEMPLATE"
+          (toFlag . toPathTemplate)
+          (flagToList . fmap fromPathTemplate)
+      )
+  , option
+      []
+      ["remote-build-reporting"]
+      "Generate build reports to send to a remote server (none, anonymous or detailed)."
+      projectConfigBuildReports
+      (\v flags -> flags{projectConfigBuildReports = v})
+      ( reqArg
+          "LEVEL"
+          ( parsecToReadE
+              (const "report level must be 'none', 'anonymous' or 'detailed'")
+              (toFlag `fmap` parsec)
+          )
+          (flagToList . fmap prettyShow)
+      )
+  , option
+      []
+      ["report-planning-failure"]
+      "Generate build reports when the dependency solver fails. This is used by the Hackage build bot."
+      projectConfigReportPlanningFailure
+      (\v flags -> flags{projectConfigReportPlanningFailure = v})
+      trueArg
+  , option
+      []
+      ["semaphore"]
+      "Use a semaphore so GHC can compile components in parallel"
+      projectConfigUseSemaphore
+      (\v flags -> flags{projectConfigUseSemaphore = v})
+      (yesNoOpt showOrParseArgs)
+  , optionNumJobs
+      projectConfigNumJobs
+      (\v flags -> flags{projectConfigNumJobs = v})
+  , option
+      []
+      ["keep-going"]
+      "After a build failure, continue to build other unaffected packages."
+      projectConfigKeepGoing
+      (\v flags -> flags{projectConfigKeepGoing = v})
+      trueArg
+  , option
+      []
+      ["offline"]
+      "Don't download packages from the Internet."
+      projectConfigOfflineMode
+      (\v flags -> flags{projectConfigOfflineMode = v})
+      (yesNoOpt showOrParseArgs)
+  , option
+      []
+      ["build-timings"]
+      "Print elapsed time for each build phase."
+      projectConfigBuildTimings
+      (\v flags -> flags{projectConfigBuildTimings = v})
+      (yesNoOpt showOrParseArgs)
+  ]
 
 -- | Add a paragraph to the notes of a command to say that it takes shared
 -- options that its help does not show. This is for a command that is not
@@ -201,7 +338,10 @@ notingHiddenOptions notes = Just $ \pname ->
     ++ " v2-build --help' for the rest.\n"
     ++ maybe "" (\rest -> "\n" ++ rest pname) notes
 
--- | The options that the nix-style commands share.
+-- | The options that the nix-style commands share, less 'buildOnlyOptions'.
+-- Most are options of the v1 commands or of @Setup@, which set the flags of
+-- those commands. The options of 'ProjectFlags' are the exception, as only
+-- the nix-style commands have them.
 sharedOptions :: ShowOrParseArgs -> [OptionField (NixStyleFlags a)]
 sharedOptions showOrParseArgs =
   liftOptions
@@ -221,10 +361,7 @@ sharedOptions showOrParseArgs =
     ++ liftOptions
       installFlags
       set3
-      ( describeOption "only-dependencies" "Build only the target dependencies"
-          . selectOptions installOptionNames (const False)
-          $ installOptions showOrParseArgs
-      )
+      (selectOptions installOptionNames (const False) $ installOptions showOrParseArgs)
     ++ liftOptions haddockFlags set4 (haddockOptions showOrParseArgs)
     ++ liftOptions testFlags set5 (testOptions showOrParseArgs)
     ++ liftOptions benchmarkFlags set6 (benchmarkOptions showOrParseArgs)
@@ -247,20 +384,6 @@ sharedOptions showOrParseArgs =
 -- | Keep the options whose name is listed or satisfies the predicate.
 selectOptions :: [String] -> (String -> Bool) -> [OptionField a] -> [OptionField a]
 selectOptions names p = filter (\o -> optionName o `elem` names || p (optionName o))
-
--- | Replace the description of the named option. The v1 commands describe
--- some options in terms that do not fit the nix-style commands.
-describeOption :: String -> String -> [OptionField a] -> [OptionField a]
-describeOption name description = map describe
-  where
-    describe o
-      | optionName o == name = o{optionDescr = map redescribe (optionDescr o)}
-      | otherwise = o
-
-    redescribe (ReqArg _ flags placeholder set get) = ReqArg description flags placeholder set get
-    redescribe (OptArg _ flags placeholder set def get) = OptArg description flags placeholder set def get
-    redescribe (ChoiceOpt choices) = ChoiceOpt [(description, flags, set, get) | (_, flags, set, get) <- choices]
-    redescribe (BoolOpt _ true false set get) = BoolOpt description true false set get
 
 -- | The program options of 'configureOptions' are generated for each known
 -- program, @--with-PROG@, @--PROG-option@ and @--PROG-options@, so they are
@@ -378,20 +501,6 @@ installOptionNames =
     "doc-index-file"
   , -- per-package build settings
     "run-tests"
-  , -- build-phase settings
-    "dry-run"
-  , "only-download"
-  , "only-dependencies"
-  , "dependencies-only"
-  , "build-summary"
-  , "build-log"
-  , "build-timings"
-  , "remote-build-reporting"
-  , "report-planning-failure"
-  , "semaphore"
-  , "jobs"
-  , "keep-going"
-  , "offline"
   , -- read by @install --lib@ only, to overwrite packages already in the
     -- environment file
     "force-reinstalls"
@@ -412,6 +521,21 @@ excludedInstallOptionNames =
   , -- obsoleted by --installdir in 'ClientInstallFlags'
     "symlink-bindir"
   , "target-package-db"
+  , -- build-phase settings, which nix-style commands have as
+    -- 'buildOnlyOptions'
+    "dry-run"
+  , "only-download"
+  , "only-dependencies"
+  , "dependencies-only"
+  , "build-summary"
+  , "build-log"
+  , "build-timings"
+  , "remote-build-reporting"
+  , "report-planning-failure"
+  , "semaphore"
+  , "jobs"
+  , "keep-going"
+  , "offline"
   ]
 
 defaultNixStyleFlags :: a -> NixStyleFlags a
@@ -424,6 +548,7 @@ defaultNixStyleFlags x =
     , testFlags = mempty
     , benchmarkFlags = mempty
     , projectFlags = defaultProjectFlags
+    , buildOnlyFlags = mempty
     , extraFlags = x
     }
 
