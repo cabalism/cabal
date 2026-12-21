@@ -52,6 +52,15 @@ import Distribution.Verbosity (VerbosityFlags, defaultVerbosityHandles, mkVerbos
 -- options that these commands share, and one for the flags that the one
 -- command adds. A command that adds none has @NixStyleFlags ()@ for its
 -- flags.
+--
+-- The shared options are settings of the project, given on the command
+-- line. 'Distribution.Client.ProjectConfig.Legacy.commandLineFlagsToProjectConfig'
+-- turns the whole record into a
+-- 'Distribution.Client.ProjectConfig.Types.ProjectConfig', which is put
+-- together with the settings from the project files. Every command takes all
+-- of the shared options so that the same options make the same plan,
+-- whichever command they are given to. A command therefore takes options it
+-- has no use for, such as @--test-show-details@ given to @v2-haddock@.
 data NixStyleFlags a = NixStyleFlags
   -- See Note [Flags of cabal-install commands] in Distribution.Client.Setup
   { configFlags :: ConfigFlags
