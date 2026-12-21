@@ -19,7 +19,6 @@ import Distribution.Client.NixStyleOptions
   , Tier (..)
   , defaultNixStyleFlags
   , nixStyleOptionsFor
-  , notingHiddenOptions
   )
 import Distribution.Client.ProjectOrchestration
 import Distribution.Client.ProjectPlanning
@@ -67,7 +66,7 @@ targetCommand =
             , caution
             , unique
             ]
-    , commandNotes = notingHiddenOptions . Just $ \pname -> render (examples pname) ++ "\n"
+    , commandNotes = Just $ \pname -> render (examples pname) ++ "\n"
     , commandDefaultFlags = defaultNixStyleFlags ()
     , commandOptions = nixStyleOptionsFor PlanTier (const [])
     }

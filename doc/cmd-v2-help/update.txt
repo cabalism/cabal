@@ -18,11 +18,6 @@ Flags for update:
                                 --project-dir or --project-file is also set)
  --project-file-parser=PARSER # Set the parser to use for the project file
 
-TODO: Reword this for users or move it to the users guide. The options
-that the build commands share are accepted too, so that the same options
-can be given to every command. Only those that this command has a use
-for are shown here. See 'cabal build --help' for the rest.
-
 REPO has the format <repo-id>[,<index-state>] where index-state follows
 the same format and syntax that is supported by the --index-state flag.
 

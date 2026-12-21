@@ -33,8 +33,3 @@ Flags for outdated:
                                 and '-v0'
  --ignore=PKGS                # Packages to ignore
  --minor[=PKGS]               # Ignore major version bumps for these packages
-
-TODO: Reword this for users or move it to the users guide. The options
-that the build commands share are accepted too, so that the same options
-can be given to every command. Only those that this command has a use
-for are shown here. See 'cabal build --help' for the rest.

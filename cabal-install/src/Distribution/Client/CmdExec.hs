@@ -27,7 +27,6 @@ import Distribution.Client.NixStyleOptions
   , cfgVerbosity
   , defaultNixStyleFlags
   , nixStyleOptionsShowing
-  , notingHiddenOptions
   )
 import Distribution.Client.ProjectConfig.Types
   ( ProjectConfigShared (projectConfigProgPathExtra)
@@ -134,7 +133,7 @@ execCommand =
             ++ " v2-exec ghc` will consult the configuration"
             ++ " to choose an appropriate version of ghc and to include any"
             ++ " ghc-specific flags requested."
-    , commandNotes = notingHiddenOptions Nothing
+    , commandNotes = Nothing
     , commandOptions =
         removeIgnoreProjectOption
           . nixStyleOptionsShowing PlanTier ["dry-run", "only-download"] (const [])

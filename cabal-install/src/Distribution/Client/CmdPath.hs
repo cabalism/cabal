@@ -34,7 +34,6 @@ import Distribution.Client.NixStyleOptions
   , cfgVerbosity
   , defaultNixStyleFlags
   , nixStyleOptionsShowing
-  , notingHiddenOptions
   )
 import Distribution.Client.ProjectConfig.Types
   ( ProjectConfigBuildOnly (..)
@@ -100,7 +99,7 @@ pathCommand =
         wrapText $
           "Query for configuration and project information such as project GHC.\n"
             <> "The output order of query keys is implementation defined and should not be relied on.\n"
-    , commandNotes = notingHiddenOptions . Just $ \pname ->
+    , commandNotes = Just $ \pname ->
         "Examples:\n"
           <> "  "
           <> pname

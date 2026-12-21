@@ -33,7 +33,6 @@ import Distribution.Client.NixStyleOptions
   , cfgVerbosity
   , defaultNixStyleFlags
   , nixStyleOptionsFor
-  , notingHiddenOptions
   )
 import Distribution.Client.ProjectOrchestration hiding (distDirLayout, targetsMap)
 import qualified Distribution.Client.ProjectOrchestration as Orchestration (distDirLayout, targetsMap)
@@ -78,7 +77,7 @@ listbinCommand =
     , commandDescription = Just $ \_ ->
         wrapText
           "List the path to a build product."
-    , commandNotes = notingHiddenOptions Nothing
+    , commandNotes = Nothing
     , commandDefaultFlags = defaultNixStyleFlags ()
     , commandOptions = nixStyleOptionsFor PlanTier (const [])
     }

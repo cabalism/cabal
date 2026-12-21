@@ -7,7 +7,6 @@ module Distribution.Client.NixStyleOptions
   , nixStyleOptions
   , nixStyleOptionsFor
   , nixStyleOptionsShowing
-  , notingHiddenOptions
   , Tier (..)
   , optionTier
   , tieredOptions
@@ -326,27 +325,6 @@ buildOnlyOptions showOrParseArgs =
       (\v flags -> flags{projectConfigBuildTimings = v})
       (yesNoOpt showOrParseArgs)
   ]
-
--- | Add a paragraph to the notes of a command to say that it takes shared
--- options that its help does not show. This is for a command that is not
--- of the last tier.
---
--- The notes are shown after the list of options, so the paragraph comes
--- after the options. It is put ahead of the notes that the command already
--- has, such as its examples, and is the last thing shown when the command
--- has none.
---
--- The paragraph is marked as a TODO. It is here while the tiers are a
--- prototype, to show which commands have one, and is not worded for users.
-notingHiddenOptions :: Maybe (String -> String) -> Maybe (String -> String)
-notingHiddenOptions notes = Just $ \pname ->
-  "TODO: Reword this for users or move it to the users guide. The options\n"
-    ++ "that the build commands share are accepted too, so that the same options\n"
-    ++ "can be given to every command. Only those that this command has a use\n"
-    ++ "for are shown here. See '"
-    ++ pname
-    ++ " v2-build --help' for the rest.\n"
-    ++ maybe "" (\rest -> "\n" ++ rest pname) notes
 
 -- | The options that the nix-style commands borrow from the v1 commands
 -- and from @Setup@. These set the flags of those commands, which are
