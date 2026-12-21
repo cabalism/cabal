@@ -6,6 +6,7 @@ module Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
   , nixStyleOptions
   , nixStyleOptionsFor
+  , nixStyleOptionsShowing
   , Tier (..)
   , optionTier
   , projectTierOptionNames
@@ -151,13 +152,31 @@ nixStyleOptionsFor
   -> (ShowOrParseArgs -> [OptionField a])
   -> ShowOrParseArgs
   -> [OptionField (NixStyleFlags a)]
-nixStyleOptionsFor tier commandOptions showOrParseArgs =
-  shown (sharedOptions showOrParseArgs)
+nixStyleOptionsFor tier = nixStyleOptionsShowing tier []
+
+-- | As 'nixStyleOptionsFor', for a command that also has a use for some
+-- shared options of a later tier. These are named, and are shown too.
+nixStyleOptionsShowing
+  :: Tier
+  -- ^ The tier of the command. The shared options of this tier, and of the
+  -- tiers before it, are shown.
+  -> [String]
+  -- ^ The names of shared options of a later tier that are shown too. A
+  -- name is that of the option, such as @"dry-run"@ for @--dry-run@.
+  -> (ShowOrParseArgs -> [OptionField a])
+  -- ^ The options of the one command. These come after the shared options
+  -- and are always shown.
+  -> ShowOrParseArgs
+  -- ^ Whether the options are wanted for showing in the help or for
+  -- parsing. Every shared option is given for parsing.
+  -> [OptionField (NixStyleFlags a)]
+nixStyleOptionsShowing tier laterNames commandOptions showOrParseArgs =
+  filter shown (sharedOptions showOrParseArgs)
     ++ liftOptions extraFlags set8 (commandOptions showOrParseArgs)
   where
-    shown = case showOrParseArgs of
-      ParseArgs -> id
-      ShowArgs -> filter ((<= tier) . optionTier . optionName)
+    shown o = case showOrParseArgs of
+      ParseArgs -> True
+      ShowArgs -> optionTier (optionName o) <= tier || optionName o `elem` laterNames
     set8 x flags = flags{extraFlags = x}
 
 -- | The options that the nix-style commands share.

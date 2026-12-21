@@ -23,9 +23,10 @@ import Distribution.Client.InstallPlan
   )
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , cfgVerbosity
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsShowing
   )
 import Distribution.Client.ProjectConfig.Types
   ( ProjectConfigShared (projectConfigProgPathExtra)
@@ -135,7 +136,7 @@ execCommand =
     , commandNotes = Nothing
     , commandOptions =
         removeIgnoreProjectOption
-          . nixStyleOptions (const [])
+          . nixStyleOptionsShowing PlanTier ["dry-run", "only-download"] (const [])
     , commandDefaultFlags = defaultNixStyleFlags ()
     }
 

@@ -102,7 +102,7 @@ outdatedCommand =
     , commandNotes = Nothing
     , commandUsage = usageAlternatives "v2-outdated" ["[FLAGS] [PACKAGES]"]
     , commandDefaultFlags = defaultNixStyleFlags defaultOutdatedFlags
-    , commandOptions = nixStyleOptions $ \showOrParseArgs ->
+    , commandOptions = nixStyleOptionsShowing ProjectTier ["constraint"] $ \showOrParseArgs ->
         outdatedOptions showOrParseArgs
     }
 

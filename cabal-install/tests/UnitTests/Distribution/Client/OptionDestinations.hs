@@ -12,7 +12,14 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 
+import Distribution.Client.CmdExec (execCommand)
+import Distribution.Client.CmdFreeze (freezeCommand)
+import Distribution.Client.CmdGenBounds (genBoundsCommand)
+import Distribution.Client.CmdListBin (listbinCommand)
+import Distribution.Client.CmdOutdated (outdatedCommand)
+import Distribution.Client.CmdPath (pathCommand)
 import Distribution.Client.CmdRun (runCommand)
+import Distribution.Client.CmdTarget (targetCommand)
 import Distribution.Client.CmdUpdate (updateCommand)
 import Distribution.Client.GlobalFlags (defaultGlobalFlags)
 import Distribution.Client.NixStyleOptions
@@ -99,11 +106,28 @@ tests =
             , optionTier name == ProjectTier
             , not (parts `Set.isSubsetOf` Set.fromList [Shared, BuildOnly])
             ]
-      , testCase "update shows the project tier and parses every tier" $ do
-          assertEqual "" (sort projectTierOptionNames) . sort . map optionName $
-            commandOptions updateCommand ShowArgs
-          assertEqual "" (map optionName (nixStyleOptions (const []) ParseArgs)) . map optionName $
-            commandOptions updateCommand ParseArgs
+      , testCase "a later name is a shared option of a later tier" $
+          assertEqual
+            ""
+            []
+            [ (command, name)
+            | (command, tier, laterNames, _) <- commandTiers
+            , name <- laterNames
+            , name `notElem` optionNames || optionTier name <= tier
+            ]
+      , testGroup "a command shows the shared options of its tier" $
+          [ testCase command $
+            assertEqual
+              ""
+              (sort (filter (shownBy tier laterNames (names ParseArgs)) sharedShown))
+              (sort (filter (`elem` sharedShown) (names ShowArgs)))
+          | (command, tier, laterNames, names) <- commandTiers
+          ]
+      , testGroup "a command parses every shared option" $
+          [ testCase command $
+            assertEqual "" [] (filter (`notElem` ("ignore-project" : names ParseArgs)) sharedParsed)
+          | (command, _, _, names) <- commandTiers
+          ]
       ]
   , testGroup "examples" $
       [ testCase (unwords args) $ assertEqual "" expected (setBy args)
@@ -136,7 +160,30 @@ tests =
            ]
   ]
   where
-    optionNames = map (shape . optionName) (nixStyleOptions (const []) ParseArgs)
+    optionNames = map shape sharedParsed
+    sharedParsed = map optionName (nixStyleOptions (const []) ParseArgs)
+    sharedShown = map optionName (nixStyleOptions (const []) ShowArgs)
+    shownBy tier laterNames parsed name =
+      (optionTier name <= tier || name `elem` laterNames)
+        && (name /= "ignore-project" || name `elem` parsed)
+
+-- | The commands that do not build, with the tier of each, the shared
+-- options of a later tier that it also has a use for, and the names of its
+-- options. Some of these commands do not take @--ignore-project@.
+commandTiers :: [(String, Tier, [String], ShowOrParseArgs -> [String])]
+commandTiers =
+  [ ("update", ProjectTier, [], names updateCommand)
+  , ("outdated", ProjectTier, ["constraint"], names outdatedCommand)
+  , ("path", ProjectTier, ["compiler", "with-compiler", "with-hc-pkg"], names pathCommand)
+  , ("freeze", PlanTier, ["dry-run", "only-download"], names freezeCommand)
+  , ("gen-bounds", PlanTier, [], names genBoundsCommand)
+  , ("target", PlanTier, [], names targetCommand)
+  , ("list-bin", PlanTier, [], names listbinCommand)
+  , ("exec", PlanTier, ["dry-run", "only-download"], names execCommand)
+  ]
+  where
+    names :: CommandUI flags -> ShowOrParseArgs -> [String]
+    names command = map optionName . commandOptions command
 
 -- | A part of the project configuration.
 data Destination

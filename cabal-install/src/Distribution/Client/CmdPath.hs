@@ -30,9 +30,10 @@ import Distribution.Client.Errors
 import Distribution.Client.GlobalFlags
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , cfgVerbosity
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsShowing
   )
 import Distribution.Client.ProjectConfig.Types
   ( ProjectConfigBuildOnly (..)
@@ -123,7 +124,7 @@ pathCommand =
     , commandUsage = \pname ->
         "Usage: " <> pname <> " path [FLAGS]\n"
     , commandDefaultFlags = defaultNixStyleFlags defaultPathFlags
-    , commandOptions = nixStyleOptions pathOptions
+    , commandOptions = nixStyleOptionsShowing ProjectTier ["compiler", "with-compiler", "with-hc-pkg"] pathOptions
     }
 
 -------------------------------------------------------------------------------

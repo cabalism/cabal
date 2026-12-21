@@ -29,9 +29,10 @@ import Distribution.Client.CmdErrorMessages
 import Distribution.Client.DistDirLayout (DistDirLayout (..))
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , cfgVerbosity
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsFor
   )
 import Distribution.Client.ProjectOrchestration hiding (distDirLayout, targetsMap)
 import qualified Distribution.Client.ProjectOrchestration as Orchestration (distDirLayout, targetsMap)
@@ -78,7 +79,7 @@ listbinCommand =
           "List the path to a build product."
     , commandNotes = Nothing
     , commandDefaultFlags = defaultNixStyleFlags ()
-    , commandOptions = nixStyleOptions (const [])
+    , commandOptions = nixStyleOptionsFor PlanTier (const [])
     }
 
 -------------------------------------------------------------------------------

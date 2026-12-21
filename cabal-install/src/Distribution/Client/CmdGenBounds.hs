@@ -75,7 +75,7 @@ genBoundsCommand =
     , commandDefaultFlags = defaultNixStyleFlags defaultGenBoundsFlags
     , commandOptions =
         removeIgnoreProjectOption
-          . nixStyleOptions (const [])
+          . nixStyleOptionsFor PlanTier (const [])
     }
 
 -- | The action for the @gen-bounds@ command when used in a project context.

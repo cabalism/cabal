@@ -17,9 +17,10 @@ import Distribution.Client.IndexUtils (ActiveRepos, TotalIndexState, filterSkipp
 import qualified Distribution.Client.InstallPlan as InstallPlan
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , cfgVerbosity
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsShowing
   )
 import Distribution.Client.ProjectConfig
   ( ProjectConfig (..)
@@ -114,7 +115,7 @@ freezeCommand =
           ++ " v2-freeze --constraint=\"aeson < 1\"\n"
           ++ "    Freeze a solution using the given constraints\n"
     , commandDefaultFlags = defaultNixStyleFlags ()
-    , commandOptions = nixStyleOptions (const [])
+    , commandOptions = nixStyleOptionsShowing PlanTier ["dry-run", "only-download"] (const [])
     }
 
 -- | To a first approximation, the @freeze@ command runs the first phase of

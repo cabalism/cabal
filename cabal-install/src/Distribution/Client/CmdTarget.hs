@@ -16,8 +16,9 @@ import Distribution.Client.InstallPlan
 import qualified Distribution.Client.InstallPlan as InstallPlan
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , Tier (..)
   , defaultNixStyleFlags
-  , nixStyleOptions
+  , nixStyleOptionsFor
   )
 import Distribution.Client.ProjectOrchestration
 import Distribution.Client.ProjectPlanning
@@ -67,7 +68,7 @@ targetCommand =
             ]
     , commandNotes = Just $ \pname -> render (examples pname) ++ "\n"
     , commandDefaultFlags = defaultNixStyleFlags ()
-    , commandOptions = nixStyleOptions (const [])
+    , commandOptions = nixStyleOptionsFor PlanTier (const [])
     }
   where
     intro =
