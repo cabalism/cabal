@@ -19,6 +19,9 @@ help lists the shared options of its tier and of the tiers before it.
 Every command still accepts every shared option, so no command line stops
 working.
 
+Shell completion follows the help, as both come from the same list. A
+command completes the shared options that its help lists.
+
 In the help of the build tier commands, the options that affect a build and
 not the plan, such as `--jobs`, `--keep-going` and `--dry-run`, are now
 listed together, after the project options.
