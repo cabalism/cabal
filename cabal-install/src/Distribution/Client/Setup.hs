@@ -3571,8 +3571,12 @@ reqArgFlag ad = reqArg ad (succeedReadE Flag) flagToList
 -- the one command. 'nixStyleOptions' does the lifting for all eight. The
 -- sets are shared because they are settings of the project, and the plan
 -- has to come out the same whichever command is run. See the haddocks of
--- 'NixStyleFlags'. The @v2-clean@ and @v2-sdist@ commands do not take the
--- shared sets, and pair 'ProjectFlags' with their own flags.
+-- 'NixStyleFlags'.
+--
+-- Three v2 commands do not take the shared sets. The @v2-clean@ and
+-- @v2-sdist@ commands pair 'ProjectFlags' with their own flags. The
+-- @v2-haddock-project@ command has only its own flags, and so does not take
+-- @--project-file@ or the other options of 'ProjectFlags'.
 --
 -- However the parts are held, every lifted option is a setter of the whole
 -- flags of the command, and the setters are applied in the order the
