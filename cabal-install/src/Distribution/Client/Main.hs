@@ -200,7 +200,6 @@ import Distribution.Simple.Command
   , CommandType (..)
   , CommandUI (..)
   , commandAddAction
-  , commandAddActionChecked
   , commandFromSpec
   , commandShowOptions
   , commandsRunWithFallback
@@ -526,12 +525,12 @@ nixStyleCmd ui = newCmdChecked ui (projectFlagsErrors . projectFlags)
 -- | As 'nixStyleCmd', for a command with one name.
 regularNixStyleCmd
   :: CommandUI (NixStyleFlags a)
-  -> (NixStyleFlags a -> [String] -> action)
-  -> CommandSpec action
+  -> (NixStyleFlags a -> [String] -> globals -> IO action)
+  -> CommandSpec (globals -> IO action)
 regularNixStyleCmd ui action =
   CommandSpec
     ui
-    (\ui' -> commandAddActionChecked ui' (projectFlagsErrors . projectFlags) action)
+    (`commandAddAction` checkedAction (projectFlagsErrors . projectFlags) action)
     NormalCommand
 
 -- | As 'nixStyleCmd', for a command that has the project flags paired with

@@ -2,7 +2,7 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
 
-module Distribution.Client.CmdLegacy (legacyCmd, legacyWrapperCmd, newCmd, newCmdChecked) where
+module Distribution.Client.CmdLegacy (legacyCmd, legacyWrapperCmd, newCmd, newCmdChecked, checkedAction) where
 
 import Distribution.Client.Compat.Prelude
 import Prelude ()
@@ -21,7 +21,8 @@ import Distribution.Client.SetupWrapper
 import Distribution.Simple.Command
 import qualified Distribution.Simple.Setup as Setup
 import Distribution.Simple.Utils
-  ( wrapText
+  ( dieNoVerbosity
+  , wrapText
   )
 import Distribution.Verbosity
   ( VerbosityFlags
@@ -168,9 +169,8 @@ legacyWrapperCmd ui commonFlags = toLegacyCmd (wrapperCmd ui commonFlags)
 newCmd :: CommandUI flags -> (flags -> [String] -> globals -> IO action) -> [CommandSpec (globals -> IO action)]
 newCmd ui = newCmdChecked ui (const [])
 
--- | As 'newCmd', for a command that checks its flags before it runs. The
--- check gives the errors in the flags, and there are none when the flags
--- are good.
+-- | As 'newCmd', for a command that checks its flags before it runs, with
+-- 'checkedAction'.
 newCmdChecked
   :: CommandUI flags
   -> (flags -> [String])
@@ -178,7 +178,7 @@ newCmdChecked
   -> [CommandSpec (globals -> IO action)]
 newCmdChecked origUi@CommandUI{..} check action = [cmd defaultUi, cmd newUi, cmd origUi]
   where
-    cmd ui = CommandSpec ui (\ui' -> commandAddActionChecked ui' check action) NormalCommand
+    cmd ui = CommandSpec ui (`commandAddAction` checkedAction check action) NormalCommand
 
     newMsg = T.unpack . T.replace "v2-" "new-" . T.pack
     newUi =
@@ -197,3 +197,17 @@ newCmdChecked origUi@CommandUI{..} check action = [cmd defaultUi, cmd newUi, cmd
         , commandDescription = (defaultMsg .) <$> commandDescription
         , commandNotes = (defaultMsg .) <$> commandNotes
         }
+
+-- | An action that checks its flags before it runs. The check gives the
+-- errors in the flags, and there are none when the flags are good.
+--
+-- The check sees the flags as they are after every option is applied, so it
+-- can refuse options that are each good but do not go together. What it
+-- refuses is reported in the same way as an option that does not parse.
+checkedAction
+  :: (flags -> [String])
+  -> (flags -> [String] -> globals -> IO action)
+  -> (flags -> [String] -> globals -> IO action)
+checkedAction check action flags args globals = case check flags of
+  [] -> action flags args globals
+  errs -> dieNoVerbosity (intercalate "\n" errs)

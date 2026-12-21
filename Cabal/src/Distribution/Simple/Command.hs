@@ -34,7 +34,6 @@ module Distribution.Simple.Command
     -- ** Associating actions with commands
   , Command
   , commandAddAction
-  , commandAddActionChecked
   , noExtraFlags
 
     -- ** Building lists of commands
@@ -644,33 +643,6 @@ commandAddAction command action =
     applyDefaultArgs mkflags args =
       let flags = mkflags (commandDefaultFlags command)
        in action flags args
-
--- | As 'commandAddAction', for a command that checks its flags before it
--- has an action. The check sees the flags as they are after every option is
--- applied, so it can refuse options that are each good but do not go
--- together. What it refuses is reported in the same way as an option that
--- does not parse.
-commandAddActionChecked
-  :: CommandUI flags
-  -> (flags -> [String])
-  -- ^ The errors in the flags. There are none when the flags are good.
-  -> (flags -> [String] -> action)
-  -> Command action
-commandAddActionChecked command check action =
-  Command
-    (commandName command)
-    (commandSynopsis command)
-    (checked . commandParseArgs command False)
-    NormalCommand
-  where
-    checked (CommandReadyToGo (mkflags, args)) =
-      let flags = mkflags (commandDefaultFlags command)
-       in case check flags of
-            [] -> CommandReadyToGo (action flags args)
-            errs -> CommandErrors errs
-    checked (CommandHelp help) = CommandHelp help
-    checked (CommandList opts) = CommandList opts
-    checked (CommandErrors errs) = CommandErrors errs
 
 -- Print suggested command if edit distance is < 5
 badCommand :: [Command action] -> String -> CommandParse a
