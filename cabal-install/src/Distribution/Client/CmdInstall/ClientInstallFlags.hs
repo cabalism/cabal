@@ -8,6 +8,7 @@ module Distribution.Client.CmdInstall.ClientInstallFlags
   ( InstallMethod (..)
   , ClientInstallFlags (..)
   , defaultClientInstallFlags
+  , configFlagsForInstall
   , clientInstallOptions
   , clientInstallFlagsGrammar
   ) where
@@ -28,11 +29,13 @@ import Distribution.Simple.Command
   , reqArg
   )
 import Distribution.Simple.Setup
-  ( Flag
+  ( ConfigFlags (..)
+  , Flag
   , flagToList
   , toFlag
   , trueArg
   , pattern Flag
+  , pattern NoFlag
   )
 
 import Distribution.Client.Types.InstallMethod
@@ -67,6 +70,31 @@ defaultClientInstallFlags =
     , cinstOverwritePolicy = mempty
     , cinstInstallMethod = mempty
     , cinstInstalldir = mempty
+    }
+
+-- | The configure flags as the @install@ command uses them, with tests and
+-- benchmarks off unless asked for and no program prefix or suffix.
+configFlagsForInstall :: ConfigFlags -> ConfigFlags
+configFlagsForInstall = disableTestsBenchsByDefault . ignoreProgramAffixes
+
+-- | Disables tests and benchmarks if they weren't explicitly enabled.
+disableTestsBenchsByDefault :: ConfigFlags -> ConfigFlags
+disableTestsBenchsByDefault configFlags =
+  configFlags
+    { configTests = Flag False <> configTests configFlags
+    , configBenchmarks = Flag False <> configBenchmarks configFlags
+    }
+
+-- | Disables program prefix and suffix, in order to get the /canonical/
+-- executable name in the store and thus:
+--
+-- * avoid making the package hash depend on these options and needless rebuild;
+-- * provide the correct executable path to the install methods (copy, symlink).
+ignoreProgramAffixes :: ConfigFlags -> ConfigFlags
+ignoreProgramAffixes configFlags =
+  configFlags
+    { configProgPrefix = NoFlag
+    , configProgSuffix = NoFlag
     }
 
 clientInstallOptions :: ShowOrParseArgs -> [OptionField ClientInstallFlags]

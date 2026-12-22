@@ -55,6 +55,7 @@ import Distribution.Client.Config
 import Distribution.Client.CmdInstall.ClientInstallFlags
   ( ClientInstallFlags (..)
   , clientInstallOptions
+  , configFlagsForInstall
   , defaultClientInstallFlags
   )
 
@@ -451,6 +452,17 @@ instance CliConfig (NixStyleFlags ()) where
 -- because this module depends on the one that defines 'ReplFlags'.
 instance CliConfig (NixStyleFlags ReplFlags) where
   toCliConfig = nixStyleCliConfig
+
+-- | The @install@ command changes the configure flags before converting
+-- them, see 'configFlagsForInstall', and converts its own flags too. The
+-- instance is here because this module depends on the one that defines
+-- 'ClientInstallFlags'.
+instance CliConfig (NixStyleFlags ClientInstallFlags) where
+  toCliConfig globalFlags flags@NixStyleFlags{configFlags, extraFlags} =
+    commandLineFlagsToProjectConfig
+      globalFlags
+      flags{configFlags = configFlagsForInstall configFlags}
+      extraFlags
 
 -- | The project configuration for the flags as given, for a command that
 -- does nothing more with them.

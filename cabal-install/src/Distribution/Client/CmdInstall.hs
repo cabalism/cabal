@@ -151,7 +151,6 @@ import Distribution.Simple.Setup
   ( Flag
   , installDirsOptions
   , pattern Flag
-  , pattern NoFlag
   )
 import Distribution.Simple.Utils
   ( createDirectoryIfMissingVerbose
@@ -507,14 +506,10 @@ installAction flags@NixStyleFlags{extraFlags, configFlags, installFlags, project
         -- BuildOutcomes because we also need the component names
           traverseInstall (installCheckUnitExes InstallCheckInstall) installCfg
   where
-    configFlags' = disableTestsBenchsByDefault . ignoreProgramAffixes $ configFlags
+    configFlags' = configFlagsForInstall configFlags
     verbosity = cfgVerbosity normal flags
     ignoreProject = flagIgnoreProject projectFlags
-    cliConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        flags{configFlags = configFlags'}
-        extraFlags
+    cliConfig = toCliConfig globalFlags flags
 
     globalConfigFlag = projectConfigConfigFile (projectConfigShared cliConfig)
 
@@ -1037,26 +1032,6 @@ environmentFileToSpecifiers ipi = foldMap $ \case
               [PackagePropertyVersion (thisVersion pkgVersion)] ->
         ([pkgSpec], [(pkgName, GhcEnvFilePackageId installedUnitId)])
   _ -> ([], [])
-
--- | Disables tests and benchmarks if they weren't explicitly enabled.
-disableTestsBenchsByDefault :: ConfigFlags -> ConfigFlags
-disableTestsBenchsByDefault configFlags =
-  configFlags
-    { configTests = Flag False <> configTests configFlags
-    , configBenchmarks = Flag False <> configBenchmarks configFlags
-    }
-
--- | Disables program prefix and suffix, in order to get the /canonical/
--- executable name in the store and thus:
---
--- * avoid making the package hash depend on these options and needless rebuild;
--- * provide the correct executable path to the install methods (copy, symlink).
-ignoreProgramAffixes :: ConfigFlags -> ConfigFlags
-ignoreProgramAffixes configFlags =
-  configFlags
-    { configProgPrefix = NoFlag
-    , configProgSuffix = NoFlag
-    }
 
 -- | Prepares a record containing the information needed to either symlink or
 -- copy an executable.
