@@ -171,11 +171,7 @@ configureAction' flags@NixStyleFlags{..} _extraArgs globalFlags = do
         else return (baseCtx, cliConfig)
   where
     v = cfgVerbosity normal flags
-    cliConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        flags
-        mempty -- ClientInstallFlags, not needed here
+    cliConfig = toCliConfig globalFlags flags
     quote s = "'" <> s <> "'"
 
 -- Config file should not be written when certain flags are present

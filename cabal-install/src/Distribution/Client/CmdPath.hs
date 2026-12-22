@@ -142,6 +142,10 @@ data PathFlags = PathFlags
   }
   deriving (Eq, Show)
 
+-- | The @path@ command converts its flags as given.
+instance CliConfig (NixStyleFlags PathFlags) where
+  toCliConfig = nixStyleCliConfig
+
 defaultPathFlags :: PathFlags
 defaultPathFlags =
   PathFlags

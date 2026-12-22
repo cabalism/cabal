@@ -47,6 +47,8 @@ module Distribution.Client.ProjectOrchestration
   , ProjectBaseContext (..)
   , BuildTimeSettings (..)
   , commandLineFlagsToProjectConfig
+  , CliConfig (..)
+  , nixStyleCliConfig
 
     -- * Pre-build phase: decide what to do.
   , withInstallPlan

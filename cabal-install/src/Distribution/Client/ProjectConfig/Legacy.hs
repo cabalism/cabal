@@ -23,6 +23,8 @@ module Distribution.Client.ProjectConfig.Legacy
 
     -- * Conversions
   , commandLineFlagsToProjectConfig
+  , CliConfig (..)
+  , nixStyleCliConfig
   , convertLegacyProjectConfig
   , convertLegacyGlobalConfig
   , convertToLegacyProjectConfig
@@ -151,7 +153,7 @@ import Distribution.Utils.NubList
 
 import Distribution.Client.HttpUtils
 import Distribution.Client.ParseUtils
-import Distribution.Client.ReplFlags (multiReplOption)
+import Distribution.Client.ReplFlags (ReplFlags, multiReplOption)
 import Distribution.Deprecated.ParseUtils
   ( PError (..)
   , ParseResult (..)
@@ -434,6 +436,26 @@ data LegacySharedConfig = LegacySharedConfig
 ------------------------------------------------------------------
 -- Converting from and to the legacy types
 --
+
+-- | How a command makes the project configuration from the global flags and
+-- its own flags. A command that does more with its flags than convert them
+-- says so in its instance.
+class CliConfig flags where
+  toCliConfig :: GlobalFlags -> flags -> ProjectConfig
+
+-- | For the commands that take the nix-style options and none of their own.
+instance CliConfig (NixStyleFlags ()) where
+  toCliConfig = nixStyleCliConfig
+
+-- | The @repl@ command converts its flags as given. The instance is here
+-- because this module depends on the one that defines 'ReplFlags'.
+instance CliConfig (NixStyleFlags ReplFlags) where
+  toCliConfig = nixStyleCliConfig
+
+-- | The project configuration for the flags as given, for a command that
+-- does nothing more with them.
+nixStyleCliConfig :: GlobalFlags -> NixStyleFlags a -> ProjectConfig
+nixStyleCliConfig globalFlags flags = commandLineFlagsToProjectConfig globalFlags flags mempty
 
 -- | Convert configuration from the @cabal configure@ or @cabal build@ command
 -- line into a 'ProjectConfig' value that can combined with configuration from

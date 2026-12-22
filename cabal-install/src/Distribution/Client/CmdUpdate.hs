@@ -216,7 +216,7 @@ updateAction flags@NixStyleFlags{..} extraArgs globalFlags = do
         traverse_ (\_ -> collectJob jobCtrl) reposToUpdate
   where
     verbosity = cfgVerbosity normal flags
-    cliConfig = commandLineFlagsToProjectConfig globalFlags flags mempty -- ClientInstallFlags, not needed here
+    cliConfig = toCliConfig globalFlags flags
     globalConfigFlag = projectConfigConfigFile (projectConfigShared cliConfig)
 
 updateRepo :: Verbosity -> RepoContext -> (Repo, RepoIndexState) -> IO ()

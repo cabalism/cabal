@@ -43,6 +43,8 @@ module Distribution.Client.ProjectConfig
   , writeProjectLocalFreezeConfig
   , writeProjectConfigFile
   , commandLineFlagsToProjectConfig
+  , CliConfig (..)
+  , nixStyleCliConfig
   , onlyTopLevelProvenance
   , readSourcePackageCabalFile
   , readSourcePackageCabalFile'

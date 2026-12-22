@@ -118,6 +118,10 @@ data BuildFlags = BuildFlags
   { buildOnlyConfigure :: Flag Bool
   }
 
+-- | The @build@ command converts its flags as given.
+instance CliConfig (NixStyleFlags BuildFlags) where
+  toCliConfig = nixStyleCliConfig
+
 defaultBuildFlags :: BuildFlags
 defaultBuildFlags =
   BuildFlags

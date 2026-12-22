@@ -44,6 +44,10 @@ import Distribution.Verbosity
 -- | The data type for gen-bounds command flags
 data GenBoundsFlags = GenBoundsFlags {}
 
+-- | The @gen-bounds@ command converts its flags as given.
+instance CliConfig (NixStyleFlags GenBoundsFlags) where
+  toCliConfig = nixStyleCliConfig
+
 -- | Default values for the gen-bounds flags
 defaultGenBoundsFlags :: GenBoundsFlags
 defaultGenBoundsFlags = GenBoundsFlags{}

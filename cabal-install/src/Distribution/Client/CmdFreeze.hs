@@ -162,11 +162,7 @@ freezeAction flags extraArgs globalFlags = do
         "Wrote freeze file: " ++ distProjectFile distDirLayout ProjectFileKeyFreeze
   where
     verbosity = cfgVerbosity normal flags
-    cliConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        flags
-        mempty -- ClientInstallFlags, not needed here
+    cliConfig = toCliConfig globalFlags flags
 
 -- | Given the install plan, produce a config value with constraints that
 -- freezes the versions of packages used in the plan.

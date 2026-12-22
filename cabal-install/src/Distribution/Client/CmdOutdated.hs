@@ -136,6 +136,10 @@ data OutdatedFlags = OutdatedFlags
   , outdatedMinor :: Maybe IgnoreMajorVersionBumps
   }
 
+-- | The @outdated@ command converts its flags as given.
+instance CliConfig (NixStyleFlags OutdatedFlags) where
+  toCliConfig = nixStyleCliConfig
+
 defaultOutdatedFlags :: OutdatedFlags
 defaultOutdatedFlags =
   OutdatedFlags

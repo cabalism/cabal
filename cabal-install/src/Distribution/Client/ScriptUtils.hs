@@ -293,7 +293,8 @@ type TargetsAction targets a = TargetContext -> ProjectBaseContext -> targets ->
 -- In the case that the context refers to a temporary directory,
 -- delete it after the action finishes.
 withContextAndSelectors
-  :: Verbosity
+  :: CliConfig (NixStyleFlags a)
+  => Verbosity
   -> AcceptNoTargets
   -- ^ What your command should do when no targets are found.
   -> Maybe ComponentKind
@@ -350,7 +351,7 @@ withContextAndSelectors verbosity noTargets kind flags@NixStyleFlags{..} targetS
     act tc' ctx' sels
   where
     ignoreProject = flagIgnoreProject projectFlags
-    cliConfig = commandLineFlagsToProjectConfig globalFlags flags mempty
+    cliConfig = toCliConfig globalFlags flags
     globalConfigFlag = projectConfigConfigFile (projectConfigShared cliConfig)
     defaultTarget = [TargetPackage TargetExplicitNamed [fakePackageId] Nothing]
 

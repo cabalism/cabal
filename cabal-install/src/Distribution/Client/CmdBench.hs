@@ -146,11 +146,7 @@ benchAction flags targetStrings globalFlags = do
   runProjectPostBuildPhase verbosity baseCtx buildCtx buildOutcomes
   where
     verbosity = cfgVerbosity normal flags
-    cliConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        flags
-        mempty -- ClientInstallFlags, not needed here
+    cliConfig = toCliConfig globalFlags flags
 
 -- | This defines what a 'TargetSelector' means for the @bench@ command.
 -- It selects the 'AvailableTarget's that the 'TargetSelector' refers to,

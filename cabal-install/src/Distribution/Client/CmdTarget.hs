@@ -187,11 +187,7 @@ targetAction flags@NixStyleFlags{..} ts globalFlags = do
       mkVerbosity defaultVerbosityHandles $
         fromFlagOrDefault normal (configVerbosity configFlags)
     targetStrings = if null ts then ["all"] else ts
-    cliConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        flags
-        mempty
+    cliConfig = toCliConfig globalFlags flags
 
 reportBuildTargetProblems :: Verbosity -> [TargetProblem'] -> IO a
 reportBuildTargetProblems verbosity = reportTargetProblems verbosity "target"

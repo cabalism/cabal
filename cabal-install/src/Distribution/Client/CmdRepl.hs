@@ -618,7 +618,7 @@ targetedRepl
       tempFileOptions = commonSetupTempFileOptions $ configCommonFlags configFlags
       validatedTargets' = validatedTargets verbosity replFlags
 
-withCtx :: NixStyleFlags a -> [String] -> GlobalFlags -> TargetsAction [TargetSelector] b -> IO b
+withCtx :: CliConfig (NixStyleFlags a) => NixStyleFlags a -> [String] -> GlobalFlags -> TargetsAction [TargetSelector] b -> IO b
 withCtx flags targetStrings globalFlags =
   withContextAndSelectors
     (cfgVerbosity normal flags)

@@ -36,10 +36,10 @@ import Distribution.Client.ProjectFlags
   )
 import Distribution.Client.ProjectOrchestration
   ( BuildTimeSettings (..)
+  , CliConfig (..)
   , CurrentCommand (..)
   , ProjectBaseContext (..)
   , ProjectBuildContext (..)
-  , commandLineFlagsToProjectConfig
   , distDirLayout
   , establishProjectBaseContext
   , runProjectPreBuildPhase
@@ -218,11 +218,7 @@ execAction flags extraArgs globalFlags = do
             else runProgramInvocation verbosity invocation
   where
     verbosity = cfgVerbosity normal flags
-    cliConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        flags
-        mempty -- ClientInstallFlags, not needed here
+    cliConfig = toCliConfig globalFlags flags
     withOverrides env args program =
       program
         { programOverrideEnv = programOverrideEnv program ++ env

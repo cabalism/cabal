@@ -165,7 +165,7 @@ testAction flags@NixStyleFlags{..} targetStrings globalFlags = do
   where
     failWhenNoTestSuites = testFailWhenNoTestSuites testFlags
     verbosity = cfgVerbosity normal flags
-    cliConfig = commandLineFlagsToProjectConfig globalFlags flags mempty -- ClientInstallFlags
+    cliConfig = toCliConfig globalFlags flags
 
 -- | This defines what a 'TargetSelector' means for the @test@ command.
 -- It selects the 'AvailableTarget's that the 'TargetSelector' refers to,
