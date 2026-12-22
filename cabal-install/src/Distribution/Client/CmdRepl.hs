@@ -14,6 +14,7 @@ module Distribution.Client.CmdRepl
   , selectPackageTargets
   , selectComponentTarget
   , MultiReplDecision (..)
+  , replCabalVersionConfig
   ) where
 
 import Distribution.Client.Compat.Prelude
@@ -414,32 +415,10 @@ targetedRepl
   targetCtx
   ctx
   ((baseCtx, multiReplEnabled), targetSelectors) = do
-    let withReplEnabled =
-          isJust $ flagToMaybe $ replWithRepl configureReplOptions
-
-        addConstraintWhen cond constraint base_ctx =
-          if cond
-            then
-              base_ctx
-                { projectConfig =
-                    projectConfig base_ctx
-                      <> singletonProjectConfigs
-                        mempty{projectConfigShared = mempty{projectConfigConstraints = [constraint]}}
-                }
-            else base_ctx
-
-        -- This is the constraint setup.Cabal>=3.11. 3.11 is when Cabal options
-        -- used for multi-repl were introduced.
-        -- Idelly we'd apply this constraint only on the closure of repl targets,
-        -- but that would require another solver run for marginal advantages that
-        -- will further shrink as 3.11 is adopted.
-        addMultiReplConstraint = addConstraintWhen multiReplEnabled $ requireCabal [3, 11] ConstraintSourceMultiRepl
-
-        -- Similarly, if you use `--with-repl` then your version of `Cabal` needs to
-        -- support the `--with-repl` flag.
-        addWithReplConstraint = addConstraintWhen withReplEnabled $ requireCabal [3, 15] ConstraintSourceWithRepl
-
-        baseCtx' = addMultiReplConstraint $ addWithReplConstraint baseCtx
+    let added = replCabalVersionConfig multiReplEnabled replFlags
+        baseCtx'
+          | added == mempty = baseCtx
+          | otherwise = baseCtx{projectConfig = projectConfig baseCtx <> singletonProjectConfigs added}
 
     (originalComponent, baseCtx'') <-
       if null (envPackages replEnvFlags)
@@ -628,6 +607,28 @@ withCtx flags targetStrings globalFlags =
     targetStrings
     globalFlags
     ReplCommand
+
+-- | The configuration that @repl@ adds to the project's once the project is
+-- loaded. It is empty unless a constraint on the Cabal version is needed.
+-- Whether a multi-repl is on depends on the @multi-repl@ setting of the
+-- loaded project as well as on the flags, so that is an argument.
+--
+-- A multi-repl needs @setup.Cabal >= 3.11@, which is when the Cabal options
+-- for it were introduced. Ideally this constraint would only apply to the
+-- closure of the repl targets, but that would require another solver run for
+-- marginal advantages that will further shrink as 3.11 is adopted. Similarly,
+-- @--with-repl@ needs a Cabal that supports it, @setup.Cabal >= 3.15@.
+replCabalVersionConfig :: Bool -> ReplFlags -> ProjectConfig
+replCabalVersionConfig multiReplEnabled ReplFlags{configureReplOptions} =
+  mempty{projectConfigShared = mempty{projectConfigConstraints = constraints}}
+  where
+    constraints =
+      [ requireCabal [3, 15] ConstraintSourceWithRepl
+      | isJust . flagToMaybe $ replWithRepl configureReplOptions
+      ]
+        ++ [ requireCabal [3, 11] ConstraintSourceMultiRepl
+           | multiReplEnabled
+           ]
 
 -- | Create a constraint which requires a later version of Cabal.
 -- This is used for commands which require a specific feature from the Cabal library
