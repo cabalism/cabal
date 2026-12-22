@@ -4,6 +4,7 @@
 module Distribution.Client.CmdHaddockProject
   ( haddockProjectCommand
   , haddockProjectAction
+  , haddockProjectNixStyleFlags
   ) where
 
 import Control.Monad (mapM)
@@ -115,6 +116,73 @@ import Distribution.Verbosity as Verbosity
 import Distribution.Client.Errors
 import System.Directory (doesDirectoryExist, doesFileExist)
 import System.FilePath (normalise, takeDirectory, (</>))
+
+-- | The flags that @haddock-project@ runs the @haddock@ command with, made
+-- from its own flags.
+haddockProjectNixStyleFlags :: HaddockProjectFlags -> NixStyleOptions.NixStyleFlags CmdHaddock.ClientHaddockFlags
+haddockProjectNixStyleFlags flags =
+  (commandDefaultFlags CmdHaddock.haddockCommand)
+    { NixStyleOptions.haddockFlags = haddockFlags
+    , NixStyleOptions.configFlags =
+        (NixStyleOptions.configFlags (commandDefaultFlags CmdBuild.buildCommand))
+          { configCommonFlags = commonFlags
+          }
+    }
+  where
+    commonFlags = haddockProjectCommonFlags flags
+
+    localStyle = isLocalStyle flags
+
+    haddockFlags =
+      defaultHaddockFlags
+        { haddockCommonFlags = commonFlags
+        , haddockHtml = Flag True
+        , -- one can either use `--haddock-base-url` or
+          -- `--haddock-html-location`.
+          haddockBaseUrl =
+            if localStyle
+              then Flag ".."
+              else NoFlag
+        , haddockProgramPaths = haddockProjectProgramPaths flags
+        , haddockProgramArgs = haddockProjectProgramArgs flags
+        , haddockHtmlLocation =
+            if fromFlagOrDefault False (haddockProjectHackage flags)
+              then Flag "https://hackage.haskell.org/package/$pkg-$version/docs"
+              else haddockProjectHtmlLocation flags
+        , haddockHoogle = haddockProjectHoogle flags
+        , haddockExecutables = haddockProjectExecutables flags
+        , haddockTestSuites = haddockProjectTestSuites flags
+        , haddockBenchmarks = haddockProjectBenchmarks flags
+        , haddockForeignLibs = haddockProjectForeignLibs flags
+        , haddockInternal = haddockProjectInternal flags
+        , haddockCss = haddockProjectCss flags
+        , haddockLinkedSource = Flag True
+        , haddockQuickJump = Flag True
+        , haddockHscolourCss = haddockProjectHscolourCss flags
+        , haddockContents =
+            if localStyle
+              then Flag (toPathTemplate "../index.html")
+              else NoFlag
+        , haddockIndex =
+            if localStyle
+              then Flag (toPathTemplate "../doc-index.html")
+              else NoFlag
+        , haddockResourcesDir = haddockProjectResourcesDir flags
+        , haddockUseUnicode = haddockProjectUseUnicode flags
+        -- NOTE: we don't pass `haddockOutputDir`. If we do, we'll need to
+        -- make sure `InstalledPackageInfo` contains the right path to
+        -- haddock interfaces.  Instead we build documentation inside
+        -- `dist-newstyle` directory and copy it to the output directory.
+        }
+
+-- | Build a self contained directory which contains haddocks of all
+-- transitive dependencies; or depend on `--haddocks-html-location` to
+-- provide location of the documentation of dependencies.
+isLocalStyle :: HaddockProjectFlags -> Bool
+isLocalStyle flags =
+  let hackage = fromFlagOrDefault False (haddockProjectHackage flags)
+      location = fromFlagOrDefault False (True <$ haddockProjectHtmlLocation flags)
+   in not hackage && not location
 
 haddockProjectAction :: HaddockProjectFlags -> [String] -> GlobalFlags -> IO ()
 haddockProjectAction flags _extraArgs globalFlags = do
@@ -367,64 +435,9 @@ haddockProjectAction flags _extraArgs globalFlags = do
       mkVerbosity defaultVerbosityHandles $
         fromFlagOrDefault normal (setupVerbosity commonFlags)
 
-    haddockFlags =
-      defaultHaddockFlags
-        { haddockCommonFlags = commonFlags
-        , haddockHtml = Flag True
-        , -- one can either use `--haddock-base-url` or
-          -- `--haddock-html-location`.
-          haddockBaseUrl =
-            if localStyle
-              then Flag ".."
-              else NoFlag
-        , haddockProgramPaths = haddockProjectProgramPaths flags
-        , haddockProgramArgs = haddockProjectProgramArgs flags
-        , haddockHtmlLocation =
-            if fromFlagOrDefault False (haddockProjectHackage flags)
-              then Flag "https://hackage.haskell.org/package/$pkg-$version/docs"
-              else haddockProjectHtmlLocation flags
-        , haddockHoogle = haddockProjectHoogle flags
-        , haddockExecutables = haddockProjectExecutables flags
-        , haddockTestSuites = haddockProjectTestSuites flags
-        , haddockBenchmarks = haddockProjectBenchmarks flags
-        , haddockForeignLibs = haddockProjectForeignLibs flags
-        , haddockInternal = haddockProjectInternal flags
-        , haddockCss = haddockProjectCss flags
-        , haddockLinkedSource = Flag True
-        , haddockQuickJump = Flag True
-        , haddockHscolourCss = haddockProjectHscolourCss flags
-        , haddockContents =
-            if localStyle
-              then Flag (toPathTemplate "../index.html")
-              else NoFlag
-        , haddockIndex =
-            if localStyle
-              then Flag (toPathTemplate "../doc-index.html")
-              else NoFlag
-        , haddockResourcesDir = haddockProjectResourcesDir flags
-        , haddockUseUnicode = haddockProjectUseUnicode flags
-        -- NOTE: we don't pass `haddockOutputDir`. If we do, we'll need to
-        -- make sure `InstalledPackageInfo` contains the right path to
-        -- haddock interfaces.  Instead we build documentation inside
-        -- `dist-newstyle` directory and copy it to the output directory.
-        }
+    nixFlags = haddockProjectNixStyleFlags flags
 
-    nixFlags =
-      (commandDefaultFlags CmdHaddock.haddockCommand)
-        { NixStyleOptions.haddockFlags = haddockFlags
-        , NixStyleOptions.configFlags =
-            (NixStyleOptions.configFlags (commandDefaultFlags CmdBuild.buildCommand))
-              { configCommonFlags = commonFlags
-              }
-        }
-
-    -- Build a self contained directory which contains haddocks of all
-    -- transitive dependencies; or depend on `--haddocks-html-location` to
-    -- provide location of the documentation of dependencies.
-    localStyle =
-      let hackage = fromFlagOrDefault False (haddockProjectHackage flags)
-          location = fromFlagOrDefault False (True <$ haddockProjectHtmlLocation flags)
-       in not hackage && not location
+    localStyle = isLocalStyle flags
 
     reportTargetProblems :: Show x => [x] -> IO a
     reportTargetProblems =
