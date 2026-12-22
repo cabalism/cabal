@@ -28,8 +28,9 @@ import Distribution.Client.NixStyleOptions
   , updNixStyleCommonSetupFlags
   )
 import Distribution.Client.ProjectConfig
-  ( ProjectConfig
-  , commandLineFlagsToProjectConfig
+  ( CliConfig (..)
+  , ProjectConfig
+  , nixStyleCliConfig
   , projectConfigConfigFile
   , projectConfigShared
   , withGlobalConfig
@@ -181,6 +182,23 @@ data SdistFlags = SdistFlags
   , sdistOutputPath :: Flag FilePath
   }
 
+-- | The @sdist@ command does not take the nix-style options. It makes the
+-- project configuration from the project flags and, of its own flags, the
+-- verbosity and the dist directory.
+instance CliConfig (ProjectFlags, SdistFlags) where
+  toCliConfig globalFlags (projectFlags, SdistFlags{sdistVerbosity, sdistDistDir}) =
+    nixStyleCliConfig
+      globalFlags
+      (updNixStyleCommonSetupFlags (const commonFlags) $ defaultNixStyleFlags ())
+        { projectFlags = projectFlags
+        }
+    where
+      commonFlags =
+        mempty
+          { setupVerbosity = sdistVerbosity
+          , setupDistPref = sdistDistDir
+          }
+
 defaultSdistFlags :: SdistFlags
 defaultSdistFlags =
   SdistFlags
@@ -228,7 +246,7 @@ sdistOptions showOrParseArgs =
 -------------------------------------------------------------------------------
 
 sdistAction :: (ProjectFlags, SdistFlags) -> [String] -> GlobalFlags -> IO ()
-sdistAction (pf@ProjectFlags{..}, SdistFlags{..}) targetStrings globalFlags = do
+sdistAction flags@(ProjectFlags{..}, SdistFlags{..}) targetStrings globalFlags = do
   (baseCtx, distDirLayout) <-
     withProjectOrGlobalConfig
       flagIgnoreProject
@@ -295,18 +313,7 @@ sdistAction (pf@ProjectFlags{..}, SdistFlags{..}) targetStrings globalFlags = do
     mOutputPath = flagToMaybe sdistOutputPath
 
     prjConfig :: ProjectConfig
-    prjConfig =
-      commandLineFlagsToProjectConfig
-        globalFlags
-        (updNixStyleCommonSetupFlags (const commonFlags) $ defaultNixStyleFlags ())
-          { projectFlags = pf
-          }
-        mempty
-    commonFlags =
-      mempty
-        { setupVerbosity = sdistVerbosity
-        , setupDistPref = sdistDistDir
-        }
+    prjConfig = toCliConfig globalFlags flags
 
     globalConfigFlag = projectConfigConfigFile (projectConfigShared prjConfig)
 
