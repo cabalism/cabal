@@ -65,6 +65,14 @@ import qualified System.Exit (exitSuccess)
 
 newtype ClientHaddockFlags = ClientHaddockFlags {openInBrowser :: Flag Bool}
 
+-- | The @haddock@ command turns documentation on, unless it was explicitly
+-- turned off, before converting its flags.
+instance CliConfig (NixStyleFlags ClientHaddockFlags) where
+  toCliConfig globalFlags flags@NixStyleFlags{installFlags} =
+    nixStyleCliConfig globalFlags flags{installFlags = installFlags{installDocumentation = Flag installDoc}}
+    where
+      installDoc = fromFlagOrDefault True (installDocumentation installFlags)
+
 haddockCommand :: CommandUI (NixStyleFlags ClientHaddockFlags)
 haddockCommand =
   CommandUI
@@ -142,9 +150,7 @@ haddockAction relFlags targetStrings globalFlags = do
 
   let
     verbosity = cfgVerbosity normal flags
-    installDoc = fromFlagOrDefault True (installDocumentation installFlags)
-    flags' = flags{installFlags = installFlags{installDocumentation = Flag installDoc}}
-    cliConfig = commandLineFlagsToProjectConfig globalFlags flags' mempty -- ClientInstallFlags, not needed here
+    cliConfig = toCliConfig globalFlags flags
   projCtx <- establishProjectBaseContext verbosity cliConfig HaddockCommand
 
   let relBaseCtx@ProjectBaseContext{projectConfig = relProjectConfig} =
