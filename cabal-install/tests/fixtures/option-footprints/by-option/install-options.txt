@@ -4,10 +4,8 @@
 # a field or an option sets. A "(none)" is for an option that sets no
 # part of it. PROG stands for the name of a program, such as ghc.
 #
-# The other commands with options of their own read them from the flags
-# and do not convert them to the project configuration, so those options
-# are not covered. A command can still change the configuration as it
-# runs, as repl does for --multi-repl, and that is not covered either.
+# These are the footprints when the options are converted as given. The
+# file by-command/install.txt has what the install command does with them.
 #
 # This file is generated. If a test fails and the footprints it found are
 # as intended, update this file with:

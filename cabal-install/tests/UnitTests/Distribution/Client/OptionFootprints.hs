@@ -6,23 +6,22 @@
 -- 'ProjectConfig', that it sets. Between them the footprints cover every
 -- field of that record.
 --
--- Of the commands with options of their own, only @install@ has these
--- converted to the project configuration. The other commands read theirs
--- from the flags. A command can still change the project configuration as
--- it runs. With @--multi-repl@ the @repl@ command adds constraints to it,
--- and the @haddock@ command turns on documentation before the flags are
--- converted. Changes like these are not looked at.
+-- A command says how it makes the project configuration from its flags
+-- with an instance of 'CliConfig'. Most convert the flags as given. For each
+-- command, the test finds what it sets when given no options, which shared
+-- options leave other footprints with it and what its own options do. What
+-- a command needs the current directory or a script for is not looked at.
 --
 -- = Updating this test
 --
 -- The footprints are kept in files in @tests/fixtures/option-footprints@,
 -- one for each source of names, listed by option and again grouped by
--- footprints. When an option or a field is added or changed, the golden
+-- footprints, and one for each command. When an option or a field is added or changed, the golden
 -- tests fail and show the lines that differ. The files say how to update
 -- them.
 --
--- A new option that takes a value may fail the test "every shared option
--- has a sample value". Add a value that the option accepts to
+-- A new option that takes a value may fail one of the tests that every
+-- option has a sample value. Add a value that the option accepts to
 -- 'sampleValues'.
 module UnitTests.Distribution.Client.OptionFootprints (tests) where
 
@@ -35,15 +34,32 @@ import qualified Data.List.NonEmpty as NE
 import qualified Data.Map as Map
 import qualified Data.Set as Set
 
+import Distribution.Client.CmdBench (benchCommand)
+import Distribution.Client.CmdBuild (buildCommand)
+import Distribution.Client.CmdConfigure (configureCommand)
+import Distribution.Client.CmdExec (execCommand)
+import Distribution.Client.CmdFreeze (freezeCommand)
+import Distribution.Client.CmdGenBounds (genBoundsCommand)
+import Distribution.Client.CmdHaddock (haddockCommand)
+import Distribution.Client.CmdHaddockProject (haddockProjectCommand, haddockProjectNixStyleFlags)
+import Distribution.Client.CmdInstall (installCommand)
 import Distribution.Client.CmdInstall.ClientInstallFlags (ClientInstallFlags, clientInstallOptions)
+import Distribution.Client.CmdListBin (listbinCommand)
+import Distribution.Client.CmdOutdated (outdatedCommand)
+import Distribution.Client.CmdPath (pathCommand)
+import Distribution.Client.CmdRepl (replCabalVersionConfig, replCommand)
 import Distribution.Client.CmdRun (runCommand)
+import Distribution.Client.CmdSdist (sdistCommand)
+import Distribution.Client.CmdTarget (targetCommand)
+import Distribution.Client.CmdTest (testCommand)
+import Distribution.Client.CmdUpdate (updateCommand)
 import Distribution.Client.GlobalFlags (GlobalFlags, defaultGlobalFlags)
 import Distribution.Client.NixStyleOptions
-  ( NixStyleFlags
+  ( NixStyleFlags (..)
   , defaultNixStyleFlags
   , nixStyleOptions
   )
-import Distribution.Client.ProjectConfig (commandLineFlagsToProjectConfig)
+import Distribution.Client.ProjectConfig (CliConfig (..), commandLineFlagsToProjectConfig)
 import Distribution.Client.ProjectConfig.FieldGrammar
   ( packageConfigFieldGrammar
   , projectConfigBuildOnlyFieldGrammar
@@ -87,6 +103,9 @@ tests =
       , testGroup
           "by footprints"
           [golden (sourceFile source) ("by-footprints" </> sourceFile source) (byFootprints source) | source <- sources]
+      , testGroup
+          "by command"
+          [golden file ("by-command" </> file) (byCommand command) | command <- commands, let file = commandTitle command <.> "txt"]
       ]
   , testCase "every shared option has a sample value" $ do
       found <- sharedFootprints
@@ -97,6 +116,13 @@ tests =
   , testCase "every install option has a sample value" $ do
       found <- installFootprints
       assertEqual "" [] [name | (name, Nothing) <- Map.toList found]
+  , testGroup
+      "every option of a command has a sample value"
+      [ testCase (commandTitle command) $ do
+        (_, found) <- commandFootprints command
+        assertEqual "" [] [name | (name, Nothing) <- Map.toList found]
+      | command <- commands
+      ]
   , testGroup "examples" $
       [ testCase (if null args then "no options" else unwords args) $
         assertEqual "" expected (footprints args)
@@ -196,7 +222,8 @@ sources =
       , sourceName = "shared option"
       , sourceNotes =
           [ "# The options that only one command has are not shared. Those of install"
-          , "# are in a file of their own."
+          , "# are in a file of their own, and the files in by-command have the options"
+          , "# of each command."
           ]
       , sourceFootprints = found <$> sharedFootprints
       }
@@ -205,16 +232,136 @@ sources =
       , sourceNames = "the options that only the install command has"
       , sourceName = "install option"
       , sourceNotes =
-          [ "# The other commands with options of their own read them from the flags"
-          , "# and do not convert them to the project configuration, so those options"
-          , "# are not covered. A command can still change the configuration as it"
-          , "# runs, as repl does for --multi-repl, and that is not covered either."
+          [ "# These are the footprints when the options are converted as given. The"
+          , "# file by-command/install.txt has what the install command does with them."
           ]
       , sourceFootprints = found <$> installFootprints
       }
   ]
   where
     found = Map.map (maybe [] Set.toList)
+
+-- | A command, how it makes the project configuration from its flags and
+-- what it adds to that configuration later.
+data CommandSource
+  = forall flags.
+    CommandSource
+      String
+      -- ^ The name of the command.
+      [String]
+      -- ^ Paragraphs of commentary about the command.
+      (CommandUI flags)
+      (flags -> ProjectConfig)
+      -- ^ The project configuration for these flags and no global options.
+      [(String, ProjectConfig)]
+      -- ^ What the command adds to the project configuration once the project
+      -- is loaded, each with when it does so.
+
+commandTitle :: CommandSource -> String
+commandTitle (CommandSource name _ _ _ _) = name
+
+-- | The commands that make a project configuration from their flags. The
+-- @clean@ command is not one of them. It finds the project and deletes the
+-- build directory without making a configuration.
+commands :: [CommandSource]
+commands =
+  [ viaInstance benchCommand
+  , viaInstance buildCommand
+  , viaInstance configureCommand
+  , viaInstance execCommand
+  , viaInstance freezeCommand
+  , viaInstance genBoundsCommand
+  , viaInstance haddockCommand
+      `noting` "The command turns documentation on, unless it was turned off, before it converts its flags. It also makes the output directory and the CSS file absolute, which is not covered."
+  , CommandSource
+      (title haddockProjectCommand)
+      [ "The command makes flags for the haddock command from its own and runs that command with them. These are the footprints of the haddock command for those flags."
+      , "Before that, it plans and builds with the default flags of the build command, whatever options it was given."
+      ]
+      haddockProjectCommand
+      (toCliConfig defaultGlobalFlags . haddockProjectNixStyleFlags)
+      []
+  , viaInstance installCommand
+      `noting` "The command turns tests and benchmarks off, unless they were asked for, and drops the program prefix and suffix before it converts its flags."
+  , viaInstance listbinCommand
+  , viaInstance outdatedCommand
+  , viaInstance pathCommand
+  , viaInstance replCommand
+      `noting` "The command adds constraints on the version of Cabal once the project is loaded."
+      `adding` [ ("for a multi-repl", replCabalVersionConfig True (extraFlags (replFlags [])))
+               , ("for --with-repl", replCabalVersionConfig False (extraFlags (replFlags ["--with-repl=ghci"])))
+               ]
+  , viaInstance runCommand
+  , viaInstance sdistCommand
+      `noting` "The command does not take the options shared by the nix-style commands. It makes the project configuration from its project options, its verbosity and its build directory."
+  , viaInstance targetCommand
+  , viaInstance testCommand
+  , viaInstance updateCommand
+  ]
+  where
+    replFlags args = case commandParseArgs replCommand False args of
+      CommandReadyToGo (setter, _) -> setter (commandDefaultFlags replCommand)
+      _ -> commandDefaultFlags replCommand
+
+-- | A command that says how it makes the project configuration with an
+-- instance of 'CliConfig'.
+viaInstance :: CliConfig flags => CommandUI flags -> CommandSource
+viaInstance ui = CommandSource (title ui) [] ui (toCliConfig defaultGlobalFlags) []
+
+noting :: CommandSource -> String -> CommandSource
+noting (CommandSource name notes ui convert later) note = CommandSource name (notes ++ [note]) ui convert later
+
+adding :: CommandSource -> [(String, ProjectConfig)] -> CommandSource
+adding (CommandSource name notes ui convert later) more = CommandSource name notes ui convert (later ++ more)
+
+infixl 1 `noting`, `adding`
+
+-- | The name of a command as it is typed, without the @v2-@ prefix.
+title :: CommandUI flags -> String
+title ui = fromMaybe name (stripPrefix "v2-" name)
+  where
+    name = commandName ui
+
+-- | The footprints that a command leaves when it is given no options, and
+-- the footprints of each of its options.
+commandFootprints :: CommandSource -> IO (Set.Set Footprint, Map.Map String (Maybe (Set.Set Footprint)))
+commandFootprints (CommandSource _ _ ui convert _) =
+  (,) (configFootprints (convert defaults)) <$> parsedFootprints convert defaults (commandOptions ui ParseArgs)
+  where
+    defaults = commandDefaultFlags ui
+
+-- | What a command does with its flags, next to what the shared options do
+-- when the flags are converted as given. Every file has the same groups in
+-- the same order, so that two of them can be compared.
+byCommand :: CommandSource -> IO String
+byCommand command@(CommandSource name notes _ _ later) = do
+  (unasked, found) <- commandFootprints command
+  shared <- Map.map list <$> sharedFootprints
+  let here = Map.map list found
+      others = [(option, fs) | (option, fs) <- Map.toList here, Just usual <- [Map.lookup option shared], fs /= usual]
+      own = Map.toList (here `Map.difference` shared)
+      untaken = Map.keys (shared `Map.difference` here)
+  pure . unlines $
+    commentary
+      ( "The footprints of the "
+          ++ name
+          ++ " command, where they are not those of the shared options. The footprints of an option are found from the project configuration with the option and without it."
+      )
+      ++ concat ["#" : commentary note | note <- notes]
+      ++ ["#"]
+      ++ legendOf []
+      ++ [ "#"
+         , "# Each of these files has the same groups in the same order. A group is"
+         , "# empty when the command has nothing to list there."
+         ]
+      ++ group "Set when no options are given" [showFootprints (Set.toList unasked)]
+      ++ group "Shared options with other footprints here" [option ++ ": " ++ showFootprints fs | (option, fs) <- others]
+      ++ group "Options of its own" [option ++ ": " ++ showFootprints fs | (option, fs) <- own]
+      ++ group "Added once the project is loaded" [occasion ++ ": " ++ showFootprints (Set.toList (footprintsFrom mempty config)) | (occasion, config) <- later]
+      ++ group "Shared options it does not take" untaken
+  where
+    list = maybe [] Set.toList
+    group heading entries = ["", heading] ++ map ("  " ++) entries
 
 -- | A test that this text is what is in the golden file at this path. A
 -- failure shows the lines that differ and where to find how to update the
@@ -339,13 +486,16 @@ differences = do
 
 -- | What the words in a golden file mean and how to update the file.
 legend :: Source -> [String]
-legend source =
+legend = legendOf . sourceNotes
+
+legendOf :: [String] -> [String]
+legendOf notes =
   [ "# A footprint is a part of the project configuration, ProjectConfig, that"
   , "# a field or an option sets. A \"(none)\" is for an option that sets no"
   , "# part of it. PROG stands for the name of a program, such as ghc."
   , "#"
   ]
-    ++ concat [sourceNotes source ++ ["#"] | not (null (sourceNotes source))]
+    ++ concat [notes ++ ["#"] | not (null notes)]
     ++ howToUpdate
 
 howToUpdate :: [String]
@@ -493,7 +643,12 @@ flagsFootprints = configFootprints . sharedConfig
 -- | The footprints on this project configuration. There is one for each
 -- part of it that differs from what it is when no options are given.
 configFootprints :: ProjectConfig -> Set.Set Footprint
-configFootprints config =
+configFootprints = footprintsFrom (sharedConfig defaultFlags)
+
+-- | The footprints on the second project configuration. There is one for
+-- each part of it that differs from the same part of the first.
+footprintsFrom :: ProjectConfig -> ProjectConfig -> Set.Set Footprint
+footprintsFrom base config =
   Set.fromList $
     [Shared | differs projectConfigShared]
       ++ [LocalPackages | differs projectConfigLocalPackages]
@@ -506,7 +661,6 @@ configFootprints config =
     differs :: Eq a => (ProjectConfig -> a) -> Bool
     differs part = part config /= part base
     packages c = (projectPackages c, projectPackagesOptional c, projectPackagesRepo c, projectPackagesNamed c)
-    base = sharedConfig defaultFlags
 
 -- | The project configuration for these flags of a nix-style command and
 -- no global options.
@@ -541,7 +695,8 @@ installFootprints = parsedFootprints installConfig mempty (clientInstallOptions 
 
 -- | The footprints of each of these options as the parser has it, trying
 -- each way of giving the option and each sample value it accepts. The flags
--- that an option sets are converted to a project configuration.
+-- that an option sets are converted to a project configuration, which is
+-- compared with the one for the flags when no option is given.
 --
 -- 'Nothing' is for an option that could not be tried, as its reader took
 -- none of the sample values or the flags could not be converted after it.
@@ -559,7 +714,7 @@ parsedFootprints convert defaults options =
 
     setterFootprints setter =
       either (const Nothing :: SomeException -> Maybe a) Just
-        <$> try (evaluate (configFootprints (convert (setter defaults))))
+        <$> try (evaluate (footprintsFrom (convert defaults) (convert (setter defaults))))
 
 -- | What an option can do to the flags, for each way of giving it and each
 -- sample value its reader accepts.
@@ -597,4 +752,5 @@ sampleValues =
   , "anonymous"
   , "repo:http://example.org/"
   , "repo:/path/to/repo"
+  , "json"
   ]

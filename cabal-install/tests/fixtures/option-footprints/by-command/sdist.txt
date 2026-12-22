@@ -1,0 +1,156 @@
+# The footprints of the sdist command, where they are not those of the
+# shared options. The footprints of an option are found from the project
+# configuration with the option and without it.
+#
+# The command does not take the options shared by the nix-style commands. It
+# makes the project configuration from its project options, its verbosity
+# and its build directory.
+#
+# A footprint is a part of the project configuration, ProjectConfig, that
+# a field or an option sets. A "(none)" is for an option that sets no
+# part of it. PROG stands for the name of a program, such as ghc.
+#
+# This file is generated. If a test fails and the footprints it found are
+# as intended, update this file with:
+#
+#   cabal test cabal-install:test:unit-tests --test-options='-p OptionFootprints --accept'
+#
+# Each of these files has the same groups in the same order. A group is
+# empty when the command has nothing to list there.
+
+Set when no options are given
+  BuildOnly
+
+Shared options with other footprints here
+
+Options of its own
+  list-only: (none)
+  null-sep: (none)
+  output-directory: (none)
+
+Added once the project is loaded
+
+Shared options it does not take
+  PROG-option
+  PROG-options
+  allow-boot-library-installs
+  allow-newer
+  allow-older
+  append
+  backup
+  benchmark-option
+  benchmark-options
+  benchmarks
+  bindir
+  build-info
+  build-log
+  build-summary
+  build-timings
+  bytecodelibdir
+  cabal-lib-version
+  compiler
+  configure-option
+  constraint
+  count-conflicts
+  coverage
+  datadir
+  datasubdir
+  debug-info
+  dependencies-only
+  doc-index-file
+  docdir
+  documentation
+  dry-run
+  dynlibdir
+  executable-dynamic
+  executable-profiling
+  executable-static
+  executable-stripping
+  extra-framework-dirs
+  extra-include-dirs
+  extra-lib-dirs
+  extra-lib-dirs-static
+  extra-prog-path
+  fine-grained-conflicts
+  flags
+  force-reinstalls
+  haddock-all
+  haddock-base-url
+  haddock-benchmarks
+  haddock-contents-location
+  haddock-css
+  haddock-executables
+  haddock-for-hackage
+  haddock-hoogle
+  haddock-hscolour-css
+  haddock-html
+  haddock-html-location
+  haddock-hyperlink-source
+  haddock-internal
+  haddock-output-dir
+  haddock-quickjump
+  haddock-resources-dir
+  haddock-tests
+  haddock-use-unicode
+  haddockdir
+  htmldir
+  independent-goals
+  index-state
+  jobs
+  keep-going
+  keep-temp-files
+  libdir
+  libexecdir
+  libexecsubdir
+  library-bytecode
+  library-coverage
+  library-for-ghci
+  library-profiling
+  library-profiling-detail
+  library-stripping
+  library-vanilla
+  libsubdir
+  max-backjumps
+  minimize-conflict-set
+  offline
+  only-dependencies
+  only-download
+  optimization
+  package-db
+  per-component
+  prefer-oldest
+  prefer-version
+  preference
+  prefix
+  profiling
+  profiling-detail
+  profiling-shared
+  program-prefix
+  program-suffix
+  reject-unconstrained-dependencies
+  relocatable
+  remote-build-reporting
+  reorder-goals
+  report-planning-failure
+  run-tests
+  semaphore
+  shared
+  solver
+  split-objs
+  split-sections
+  static
+  strong-flags
+  sysconfdir
+  test-fail-when-no-test-suites
+  test-keep-tix-files
+  test-log
+  test-machine-log
+  test-option
+  test-options
+  test-show-details
+  test-wrapper
+  tests
+  with-PROG
+  with-compiler
+  with-hc-pkg
+  write-ghc-environment-files

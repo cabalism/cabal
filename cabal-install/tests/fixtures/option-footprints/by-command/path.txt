@@ -1,0 +1,34 @@
+# The footprints of the path command, where they are not those of the shared
+# options. The footprints of an option are found from the project
+# configuration with the option and without it.
+#
+# A footprint is a part of the project configuration, ProjectConfig, that
+# a field or an option sets. A "(none)" is for an option that sets no
+# part of it. PROG stands for the name of a program, such as ghc.
+#
+# This file is generated. If a test fails and the footprints it found are
+# as intended, update this file with:
+#
+#   cabal test cabal-install:test:unit-tests --test-options='-p OptionFootprints --accept'
+#
+# Each of these files has the same groups in the same order. A group is
+# empty when the command has nothing to list there.
+
+Set when no options are given
+  (none)
+
+Shared options with other footprints here
+
+Options of its own
+  cache-home: (none)
+  compiler-info: (none)
+  config-file: (none)
+  installdir: (none)
+  logs-dir: (none)
+  output-format: (none)
+  remote-repo-cache: (none)
+  store-dir: (none)
+
+Added once the project is loaded
+
+Shared options it does not take

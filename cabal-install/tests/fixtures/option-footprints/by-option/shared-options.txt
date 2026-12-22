@@ -5,7 +5,8 @@
 # part of it. PROG stands for the name of a program, such as ghc.
 #
 # The options that only one command has are not shared. Those of install
-# are in a file of their own.
+# are in a file of their own, and the files in by-command have the options
+# of each command.
 #
 # This file is generated. If a test fails and the footprints it found are
 # as intended, update this file with:
