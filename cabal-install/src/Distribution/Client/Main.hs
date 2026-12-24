@@ -517,6 +517,10 @@ type Action = GlobalFlags -> IO ()
 stdVerbosity :: CommonSetupFlags -> Verbosity
 stdVerbosity = setupOrNormalVerbosity defaultVerbosityHandles
 
+-- | Like 'stdVerbosity', for commands that have their own verbosity flag.
+stdFlagVerbosity :: Flag VerbosityFlags -> Verbosity
+stdFlagVerbosity = mkVerbosity defaultVerbosityHandles . fromFlag
+
 -- Duplicated in Distribution.Client.CmdLegacy. Any changes must be
 -- reflected there, as well.
 regularCmd
@@ -1187,9 +1191,7 @@ cleanAction cleanFlags extraArgs globalFlags = do
 
 listAction :: ListFlags -> [String] -> Action
 listAction listFlags extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (listVerbosity listFlags)
+  let verbosity = stdFlagVerbosity (listVerbosity listFlags)
   config <- loadConfigOrSandboxConfig verbosity globalFlags
   let configFlags' = savedConfigureFlags config
       configFlags =
@@ -1217,9 +1219,7 @@ listAction listFlags extraArgs globalFlags = do
 
 infoAction :: InfoFlags -> [String] -> Action
 infoAction infoFlags extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (infoVerbosity infoFlags)
+  let verbosity = stdFlagVerbosity (infoVerbosity infoFlags)
   targets <- readUserTargets verbosity extraArgs
   config <- loadConfigOrSandboxConfig verbosity globalFlags
   let configFlags' = savedConfigureFlags config
@@ -1244,9 +1244,7 @@ infoAction infoFlags extraArgs globalFlags = do
 
 fetchAction :: FetchFlags -> [String] -> Action
 fetchAction fetchFlags extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (fetchVerbosity fetchFlags)
+  let verbosity = stdFlagVerbosity (fetchVerbosity fetchFlags)
   targets <- readUserTargets verbosity extraArgs
   config <- loadConfig verbosity (globalConfigFile globalFlags)
   let configFlags = savedConfigureFlags config
@@ -1266,9 +1264,7 @@ fetchAction fetchFlags extraArgs globalFlags = do
 
 freezeAction :: FreezeFlags -> [String] -> Action
 freezeAction freezeFlags _extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (freezeVerbosity freezeFlags)
+  let verbosity = stdFlagVerbosity (freezeVerbosity freezeFlags)
   config <- loadConfigOrSandboxConfig verbosity globalFlags
   let configFlags = savedConfigureFlags config
       globalFlags' = savedGlobalFlags config <> globalFlags
@@ -1287,9 +1283,7 @@ freezeAction freezeFlags _extraArgs globalFlags = do
 
 genBoundsAction :: FreezeFlags -> [String] -> GlobalFlags -> IO ()
 genBoundsAction freezeFlags _extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (freezeVerbosity freezeFlags)
+  let verbosity = stdFlagVerbosity (freezeVerbosity freezeFlags)
   config <- loadConfigOrSandboxConfig verbosity globalFlags
   let configFlags = savedConfigureFlags config
       globalFlags' = savedGlobalFlags config <> globalFlags
@@ -1357,9 +1351,7 @@ uploadAction uploadFlags extraArgs globalFlags = do
           (fromFlag (uploadCandidate uploadFlags'))
           tarfiles
   where
-    verbosity =
-      mkVerbosity defaultVerbosityHandles $
-        fromFlag (uploadVerbosity uploadFlags)
+    verbosity = stdFlagVerbosity (uploadVerbosity uploadFlags)
     checkTarFiles tarfiles
       | not (null otherFiles) =
           dieWithException verbosity $ UploadActionOnlyArchives otherFiles
@@ -1394,16 +1386,16 @@ uploadAction uploadFlags extraArgs globalFlags = do
 checkAction :: CheckFlags -> [String] -> Action
 checkAction checkFlags extraArgs _globalFlags = do
   let verbosityFlag = checkVerbosity checkFlags
-      verbosity = mkVerbosity defaultVerbosityHandles $ fromFlag verbosityFlag
+      verbosity = stdFlagVerbosity verbosityFlag
   unless (null extraArgs) $
     dieWithException verbosity $
       CheckAction extraArgs
-  allOk <- Check.check (mkVerbosity defaultVerbosityHandles $ fromFlag verbosityFlag) (checkIgnore checkFlags)
+  allOk <- Check.check (stdFlagVerbosity verbosityFlag) (checkIgnore checkFlags)
   unless allOk exitFailure
 
 formatAction :: Flag VerbosityFlags -> [String] -> Action
 formatAction verbosityFlag extraArgs _globalFlags = do
-  let verbosity = mkVerbosity defaultVerbosityHandles $ fromFlag verbosityFlag
+  let verbosity = stdFlagVerbosity verbosityFlag
   warn verbosity "This command is not a full formatter yet"
   path <- case extraArgs of
     [] -> relativeSymbolicPath <$> tryFindPackageDesc verbosity Nothing
@@ -1414,9 +1406,7 @@ formatAction verbosityFlag extraArgs _globalFlags = do
 
 reportAction :: ReportFlags -> [String] -> Action
 reportAction reportFlags extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (reportVerbosity reportFlags)
+  let verbosity = stdFlagVerbosity (reportVerbosity reportFlags)
   unless (null extraArgs) $
     dieWithException verbosity $
       ReportAction extraArgs
@@ -1458,9 +1448,7 @@ runAction buildFlags extraArgs globalFlags = do
 
 getAction :: GetFlags -> [String] -> Action
 getAction getFlags extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (getVerbosity getFlags)
+  let verbosity = stdFlagVerbosity (getVerbosity getFlags)
   targets <- readUserTargets verbosity extraArgs
   config <- loadConfigOrSandboxConfig verbosity globalFlags
   let globalFlags' = savedGlobalFlags config <> globalFlags
@@ -1507,16 +1495,12 @@ initAction initFlags extraArgs globalFlags = do
           progdb
           initFlags'
 
-    verbosity =
-      mkVerbosity defaultVerbosityHandles $
-        fromFlag (initVerbosity initFlags)
+    verbosity = stdFlagVerbosity (initVerbosity initFlags)
     compFlags = mempty{configHcPath = initHcPath initFlags}
 
 userConfigAction :: UserConfigFlags -> [String] -> Action
 userConfigAction ucflags extraArgs globalFlags = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (userConfigVerbosity ucflags)
+  let verbosity = stdFlagVerbosity (userConfigVerbosity ucflags)
       frc = fromFlag (userConfigForce ucflags)
       extraLines = fromFlag (userConfigAppendLines ucflags)
   case extraArgs of
@@ -1555,9 +1539,7 @@ actAsSetupAction actAsSetupFlags args _globalFlags =
 
 manpageAction :: [CommandSpec action] -> ManpageFlags -> [String] -> Action
 manpageAction commands flags extraArgs _ = do
-  let verbosity =
-        mkVerbosity defaultVerbosityHandles $
-          fromFlag (manpageVerbosity flags)
+  let verbosity = stdFlagVerbosity (manpageVerbosity flags)
   unless (null extraArgs) $
     dieWithException verbosity $
       ManpageAction extraArgs
