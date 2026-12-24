@@ -1,5 +1,4 @@
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE RecordWildCards #-}
 
 module Distribution.Client.CmdTarget
   ( targetCommand
@@ -16,16 +15,13 @@ import Distribution.Client.InstallPlan
 import qualified Distribution.Client.InstallPlan as InstallPlan
 import Distribution.Client.NixStyleOptions
   ( NixStyleFlags (..)
+  , cfgVerbosity
   , defaultNixStyleFlags
   , nixStyleOptions
   )
 import Distribution.Client.ProjectOrchestration
 import Distribution.Client.ProjectPlanning
-import Distribution.Client.Setup
-  ( ConfigFlags (..)
-  , GlobalFlags
-  , setupOrNormalVerbosity
-  )
+import Distribution.Client.Setup (GlobalFlags)
 import Distribution.Client.TargetProblem
   ( TargetProblem'
   )
@@ -39,9 +35,7 @@ import Distribution.Simple.Utils
   , safeHead
   , wrapText
   )
-import Distribution.Verbosity
-  ( defaultVerbosityHandles
-  )
+import Distribution.Verbosity (normal)
 import Text.PrettyPrint
 import qualified Text.PrettyPrint as Pretty
 
@@ -146,7 +140,7 @@ targetCommand =
 -------------------------------------------------------------------------------
 
 targetAction :: NixStyleFlags () -> [String] -> GlobalFlags -> IO ()
-targetAction flags@NixStyleFlags{..} ts globalFlags = do
+targetAction flags ts globalFlags = do
   ProjectBaseContext
     { distDirLayout
     , cabalDirLayout
@@ -181,7 +175,7 @@ targetAction flags@NixStyleFlags{..} ts globalFlags = do
 
   printTargetForms verbosity targetStrings targets elaboratedPlan
   where
-    verbosity = setupOrNormalVerbosity defaultVerbosityHandles (configCommonFlags configFlags)
+    verbosity = cfgVerbosity normal flags
     targetStrings = if null ts then ["all"] else ts
     cliConfig =
       commandLineFlagsToProjectConfig
