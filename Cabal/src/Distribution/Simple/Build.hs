@@ -167,7 +167,7 @@ build_setupHooks
   lbi
   flags
   suffixHandlers = do
-    let verbosity = mkVerbosity verbHandles (fromFlag $ buildVerbosity flags)
+    let verbosity = commonSetupVerbosity verbHandles (buildCommonFlags flags)
         distPref = fromFlag $ buildDistPref flags
     checkSemaphoreSupport verbosity (compiler lbi) flags
 
@@ -357,7 +357,7 @@ repl_setupHooks
   suffixHandlers
   args = do
     let distPref = fromFlag (replDistPref flags)
-        verbosity = mkVerbosity verbHandles $ fromFlag (replVerbosity flags)
+        verbosity = commonSetupVerbosity verbHandles (replCommonFlags flags)
 
     target <-
       readTargetInfos verbosity pkg_descr lbi args >>= \case
@@ -453,10 +453,10 @@ buildComponent
   -> SymbolicPath Pkg (Dir Dist)
   -> IO (Maybe InstalledPackageInfo)
 buildComponent verbHandles flags _ _ _ _ (CTest TestSuite{testInterface = TestSuiteUnsupported tt}) _ _ =
-  dieWithException (mkVerbosity verbHandles $ fromFlag $ buildVerbosity flags) $
+  dieWithException (commonSetupVerbosity verbHandles (buildCommonFlags flags)) $
     NoSupportBuildingTestSuite tt
 buildComponent verbHandles flags _ _ _ _ (CBench Benchmark{benchmarkInterface = BenchmarkUnsupported tt}) _ _ =
-  dieWithException (mkVerbosity verbHandles $ fromFlag $ buildVerbosity flags) $
+  dieWithException (commonSetupVerbosity verbHandles (buildCommonFlags flags)) $
     NoSupportBuildingBenchMark tt
 buildComponent
   verbHandles
@@ -476,7 +476,7 @@ buildComponent
   distPref =
     do
       inplaceDir <- absoluteWorkingDirLBI lbi0
-      let verbosity = mkVerbosity verbHandles $ fromFlag $ buildVerbosity flags
+      let verbosity = commonSetupVerbosity verbHandles (buildCommonFlags flags)
       let (pkg, lib, libClbi, lbi, ipi, exe, exeClbi) =
             testSuiteLibV09AsLibAndExe pkg_descr test clbi lbi0 inplaceDir distPref
       preprocessComponent pkg_descr comp lbi clbi False verbosity suffixHandlers
@@ -522,7 +522,7 @@ buildComponent
   clbi
   distPref =
     do
-      let verbosity = mkVerbosity verbHandles $ fromFlag $ buildVerbosity flags
+      let verbosity = commonSetupVerbosity verbHandles (buildCommonFlags flags)
       preprocessComponent pkg_descr comp lbi clbi False verbosity suffixHandlers
       extras <- preprocessExtras verbosity comp lbi
       setupMessage'
@@ -975,7 +975,7 @@ buildLib
   -> ComponentLocalBuildInfo
   -> IO ()
 buildLib verbHandles flags numJobs pkg_descr lbi lib clbi =
-  let verbosity = mkVerbosity verbHandles $ fromFlag $ buildVerbosity flags
+  let verbosity = commonSetupVerbosity verbHandles (buildCommonFlags flags)
    in case compilerFlavor (compiler lbi) of
         GHC -> GHC.buildLib verbHandles flags numJobs pkg_descr lbi lib clbi
         _ -> dieWithException verbosity BuildingNotSupportedWithCompiler
@@ -1019,7 +1019,7 @@ replLib
   -> ComponentLocalBuildInfo
   -> IO ()
 replLib verbHandles replFlags pkg_descr lbi lib clbi =
-  let verbosity = mkVerbosity verbHandles (fromFlag $ replVerbosity replFlags)
+  let verbosity = commonSetupVerbosity verbHandles (replCommonFlags replFlags)
    in case compilerFlavor (compiler lbi) of
         -- 'cabal repl' doesn't need to support 'ghc --make -j', so we just pass
         -- NoFlag as the numJobs parameter.
@@ -1035,7 +1035,7 @@ replExe
   -> ComponentLocalBuildInfo
   -> IO ()
 replExe verbHandles flags pkg_descr lbi exe clbi =
-  let verbosity = mkVerbosity verbHandles $ fromFlag $ replVerbosity flags
+  let verbosity = commonSetupVerbosity verbHandles (replCommonFlags flags)
    in case compilerFlavor (compiler lbi) of
         GHC -> GHC.replExe verbHandles flags NoFlag pkg_descr lbi exe clbi
         _ -> dieWithException verbosity REPLNotSupported
@@ -1049,7 +1049,7 @@ replFLib
   -> ComponentLocalBuildInfo
   -> IO ()
 replFLib verbHandles flags pkg_descr lbi exe clbi =
-  let verbosity = mkVerbosity verbHandles (fromFlag $ replVerbosity flags)
+  let verbosity = commonSetupVerbosity verbHandles (replCommonFlags flags)
    in case compilerFlavor (compiler lbi) of
         GHC -> GHC.replFLib verbHandles flags NoFlag pkg_descr lbi exe clbi
         _ -> dieWithException verbosity REPLNotSupported

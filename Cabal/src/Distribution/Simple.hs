@@ -1083,7 +1083,7 @@ autoconfSetupHooks =
           , SetupHooks.component = component
           }
         ) = do
-        let verbosity = mkVerbosity defaultVerbosityHandles (fromFlag $ configVerbosity cfg)
+        let verbosity = commonSetupVerbosity defaultVerbosityHandles (configCommonFlags cfg)
             mbWorkDir = flagToMaybe $ configWorkingDir cfg
             distPref = configDistPref cfg
         dist_dir <- findDistPrefOrDefault distPref

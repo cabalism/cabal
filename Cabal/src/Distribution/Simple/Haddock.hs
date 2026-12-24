@@ -258,7 +258,7 @@ haddock_setupHooks
             ++ " --benchmarks or --foreign-libraries flags."
         return []
     where
-      verb = mkVerbosity verbHandles $ fromFlag $ haddockVerbosity haddockFlags
+      verb = commonSetupVerbosity verbHandles (haddockCommonFlags haddockFlags)
 haddock_setupHooks
   preBuildHook
   verbHandles
@@ -266,7 +266,7 @@ haddock_setupHooks
   lbi
   suffixes
   flags' = do
-    let verbosity = mkVerbosity verbHandles (fromFlag $ haddockVerbosity flags)
+    let verbosity = commonSetupVerbosity verbHandles (haddockCommonFlags flags)
         mbWorkDir = flagToMaybe $ haddockWorkingDir flags
         comp = compiler lbi
         platform = hostPlatform lbi

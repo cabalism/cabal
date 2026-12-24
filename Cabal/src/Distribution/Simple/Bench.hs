@@ -55,7 +55,7 @@ bench
   -> IO ()
 bench args verbHandles pkg_descr lbi flags = do
   curDir <- LBI.absoluteWorkingDirLBI lbi
-  let verbosity = mkVerbosity verbHandles (fromFlag $ benchmarkVerbosity flags)
+  let verbosity = commonSetupVerbosity verbHandles (benchmarkCommonFlags flags)
       benchmarkNames = args
       pkgBenchmarks = PD.benchmarks pkg_descr
       enabledBenchmarks = LBI.enabledBenchLBIs pkg_descr lbi
