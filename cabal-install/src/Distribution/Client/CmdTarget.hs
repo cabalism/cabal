@@ -24,6 +24,7 @@ import Distribution.Client.ProjectPlanning
 import Distribution.Client.Setup
   ( ConfigFlags (..)
   , GlobalFlags
+  , setupOrNormalVerbosity
   )
 import Distribution.Client.TargetProblem
   ( TargetProblem'
@@ -33,7 +34,6 @@ import Distribution.Simple.Command
   ( CommandUI (..)
   , usageAlternatives
   )
-import Distribution.Simple.Flag (fromFlagOrDefault)
 import Distribution.Simple.Utils
   ( noticeDoc
   , safeHead
@@ -41,8 +41,6 @@ import Distribution.Simple.Utils
   )
 import Distribution.Verbosity
   ( defaultVerbosityHandles
-  , mkVerbosity
-  , normal
   )
 import Text.PrettyPrint
 import qualified Text.PrettyPrint as Pretty
@@ -183,9 +181,7 @@ targetAction flags@NixStyleFlags{..} ts globalFlags = do
 
   printTargetForms verbosity targetStrings targets elaboratedPlan
   where
-    verbosity =
-      mkVerbosity defaultVerbosityHandles $
-        fromFlagOrDefault normal (configVerbosity configFlags)
+    verbosity = setupOrNormalVerbosity defaultVerbosityHandles (configCommonFlags configFlags)
     targetStrings = if null ts then ["all"] else ts
     cliConfig =
       commandLineFlagsToProjectConfig

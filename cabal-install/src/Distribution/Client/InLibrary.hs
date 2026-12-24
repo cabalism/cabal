@@ -51,7 +51,6 @@ import Distribution.Utils.Path
   )
 import Distribution.Verbosity
   ( VerbosityHandles
-  , mkVerbosity
   )
 
 import Distribution.Types.HookedBuildInfo (emptyHookedBuildInfo)
@@ -165,8 +164,7 @@ configure
     --
     -- To achieve this, we call the Cabal 'configureFinal' function which skips
     -- these preparatory steps.
-    let verbFlags = Cabal.fromFlag $ Cabal.configVerbosity cfg
-        verbosity = mkVerbosity verbHandles verbFlags
+    let verbosity = Cabal.commonSetupVerbosity verbHandles (Cabal.configCommonFlags cfg)
         mbWorkDir = Cabal.flagToMaybe $ Cabal.configWorkingDir cfg
         distPref = Cabal.fromFlag $ Cabal.configDistPref cfg
         confHooks =
@@ -252,7 +250,7 @@ build
 build verbHandles flags lbi _args =
   build_setupHooks (preBuildHook, postBuildHook) verbHandles pkgDescr lbi flags Cabal.knownSuffixHandlers
   where
-    verb = mkVerbosity verbHandles $ Cabal.fromFlag $ Cabal.buildVerbosity flags
+    verb = Cabal.commonSetupVerbosity verbHandles (Cabal.buildCommonFlags flags)
     hooks = ExternalHooksExe.buildTypeSetupHooks verb mbWorkDir distPref bt
     -- (Recall that pre-build hooks are treated specially;
     -- see the 'buildTypeSetupHooks' and 'buildTypePreBuildHooks' functions.)
@@ -315,7 +313,7 @@ copy
 copy verbHandles flags lbi _args =
   install_setupHooks hooks verbHandles pkgDescr lbi flags
   where
-    verb = mkVerbosity verbHandles $ Cabal.fromFlag $ Cabal.copyVerbosity flags
+    verb = Cabal.commonSetupVerbosity verbHandles (Cabal.copyCommonFlags flags)
     hooks = installHooks $ ExternalHooksExe.buildTypeSetupHooks verb mbWorkDir distPref bt
     pkgDescr = localPkgDescr lbi
     bt = PD.buildType pkgDescr
