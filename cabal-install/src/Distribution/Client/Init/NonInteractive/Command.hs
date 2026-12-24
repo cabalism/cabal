@@ -48,10 +48,11 @@ import Distribution.Client.Init.Defaults
 import Distribution.Client.Init.FlagExtractors
 import Distribution.Client.Init.NonInteractive.Heuristics
 import Distribution.Client.Init.Utils
+import Distribution.Client.Setup (flagOrNormalVerbosity)
 import Distribution.Client.Types (SourcePackageDb (..))
 import Distribution.ModuleName (ModuleName, components)
 import Distribution.Simple.PackageIndex (InstalledPackageIndex)
-import Distribution.Simple.Setup (fromFlagOrDefault, pattern Flag, pattern NoFlag)
+import Distribution.Simple.Setup (pattern Flag, pattern NoFlag)
 import Distribution.Solver.Types.PackageIndex (elemByPackageName)
 import Distribution.Types.Dependency (Dependency (..))
 import Distribution.Types.PackageName (PackageName, unPackageName)
@@ -488,7 +489,7 @@ dependenciesHeuristics flags fp pkgIx = getDependencies flags $ do
       groupedDeps = concatMap (\s -> map (moduleName s,) (imports s)) sources
       filteredDeps = filter ((`notElem` mods) . snd) groupedDeps
       preludeNub = nubBy (\a b -> snd a == snd b) $ (fromString "Prelude", fromString "Prelude") : filteredDeps
-      verbosity = mkVerbosity defaultVerbosityHandles (fromFlagOrDefault normal $ initVerbosity flags)
+      verbosity = flagOrNormalVerbosity defaultVerbosityHandles (initVerbosity flags)
 
   retrieveDependencies verbosity flags preludeNub pkgIx
 

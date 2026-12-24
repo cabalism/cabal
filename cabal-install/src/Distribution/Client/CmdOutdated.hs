@@ -267,11 +267,9 @@ outdatedAction flags targetStrings globalFlags =
       when (exitCode && (not . null $ outdatedDeps)) exitFailure
   where
     OutdatedFlags{..} = extraFlags flags
-    verbosity =
-      mkVerbosity defaultVerbosityHandles $
-        if quiet
-          then silent
-          else fromFlagOrDefault normal (setupVerbosity (configCommonFlags (configFlags flags)))
+    verbosity
+      | quiet = mkVerbosity defaultVerbosityHandles silent
+      | otherwise = cfgVerbosity normal flags
     freezeFile = fromFlagOrDefault False outdatedFreezeFile
     newFreezeFile = fromFlagOrDefault False outdatedNewFreezeFile
     simpleOutput = fromFlagOrDefault False outdatedSimpleOutput

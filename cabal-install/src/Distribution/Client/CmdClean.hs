@@ -26,6 +26,7 @@ import Distribution.Client.ProjectFlags
   )
 import Distribution.Client.Setup
   ( GlobalFlags
+  , flagOrNormalVerbosity
   )
 import Distribution.Compat.Lens
   ( _1
@@ -66,7 +67,6 @@ import Distribution.Utils.Path hiding
 import Distribution.Verbosity
   ( VerbosityFlags
   , defaultVerbosityHandles
-  , mkVerbosity
   , normal
   )
 
@@ -151,7 +151,7 @@ cleanOptions showOrParseArgs =
 
 cleanAction :: (ProjectFlags, CleanFlags) -> [String] -> GlobalFlags -> IO ()
 cleanAction (ProjectFlags{..}, CleanFlags{..}) extraArgs _ = do
-  let verbosity = mkVerbosity defaultVerbosityHandles $ fromFlagOrDefault normal cleanVerbosity
+  let verbosity = flagOrNormalVerbosity defaultVerbosityHandles cleanVerbosity
       saveConfig = fromFlagOrDefault False cleanSaveConfig
       mdistDirectory = getSymbolicPath <$> flagToMaybe cleanDistDir
       mprojectDir = flagToMaybe flagProjectDir

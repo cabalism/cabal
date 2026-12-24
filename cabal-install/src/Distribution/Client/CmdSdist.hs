@@ -49,6 +49,7 @@ import Distribution.Client.ProjectOrchestration
 import Distribution.Client.Setup
   ( CommonSetupFlags (..)
   , GlobalFlags (..)
+  , flagOrNormalVerbosity
   )
 import Distribution.Client.TargetSelector
   ( ComponentKind
@@ -130,7 +131,6 @@ import Distribution.Types.PackageName
 import Distribution.Verbosity
   ( VerbosityFlags
   , defaultVerbosityHandles
-  , mkVerbosity
   , normal
   , verbosityFlags
   )
@@ -287,9 +287,7 @@ sdistAction (pf@ProjectFlags{..}, SdistFlags{..}) targetStrings globalFlags = do
               (outputPath pkg)
               pkg
   where
-    verbosity =
-      mkVerbosity defaultVerbosityHandles $
-        fromFlagOrDefault normal sdistVerbosity
+    verbosity = flagOrNormalVerbosity defaultVerbosityHandles sdistVerbosity
     listSources = fromFlagOrDefault False sdistListSources
     nulSeparated = fromFlagOrDefault False sdistNulSeparated
     mOutputPath = flagToMaybe sdistOutputPath
