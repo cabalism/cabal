@@ -48,6 +48,7 @@ import Distribution.Client.Setup
   , defaultInstallFlags
   , fetchCommand
   , filterCommonFlags
+  , flagOrNormalVerbosity
   , formatCommand
   , freezeCommand
   , genBoundsCommand
@@ -519,7 +520,7 @@ stdVerbosity = setupOrNormalVerbosity defaultVerbosityHandles
 
 -- | Like 'stdVerbosity', for commands that have their own verbosity flag.
 stdFlagVerbosity :: Flag VerbosityFlags -> Verbosity
-stdFlagVerbosity = mkVerbosity defaultVerbosityHandles . fromFlag
+stdFlagVerbosity = flagOrNormalVerbosity defaultVerbosityHandles
 
 -- Duplicated in Distribution.Client.CmdLegacy. Any changes must be
 -- reflected there, as well.
