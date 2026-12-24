@@ -1,6 +1,5 @@
 {-# LANGUAGE OverloadedStrings #-}
 {-# LANGUAGE RecordWildCards #-}
-{-# OPTIONS_GHC -Wno-redundant-constraints #-}
 
 module Distribution.Client.CmdLegacy
   ( legacyCmd
@@ -27,7 +26,7 @@ import Distribution.Client.SetupWrapper
 import Distribution.Simple.Command
 import qualified Distribution.Simple.Setup as Setup
 import Distribution.Simple.Utils (wrapText)
-import Distribution.Verbosity (VerbosityFlags, defaultVerbosityHandles, normal)
+import Distribution.Verbosity (defaultVerbosityHandles)
 
 import Control.Exception (try)
 import qualified Data.Text as T
@@ -62,10 +61,10 @@ wrapperAction command getCommonFlags =
       }
     $ \flags extraArgs globalFlags -> do
       let common = getCommonFlags flags
-          verbosity' = Client.setupOrNormalVerbosity defaultVerbosityHandles common
+          verbosity = Client.setupOrNormalVerbosity defaultVerbosityHandles common
           mbWorkDir = Setup.flagToMaybe $ Setup.setupWorkingDir common
 
-      load <- try (loadConfigOrSandboxConfig verbosity' globalFlags)
+      load <- try (loadConfigOrSandboxConfig verbosity globalFlags)
       let config = either (\(SomeException _) -> mempty) id load
       distPref <- findSavedDistPref config (Setup.setupDistPref common)
       let setupScriptOptions =
@@ -78,59 +77,13 @@ wrapperAction command getCommonFlags =
       let command' = command{commandName = T.unpack . T.replace "v1-" "" . T.pack . commandName $ command}
 
       setupWrapper
-        verbosity'
+        verbosity
         setupScriptOptions
         Nothing
         command'
         (const (return flags))
         (const extraArgs)
         NotInLibrary
-
---
-
-class HasVerbosity a where
-  verbosity :: a -> VerbosityFlags
-
-instance HasVerbosity (Setup.Flag VerbosityFlags) where
-  verbosity = Setup.fromFlagOrDefault normal
-
-instance HasVerbosity a => HasVerbosity (a, b) where
-  verbosity (a, _) = verbosity a
-
-instance HasVerbosity a => HasVerbosity (a, b, c) where
-  verbosity (a, _, _) = verbosity a
-
-instance HasVerbosity a => HasVerbosity (a, b, c, d) where
-  verbosity (a, _, _, _) = verbosity a
-
-instance HasVerbosity a => HasVerbosity (a, b, c, d, e) where
-  verbosity (a, _, _, _, _) = verbosity a
-
-instance HasVerbosity a => HasVerbosity (a, b, c, d, e, f) where
-  verbosity (a, _, _, _, _, _) = verbosity a
-
-instance HasVerbosity Setup.BuildFlags where
-  verbosity = verbosity . Setup.setupVerbosity . Setup.buildCommonFlags
-
-instance HasVerbosity Setup.ConfigFlags where
-  verbosity = verbosity . Setup.setupVerbosity . Setup.configCommonFlags
-
-instance HasVerbosity Setup.ReplFlags where
-  verbosity = verbosity . Setup.setupVerbosity . Setup.replCommonFlags
-
-instance HasVerbosity Client.FreezeFlags where
-  verbosity = verbosity . Client.freezeVerbosity
-
-instance HasVerbosity Setup.HaddockFlags where
-  verbosity = verbosity . Setup.setupVerbosity . Setup.haddockCommonFlags
-
-instance HasVerbosity Client.UpdateFlags where
-  verbosity = verbosity . Client.updateVerbosity
-
-instance HasVerbosity Setup.CleanFlags where
-  verbosity = verbosity . Setup.setupVerbosity . Setup.cleanCommonFlags
-
---
 
 legacyNote :: String -> String
 legacyNote cmd =
@@ -156,7 +109,7 @@ toLegacyCmd mkSpec = [toLegacy mkSpec]
                 Nothing -> legacyNote commandName
             }
 
-legacyCmd :: HasVerbosity flags => CommandUI flags -> (flags -> [String] -> globals -> IO action) -> [CommandSpec (globals -> IO action)]
+legacyCmd :: CommandUI flags -> (flags -> [String] -> globals -> IO action) -> [CommandSpec (globals -> IO action)]
 legacyCmd ui action = toLegacyCmd (regularCmd ui action)
 
 legacyWrapperCmd
