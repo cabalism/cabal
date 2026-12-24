@@ -517,15 +517,6 @@ type Action = GlobalFlags -> IO ()
 stdVerbosity :: CommonSetupFlags -> Verbosity
 stdVerbosity = setupOrNormalVerbosity defaultVerbosityHandles
 
--- Duplicated in Distribution.Client.CmdLegacy. Any changes must be
--- reflected there, as well.
-regularCmd
-  :: CommandUI flags
-  -> (flags -> [String] -> action)
-  -> CommandSpec action
-regularCmd ui action =
-  CommandSpec ui (`commandAddAction` action) NormalCommand
-
 hiddenCmd
   :: CommandUI flags
   -> (flags -> [String] -> action)
@@ -535,45 +526,6 @@ hiddenCmd ui action =
     ui
     (\ui' -> hiddenCommand (commandAddAction ui' action))
     HiddenCommand
-
-wrapperCmd
-  :: Monoid flags
-  => CommandUI flags
-  -> (flags -> CommonSetupFlags)
-  -> CommandSpec Action
-wrapperCmd ui getCommonFlags =
-  CommandSpec ui (`wrapperAction` getCommonFlags) NormalCommand
-
-wrapperAction
-  :: Monoid flags
-  => CommandUI flags
-  -> (flags -> CommonSetupFlags)
-  -> Command Action
-wrapperAction command getCommonFlags =
-  commandAddAction
-    command
-      { commandDefaultFlags = mempty
-      }
-    $ \flags extraArgs globalFlags -> do
-      let common = getCommonFlags flags
-          verbosity = stdVerbosity common
-          mbWorkDir = flagToMaybe $ setupWorkingDir common
-      load <- try (loadConfigOrSandboxConfig verbosity globalFlags)
-      let config = either (\(SomeException _) -> mempty) id load
-      distPref <- findSavedDistPref config (setupDistPref common)
-      let setupScriptOptions =
-            defaultSetupScriptOptions
-              { useDistPref = distPref
-              , useWorkingDir = mbWorkDir
-              }
-      setupWrapper
-        verbosity
-        setupScriptOptions
-        Nothing
-        command
-        (const (return flags))
-        (const extraArgs)
-        NotInLibrary
 
 configureAction
   :: (ConfigFlags, ConfigExFlags)

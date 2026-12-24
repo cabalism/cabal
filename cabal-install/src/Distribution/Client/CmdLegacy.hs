@@ -2,7 +2,13 @@
 {-# LANGUAGE RecordWildCards #-}
 {-# OPTIONS_GHC -Wno-redundant-constraints #-}
 
-module Distribution.Client.CmdLegacy (legacyCmd, legacyWrapperCmd, newCmd) where
+module Distribution.Client.CmdLegacy
+  ( legacyCmd
+  , legacyWrapperCmd
+  , newCmd
+  , regularCmd
+  , wrapperCmd
+  ) where
 
 import Distribution.Client.Compat.Prelude
 import Prelude ()
@@ -26,11 +32,16 @@ import Distribution.Verbosity (VerbosityFlags, defaultVerbosityHandles, normal)
 import Control.Exception (try)
 import qualified Data.Text as T
 
--- Tweaked versions of code from Main.
-regularCmd :: HasVerbosity flags => CommandUI flags -> (flags -> [String] -> globals -> IO action) -> CommandSpec (globals -> IO action)
+-- | A command that runs the given action.
+regularCmd
+  :: CommandUI flags
+  -> (flags -> [String] -> action)
+  -> CommandSpec action
 regularCmd ui action =
-  CommandSpec ui (`commandAddAction` (\flags extra globals -> action flags extra globals)) NormalCommand
+  CommandSpec ui (`commandAddAction` action) NormalCommand
 
+-- | A command that passes its flags and arguments on to the package's
+-- @Setup@ script.
 wrapperCmd
   :: Monoid flags
   => CommandUI flags
@@ -63,6 +74,7 @@ wrapperAction command getCommonFlags =
               , useWorkingDir = mbWorkDir
               }
 
+      -- The @Setup@ script does not know the @v1-@ names of its commands.
       let command' = command{commandName = T.unpack . T.replace "v1-" "" . T.pack . commandName $ command}
 
       setupWrapper
