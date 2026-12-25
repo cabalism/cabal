@@ -10,6 +10,12 @@ We have a dev call every 2 weeks at https://meet.jit.si/FavourableEvilsAnnounceA
 You can contribute by triaging issues, which may include reproducing bug reports or asking for vital information such as version numbers or reproduction instructions. If you would like to start triaging issues, one easy way to get started is to [subscribe to cabal on CodeTriage](https://www.codetriage.com/haskell/cabal).
 
 
+## Finding your way around the code
+
+[ARCHITECTURE.md](ARCHITECTURE.md) is a map of the packages in this
+repository, the interfaces between them and where the main pieces of code
+live.
+
 ## Building Cabal for hacking
 
 If you use the `cabal` executable from the latest version of the
