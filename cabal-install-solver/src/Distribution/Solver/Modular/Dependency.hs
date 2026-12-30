@@ -105,8 +105,8 @@ flattenFlaggedDeps deps = concatMap aux deps
     aux (Stanza  _   t)   = flattenFlaggedDeps t
     aux (Simple d c)      = [(d, c)]
 
-type TrueFlaggedDeps qpn = [FlaggedDep qpn]
-type FalseFlaggedDeps qpn = [FlaggedDep qpn]
+type TrueFlaggedDeps  qpn = FlaggedDeps qpn
+type FalseFlaggedDeps qpn = FlaggedDeps qpn
 
 -- | A 'Dep' labeled with the reason it was introduced.
 --
