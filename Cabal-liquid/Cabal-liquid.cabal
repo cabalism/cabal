@@ -211,8 +211,9 @@ library dependency
     Distribution.Solver.Modular.Dependency
 
 -- A module of the cabal-install-solver library: validation of the search
--- tree against the dependencies of chosen packages.  Loadable only since
--- the flagged dependency synonyms were flattened, see below.
+-- tree against the dependencies of chosen packages.  Needs liquidhaskell
+-- pull request 2875: before it the plugin overflowed its stack on the
+-- flagged dependency synonyms.
 library validate
   import:         liquid
   hs-source-dirs: validate

@@ -35,9 +35,9 @@ package Cabal-liquid
 package Cabal-syntax
   ghc-options: -fexpose-all-unfoldings
 
--- The fixes this project needs, liquidhaskell pull requests 2700, 2812 and
--- 2817 above all, are merged upstream but not in a Hackage release yet, so
--- the plugin is taken from the upstream repository.  liquid-fixpoint comes
+-- The fixes this project needs, liquidhaskell pull requests 2700, 2812, 2817
+-- and 2875 above all, are merged upstream but not in a Hackage release yet,
+-- so the plugin is taken from the upstream repository.  liquid-fixpoint comes
 -- from the same clone, as a submodule, because the version develop needs is
 -- unreleased too.  Point at Hackage once a release includes them.
 source-repository-package

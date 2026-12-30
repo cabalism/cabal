@@ -303,11 +303,12 @@ with `hyloVersionRange`, `majorUpperBound` is an uninterpreted function of the
   it fails the lookup it guards.
 
 - `Distribution.Solver.Modular.Dependency`, of the same library: the home
-  of `FlaggedDep`, under the plugin since its two synonyms were flattened,
-  with no specifications yet.  Its traversals recurse through `map` and
-  `concatMap` and are marked `lazy`; the point-free ones are eta-expanded,
-  since the termination check crashes on a recursive binding with a
-  function type and no lambdas (fixed on a branch, not in the pin).
+  of `FlaggedDep`, with no specifications yet.  The plugin could not take
+  the type's two synonyms before pull request 2875, see the limitations
+  below.  Its traversals recurse through `map` and `concatMap` and are
+  marked `lazy`; the point-free ones are eta-expanded, since the
+  termination check crashes on a recursive binding with a function type and
+  no lambdas (fixed on a branch, not in the pin).
 - `Distribution.Solver.Modular.Validate`, of the same library: the module
   that would not load, now verified with no specifications of its own,
   96 thousand constraints.  Two plugin switches are set in the module:
@@ -442,7 +443,7 @@ handle `UNPACK` fields.  The plugin is taken from the upstream repository
 rather than Hackage because the fixes it needs are not released yet, see
 `cabal.liquid.project`.
 
-Newtypes are a moving target.  With develop at 91a3d05d a newtype is a type
+Newtypes are a moving target.  Since develop 91a3d05d a newtype is a type
 of its own and the refinement of its field is checked where a value is
 built, with or without a type parameter (issue 2813, fixed by pull request
 2817 on 2026-12-13; before it a parameterised newtype such as `NubList a`
@@ -479,9 +480,9 @@ takes effect written in the verified module itself.
 
 A local group of mutually recursive functions must have a type signature on
 each of them or on none: with a signature on some, the pinned plugin crashes
-in its termination check.  This is fixed on a branch of the plugin, rebased
-on develop 91a3d05d and verified against `validateUTF8` without its extra
-signatures; the signatures stay until the fix is upstream.  A local function
+in its termination check.  This is fixed by pull request 2881, not merged
+yet, whose branch was verified against `validateUTF8` without its extra
+signatures; the signatures stay until the fix is in the pin.  A local function
 whose inferred type is more general than its use, such as a helper on
 `(a, UpperBound)`, needs a signature too, or nothing is known about the
 component with the type variable.
@@ -514,17 +515,19 @@ calls rebuild the list from its parts, and a local function that closes
 over a value cannot have its type instantiated at that value, so
 `insertNoDup` takes the package as an argument.
 
-The plugin dies on a parameterised data type whose fields recurse through a
-synonym of a synonym, once the type is used at an argument: it prints
-`Stack space overflow` and GHC either exits or sits for ever at no CPU.
-The solver's `FlaggedDep` was such a type, with fields `TrueFlaggedDeps qpn`
+Before pull request 2875, in the pin since develop 442c9fb2, the plugin died
+on a parameterised data type whose fields recurse through a synonym of a
+synonym, once the type was used at an argument: it printed
+`Stack space overflow` and GHC either exited or sat for ever at no CPU.
+The solver's `FlaggedDep` is such a type, with fields `TrueFlaggedDeps qpn`
 and `FalseFlaggedDeps qpn` over `FlaggedDeps qpn`, so no module that named
 it, or a type that mentions it such as `Index`, could be verified, which is
-why `merge` lives in a module of its own.  The two synonyms now stand for
-`[FlaggedDep qpn]` directly, one layer, which the plugin takes, and
-`Dependency` and `Validate` are verified; `Builder`, `Explore`, `Index`,
-`IndexConversion` and `Linking` are within reach.  Reported upstream with a
-reproduction of eleven lines.
+why `merge` was first put in a module of its own.  For a time the two
+synonyms stood for `[FlaggedDep qpn]` directly, one layer, which the plugin
+took; with the fix they are synonyms of `FlaggedDeps` again, and
+`Dependency`, `Validate`, `Builder`, `Explore`, `Index`, `IndexConversion`
+and `Linking` verify as the solver wrote them.  Reported upstream as issue
+2874.
 
 Two verified modules can share a sub-library only when neither imports a
 library module that mentions a type the other defines.  `Explore` imports
